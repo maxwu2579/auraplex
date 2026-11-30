@@ -84,6 +84,7 @@
       color: var(--global-secondary-TextColor);
     }
     &.current .hulyBreadcrumb-label {
+      color: var(--theme-heading);
       font-weight: 700;
     }
     &:not(.current) {

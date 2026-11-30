@@ -15,9 +15,10 @@
 <script lang="ts">
   import { Analytics } from '@hcengineering/analytics'
   import platform, { loadPluginStrings, setMetadata } from '@hcengineering/platform'
-  import { onMount, setContext } from 'svelte'
+  import { onDestroy, onMount, setContext } from 'svelte'
   import { writable } from 'svelte/store'
   import { ThemeVariant } from './variants'
+  import { getThemeAccount, setThemeAccount, writeTheme } from './themePreference'
   import {
     ThemeOptions,
     getCurrentFontSize,
@@ -42,7 +43,7 @@
   const setRootColors = (theme: string, set = true) => {
     currentTheme.set(theme)
     if (set) {
-      localStorage.setItem('theme', theme)
+      writeTheme(localStorage, theme, getThemeAccount())
     }
     document.documentElement.setAttribute(
       'class',
@@ -57,9 +58,9 @@
     }
     document.documentElement.setAttribute(
       'class',
-      `${getRealTheme(getCurrentTheme())} ${fontsize} ${getCurrentEmoji()}`
+      `${getRealTheme($currentTheme)} ${fontsize} ${getCurrentEmoji()}`
     )
-    setOptions(fontsize, getCurrentTheme(), getCurrentLanguage(), getCurrentEmoji())
+    setOptions(fontsize, $currentTheme, getCurrentLanguage(), getCurrentEmoji())
   }
   const setLanguage = async (language: string, set: boolean = true) => {
     currentLanguage.set(language)
@@ -69,7 +70,7 @@
     Analytics.setTag('language', language)
     setMetadata(platform.metadata.locale, $currentLanguage)
     await loadPluginStrings($currentLanguage, set)
-    setOptions(getCurrentFontSize(), getCurrentTheme(), language, getCurrentEmoji())
+    setOptions(getCurrentFontSize(), $currentTheme, language, getCurrentEmoji())
   }
   const setEmoji = (emoji: string, set = true) => {
     currentEmoji.set(emoji)
@@ -78,14 +79,18 @@
     }
     document.documentElement.setAttribute(
       'class',
-      `${getRealTheme(getCurrentTheme())} ${getCurrentFontSize()} ${emoji}`
+      `${getRealTheme($currentTheme)} ${getCurrentFontSize()} ${emoji}`
     )
-    setOptions(getCurrentFontSize(), getCurrentTheme(), getCurrentLanguage(), emoji)
+    setOptions(getCurrentFontSize(), $currentTheme, getCurrentLanguage(), emoji)
   }
 
   setContext('theme', {
     currentTheme,
-    setTheme: setRootColors
+    setTheme: setRootColors,
+    useAccountTheme: (account: string | undefined): void => {
+      setThemeAccount(account)
+      setRootColors(getCurrentTheme(), false)
+    }
   })
   setContext('fontsize', {
     currentFontSize,
@@ -100,26 +105,28 @@
     setEmoji
   })
 
-  let remove: any = null
+  let remove: (() => void) | null = null
+  onDestroy(() => { remove?.() })
 
   function checkSystemTheme (): void {
     const theme = $currentTheme
-    if (remove !== null || theme !== 'theme-system') {
-      remove()
-      remove = null
-    }
+    remove?.()
+    remove = null
+    if (theme !== 'theme-system') return
 
     const isDark = isSystemThemeDark()
     const media = matchMedia(`(prefers-color-scheme: ${isDark ? 'light' : 'dark'})`)
-    setRootColors(theme)
+    setRootColors(theme, false)
     media.addEventListener('change', checkSystemTheme)
     remove = () => {
       media.removeEventListener('change', checkSystemTheme)
     }
   }
 
-  $: if ($currentTheme === 'theme-system') {
-    checkSystemTheme()
+  $: syncSystemTheme($currentTheme)
+  function syncSystemTheme (theme: string): void {
+    if (theme === 'theme-system') checkSystemTheme()
+    else { remove?.(); remove = null }
   }
 
   const setDocumentLanguage = (): void => {

@@ -61,7 +61,7 @@
     padding: 0;
     background-color: transparent;
     border: 1px solid transparent;
-    border-radius: 0.25rem;
+    border-radius: var(--theme-card-radius);
     cursor: pointer;
     outline: none;
 
@@ -86,7 +86,6 @@
       font-size: 0.8125rem;
       color: var(--theme-content-color);
     }
-    &.selected .app-label,
     &:hover .app-label {
       color: var(--theme-caption-color);
     }
@@ -126,10 +125,8 @@
     }
 
     &.selected {
-      background-color: var(--theme-button-pressed);
-      .icon-container {
-        color: var(--theme-caption-color);
-      }
+      background-color: var(--theme-active-surface);
+      .icon-container, .app-label { color: var(--theme-accent); }
     }
     &.navigator {
       border-color: var(--theme-button-border);

@@ -1,0 +1,132 @@
+// Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+
+// Palette values are defined here. App and component styles use semantic variables.
+.theme-light {
+  --theme-surface: #FFFFFF;
+  --theme-page-background: #F7F8F9;
+  --theme-column-background: #F4F5F7;
+  --theme-text: #172B4D;
+  --theme-muted: #505F79;
+  --theme-heading: #172B4D;
+  --theme-line: #DFE1E6;
+  --theme-control-border: #C1C7D0;
+  --theme-accent: #0C66E4;
+  --theme-accent-hover: #0950B5;
+  --theme-on-accent: #FFFFFF;
+  --theme-active-surface: #E9F2FF;
+  --theme-danger: #C9372C;
+  --theme-overdue: #AE2E24;
+  --theme-warn: #A54800;
+  --theme-success-color: #1F845A;
+  --theme-purple: #6E5DC6;
+  --theme-card-shadow: 0 1px 2px rgba(9, 30, 66, .12);
+}
+.theme-dark {
+  --theme-surface: #1D2125;
+  --theme-page-background: #161A1D;
+  --theme-column-background: #161A1D;
+  --theme-text: #DEE4EA;
+  --theme-muted: #9FADBC;
+  --theme-heading: #FFFFFF;
+  --theme-line: #2C333A;
+  --theme-control-border: #38414A;
+  --theme-accent: #579DFF;
+  --theme-accent-hover: #85B8FF;
+  --theme-on-accent: #161A1D;
+  --theme-active-surface: #1C3250;
+  --theme-danger: #F87168;
+  --theme-overdue: #F87168;
+  --theme-warn: #F5CD47;
+  --theme-success-color: #4BCE97;
+  --theme-purple: #9F8FEF;
+  --theme-card-shadow: none;
+}
+
+.theme-light, .theme-dark {
+  --theme-card-radius: 8px;
+  --theme-dashboard-radius: 10px;
+  --theme-card-padding: 14px;
+  --theme-control-height: 40px;
+  --theme-row-control-height: 36px;
+  --theme-title-size: 26px;
+  --theme-section-size: 12px;
+  --theme-font-stack: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --theme-caption-color: var(--theme-heading);
+  --theme-content-color: var(--theme-text);
+  --theme-dark-color: var(--theme-muted);
+  --theme-link-color: var(--theme-accent);
+  --theme-error-color: var(--theme-danger);
+  --theme-warning-color: var(--theme-warn);
+  --theme-bg-color: var(--theme-page-background);
+  --theme-bg-accent-color: var(--theme-active-surface);
+  --theme-divider-color: var(--theme-line);
+  --theme-bg-divider-color: var(--theme-line);
+  --theme-popup-color: var(--theme-surface);
+  --theme-popup-header: var(--theme-page-background);
+  --theme-popup-hover: var(--theme-active-surface);
+  --theme-navpanel-color: var(--theme-surface);
+  --theme-navpanel-hovered: var(--theme-page-background);
+  --theme-navpanel-selected: var(--theme-active-surface);
+  --theme-navpanel-border: var(--theme-line);
+  --theme-navpanel-divider: var(--theme-line);
+  --theme-navpanel-icons-color: var(--theme-muted);
+  --theme-button-default: var(--theme-surface);
+  --theme-button-hovered: var(--theme-page-background);
+  --theme-button-pressed: var(--theme-active-surface);
+  --theme-button-border: var(--theme-control-border);
+  --theme-refinput-border: var(--theme-control-border);
+  --theme-refinput-divider: var(--theme-line);
+  --primary-button-color: var(--theme-on-accent);
+  --primary-button-content-color: var(--theme-on-accent);
+  --primary-button-border: var(--theme-accent);
+  --primary-button-outline: var(--theme-accent);
+  --primary-button-default: var(--theme-accent);
+  --primary-button-hovered: var(--theme-accent-hover);
+  --primary-button-pressed: var(--theme-accent-hover);
+  --primary-button-focused: var(--theme-accent);
+  --button-primary-BackgroundColor: var(--theme-accent);
+  --button-primary-hover-BackgroundColor: var(--theme-accent-hover);
+  --button-primary-active-BackgroundColor: var(--theme-accent-hover);
+  --button-primary-BorderColor: var(--theme-accent);
+  --button-accent-LabelColor: var(--theme-on-accent);
+  --button-accent-IconColor: var(--theme-on-accent);
+  --global-focus-BorderColor: var(--theme-accent);
+  --button-secondary-BackgroundColor: var(--theme-surface);
+  --button-secondary-hover-BackgroundColor: var(--theme-page-background);
+  --button-secondary-active-BackgroundColor: var(--theme-active-surface);
+  --button-secondary-BorderColor: var(--theme-control-border);
+  --global-primary-TextColor: var(--theme-heading);
+  --global-secondary-TextColor: var(--theme-muted);
+  --global-primary-LinkColor: var(--theme-accent);
+}
+
+:where(input:not([type]), input[type='text'], input[type='search'], input[type='email'], input[type='password'],
+  input[type='date'], input[type='time'], input[type='number'], input[type='url'], select, textarea) {
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  border-color: var(--theme-control-border);
+}
+:where(select) option {
+  color: var(--theme-text);
+  background: var(--theme-surface);
+}
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
+}
+
+
+.hulyButton.type-button.medium:not(.iconOnly), .antiButton.medium:not(.only-icon, .ghost) {
+  min-height: var(--theme-row-control-height);
+}
+.hulyButton.type-button.large:not(.iconOnly), .antiButton.large:not(.only-icon, .ghost) {
+  min-height: var(--theme-control-height);
+}
+
+.antiCard, .antiDialog {
+  border-radius: var(--theme-card-radius);
+  border: 1px solid var(--theme-line);
+}
+.hulyBreadcrumb-container.current .heading-large-20 {
+  font-size: var(--theme-title-size);
+}

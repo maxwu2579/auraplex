@@ -16,6 +16,7 @@
 import { Analytics } from '@hcengineering/analytics'
 import '@hcengineering/platform-rig/profiles/ui/svelte'
 import { derived, writable } from 'svelte/store'
+import { getThemeAccount, readTheme } from './themePreference'
 import { ThemeVariant, type ThemeVariantType } from './variants'
 
 export { default as Theme } from './Theme.svelte'
@@ -48,7 +49,7 @@ export const isThemeDark = (theme: string): boolean =>
 /**
  * @public
  */
-export const getCurrentTheme = (): string => localStorage.getItem('theme') ?? getDefaultProps('theme', 'theme-system')
+export const getCurrentTheme = (): string => readTheme(localStorage, getThemeAccount())
 /**
  * @public
  */

@@ -148,7 +148,10 @@
   const FLOAT_ASIDE = 1024 // lg
   let contentPanel: HTMLElement
 
-  const { setTheme } = getContext<{ setTheme: (theme: string) => void }>('theme')
+  const { setTheme, useAccountTheme } = getContext<{
+    setTheme: (theme: string) => void
+    useAccountTheme: (account: string | undefined) => void
+  }>('theme')
 
   let currentAppAlias: string | undefined
   let currentSpace: Ref<Space> | undefined
@@ -164,6 +167,8 @@
   let createItemLabel: IntlString | undefined
 
   const account = getCurrentAccount()
+  useAccountTheme(account.uuid)
+  onDestroy(() => useAccountTheme(undefined))
 
   migrateViewOpttions()
 

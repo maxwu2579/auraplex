@@ -17,7 +17,7 @@
 <div class="work-card">
 <svelte:element this={href === undefined ? 'button' : 'a'} {href} type={href === undefined ? 'button' : undefined}
   class="work-card-content" {draggable} on:click on:dragstart on:dragend>
-  {#if label}<span class="tag">{label}</span>{/if}
+  {#if label}<span class="tag work-surface-tag">{label}</span>{/if}
   {#if code}<small>{code}</small>{/if}
   <strong><WorkPriorityMark value={priority} />{title}</strong>
   {#if subtitle}<span>{subtitle}</span>{/if}
@@ -35,10 +35,10 @@
 <style>
   .work-card {
     width: 100%; margin-bottom: .5rem;
-    border-radius: 8px; border: 1px solid var(--theme-divider-color); background: var(--theme-popup-color);
-    box-shadow: var(--theme-popup-shadow); color: var(--theme-content-color);
+    border-radius: var(--theme-card-radius); border: 1px solid var(--theme-line); background: var(--theme-surface);
+    box-shadow: var(--theme-card-shadow); color: var(--theme-text);
   }
-  .work-card-content { display: grid; gap: .35rem; width: 100%; text-align: start; padding: .75rem;
+  .work-card-content { display: grid; gap: .35rem; width: 100%; text-align: start; padding: var(--theme-card-padding);
     border-radius: inherit; box-sizing: border-box; color: inherit; cursor: pointer; text-decoration: none; }
   .footer { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .35rem .75rem .65rem;
     border-top: 1px solid var(--theme-divider-color); }
@@ -47,7 +47,7 @@
   .tag { width: fit-content; padding: .15rem .4rem; border-radius: .25rem; font-size: .76rem;
     background: var(--theme-bg-accent-color); color: var(--theme-link-color); }
   .metadata { display: flex; gap: .5rem; justify-content: space-between; align-items: center; }
-  .late { color: var(--theme-error-color); }
+  .late { color: var(--theme-overdue); }
   .avatar { display: inline-grid; place-items: center; margin-inline-start: auto; min-width: 1.7rem; height: 1.7rem;
     border-radius: 50%; color: var(--theme-caption-color); background: var(--theme-bg-accent-color); font-size: .75rem; }
 </style>
