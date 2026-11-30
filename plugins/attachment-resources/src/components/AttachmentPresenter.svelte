@@ -207,7 +207,7 @@
           </a>
           <div class="flex-col info-container">
             <div class="name">
-              <a href={valueRef.src} download={value.name} on:click={clickHandler} on:mousedown={middleClickHandler}>
+              <a href={src} download={value.name} on:click={clickHandler} on:mousedown={middleClickHandler}>
                 {trimFilename(value.name)}
               </a>
             </div>
@@ -215,7 +215,7 @@
               {#if value.size != null && value.size !== 0}{filesize(value.size, { spacer: '' })}{/if}
               <span class="actions inline-flex clear-mins ml-1 gap-1">
                 <span>•</span>
-                <a class="no-line colorInherit" href={valueRef.src} download={value.name} bind:this={download}>
+                <a class="no-line colorInherit" href={src} download={value.name} bind:this={download}>
                   <Label label={presentation.string.Download} />
                 </a>
                 {#if canRemove}
