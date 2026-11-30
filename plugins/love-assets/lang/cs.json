@@ -1,5 +1,7 @@
 {
   "string": {
+    "Captions": "Captions",
+    "CaptionSpeaker": "Speaker",
     "Office": "Kancelář",
     "Room": "Místnost",
     "RoomType": "Typ místnosti",

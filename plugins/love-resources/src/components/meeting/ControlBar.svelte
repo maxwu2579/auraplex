@@ -16,6 +16,7 @@
   import { Room } from '@hcengineering/love'
   import { IconMaximize, ModernButton, Popup, showPopup, TooltipInstance } from '@hcengineering/ui'
 
+  import { captionsEnabled, setCaptionsEnabled } from '../../captions'
   import love from '../../plugin'
   import { myInfo, myOffice } from '../../stores'
   import { isFullScreen } from '../../utils'
@@ -69,6 +70,8 @@
         <ShareScreenButton />
         <RecordingButton {room} />
         <TranscriptionButton {room} />
+        <ModernButton label={love.string.Captions} pressed={$captionsEnabled} kind="secondary" size="large"
+          on:click={() => setCaptionsEnabled(!$captionsEnabled)} />
       {:else}
         <RoomAccessButton {room} />
       {/if}

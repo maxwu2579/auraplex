@@ -1,5 +1,7 @@
 {
     "string": {
+    "Captions": "Captions",
+    "CaptionSpeaker": "Speaker",
         "Office": "오피스",
         "Room": "룸",
         "RoomType": "룸 유형",

@@ -1,5 +1,7 @@
 {
   "string": {
+    "Captions": "Captions",
+    "CaptionSpeaker": "Speaker",
     "Office": "Office",
     "Room": "Room",
     "RoomType": "Room type",

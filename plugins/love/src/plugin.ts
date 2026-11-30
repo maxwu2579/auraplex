@@ -53,6 +53,8 @@ const love = plugin(loveId, {
     StartTranscription: '' as IntlString,
     StopTranscription: '' as IntlString,
     Meeting: '' as IntlString,
+    Captions: '' as IntlString,
+    CaptionSpeaker: '' as IntlString,
     Transcription: '' as IntlString,
     StartWithTranscription: '' as IntlString,
     MeetingMinutes: '' as IntlString,

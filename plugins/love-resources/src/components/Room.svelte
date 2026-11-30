@@ -22,6 +22,9 @@
   import love from '../plugin'
   import { waitForOfficeLoaded, currentRoom } from '../stores'
   import { isFullScreen, lk } from '../utils'
+  import { captionsEnabled, loadCaptionPreference } from '../captions'
+  import MeetingCaptions from './meeting/MeetingCaptions.svelte'
+  import { lkSessionConnected } from '../liveKitClient'
   import ControlBar from './meeting/ControlBar.svelte'
   import ParticipantsListView from './meeting/ParticipantsListView.svelte'
   import ScreenSharingView from './meeting/ScreenSharingView.svelte'
@@ -36,6 +39,7 @@
   let configured: boolean = false
 
   onMount(async () => {
+    loadCaptionPreference()
     loading = true
     const wsURL = getMetadata(love.metadata.WebSocketURL)
 
@@ -147,6 +151,9 @@
         }}
       />
     </div>
+    {#if $captionsEnabled && $lkSessionConnected && $currentRoom?._id === room._id}
+      {#key room._id}<MeetingCaptions room={room._id} />{/key}
+    {/if}
   </div>
   {#if $currentRoom}
     <ControlBar room={$currentRoom} fullScreen={$isFullScreen} {onFullScreen} {canMaximize} />
@@ -160,6 +167,7 @@
     align-items: center;
   }
   .room-container {
+    position: relative;
     display: flex;
     justify-content: center;
     padding: 1rem;
