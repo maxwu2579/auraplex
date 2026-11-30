@@ -8,6 +8,7 @@ import { plugin, type IntlString, type Plugin, type Resource } from '@hcengineer
 import type { AnyComponent } from '@hcengineering/ui'
 
 export { primaryStaffDepartments } from './staffDepartment'
+export * from './orderTimeline'
 export * from './tasks'
 export * from './board'
 export * from './rules'
@@ -225,6 +226,7 @@ export default plugin(departmentsId, {
     TaskBadge: '' as AnyComponent,
     OrderPanel: '' as AnyComponent,
     OrderBoard: '' as AnyComponent,
+    OrderTimeline: '' as AnyComponent,
     OrderRules: '' as AnyComponent
   },
   function: {
@@ -312,6 +314,7 @@ export default plugin(departmentsId, {
     OrderFormerAssignee: '' as IntlString,
 
     OrderBoard: '' as IntlString,
+    OrderTimeline: '' as IntlString,
     OrderRules: '' as IntlString,
     TaskMailOverdue: '' as IntlString,
     TaskMailDueToday: '' as IntlString,

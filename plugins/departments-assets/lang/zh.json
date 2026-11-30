@@ -1,5 +1,6 @@
 {
   "string": {
+    "OrderTimeline": "时间线",
     "Dashboard_orderUrgent": "紧急订单数",
     "CustomerCallPending": "待确认",
     "CustomerReplies": "客户回复了，还没人负责（{count}）",

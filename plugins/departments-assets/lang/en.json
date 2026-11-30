@@ -1,5 +1,6 @@
 {
   "string": {
+    "OrderTimeline": "Timeline",
     "Dashboard_orderUrgent": "Urgent orders",
     "CustomerCallPending": "Awaiting confirmation",
     "CustomerReplies": "Unassigned customer replies ({count})",

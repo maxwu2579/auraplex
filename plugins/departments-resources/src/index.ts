@@ -14,6 +14,7 @@ import TodayActivity from './components/TodayActivity.svelte'
 import TodayTasks from './components/TodayTasks.svelte'
 import TaskBadge from './components/TaskBadge.svelte'
 import OrderPanel from './components/OrderPanel.svelte'
+import OrderTimeline from './components/OrderTimeline.svelte'
 import OrderBoard from './components/OrderBoard.svelte'
 import OrderRules from './components/OrderRules.svelte'
 import departments, { type Order } from '@hcengineering/departments'
@@ -26,6 +27,6 @@ async function orderTitle (client: Client, ref: Ref<Doc>, doc?: Doc): Promise<st
 }
 
 export default async (): Promise<Resources> => ({
-  component: { Dashboard, CustomerActions, CustomerReplyQueue, WhatsAppCalls, Directory, Orders, OrderFlowSettings, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderRules },
+  component: { Dashboard, CustomerActions, CustomerReplyQueue, WhatsAppCalls, Directory, Orders, OrderFlowSettings, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderTimeline, OrderRules },
   function: { OrderTitle: orderTitle }
 })
