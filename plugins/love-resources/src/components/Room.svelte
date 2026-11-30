@@ -60,7 +60,7 @@
   let rows: number = 0
 
   onDestroy(() => {
-    roomEl.removeEventListener('fullscreenchange', handleFullScreen)
+    roomEl?.removeEventListener('fullscreenchange', handleFullScreen)
   })
 
   function updateStyle (count: number, screenSharing: boolean): void {
@@ -246,6 +246,19 @@
       &.sharing {
         gap: var(--spacing-0_5);
       }
+    }
+  }
+  @media (max-width: 680px) {
+    .room-container.sharing { flex-direction: column; }
+    .room-container.sharing .screenContainer { flex: 1; }
+    .room-container.sharing .videoGrid {
+      flex: 0 0 auto;
+      flex-direction: row;
+      min-width: 0;
+      width: 100%;
+      max-width: 100%;
+      max-height: 6rem;
+      overflow: auto;
     }
   }
   .hidden {

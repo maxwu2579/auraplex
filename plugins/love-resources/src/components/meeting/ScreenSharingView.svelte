@@ -3,9 +3,9 @@
   import { getPersonByPersonRefStore } from '@hcengineering/contact-resources'
   import { Ref } from '@hcengineering/core'
   import { Label } from '@hcengineering/ui'
-  import { onDestroy, onMount } from 'svelte'
+  import { onMount } from 'svelte'
   import love from '../../plugin'
-  import { liveKitClient, lk } from '../../utils'
+  import { lk } from '../../utils'
   import {
     LocalParticipant,
     LocalTrackPublication,
@@ -33,6 +33,7 @@
   function trySetActiveTrack (track: Track | undefined, participant: Participant): boolean {
     if (track === undefined) return false
     if (track.kind !== Track.Kind.Video || track.source !== Track.Source.ScreenShare) return false
+    if (activeTrack !== null) return activeTrack === track
     hasActiveTrack = true
     activeTrack = track
     activeParticipant = participant
@@ -43,7 +44,7 @@
   function clearActiveTrack (track: Track | undefined): void {
     if (track !== activeTrack) return
     hasActiveTrack = false
-    activeTrack?.detach()
+    activeTrack?.detach(screen)
     activeTrack = null
     activeParticipant = null
   }
@@ -72,38 +73,49 @@
     clearActiveTrack(publication.track)
   }
 
-  onMount(async () => {
-    await liveKitClient.awaitConnect()
-
-    lk.on(RoomEvent.TrackSubscribed, onTrackSubscribed)
-    lk.on(RoomEvent.TrackUnsubscribed, onTrackUnsubscribed)
+  function findActiveShare (): void {
     for (const participant of lk.remoteParticipants.values()) {
       for (const publication of participant.trackPublications.values()) {
-        if (trySetActiveTrack(publication.track, participant)) break
+        if (trySetActiveTrack(publication.track, participant)) return
       }
     }
+    if (showLocalTrack) {
+      for (const publication of lk.localParticipant.trackPublications.values()) {
+        if (trySetActiveTrack(publication.track, lk.localParticipant)) return
+      }
+    }
+  }
 
+  function onDisconnected (): void {
+    clearActiveTrack(activeTrack ?? undefined)
+  }
+
+  onMount(() => {
+    lk.on(RoomEvent.Connected, findActiveShare)
+    lk.on(RoomEvent.Disconnected, onDisconnected)
+    lk.on(RoomEvent.TrackSubscribed, onTrackSubscribed)
+    lk.on(RoomEvent.TrackUnsubscribed, onTrackUnsubscribed)
     if (showLocalTrack) {
       lk.on(RoomEvent.LocalTrackPublished, onLocalTrackPublished)
       lk.on(RoomEvent.LocalTrackUnpublished, onLocalTrackUnpublished)
-      for (const publication of lk.localParticipant.trackPublications.values()) {
-        if (trySetActiveTrack(publication.track, lk.localParticipant)) break
-      }
     }
-  })
+    findActiveShare()
 
-  onDestroy(() => {
-    activeTrack?.detach(screen)
-    lk.off(RoomEvent.TrackSubscribed, onTrackSubscribed)
-    lk.off(RoomEvent.TrackUnsubscribed, onTrackUnsubscribed)
-    if (showLocalTrack) {
-      lk.off(RoomEvent.LocalTrackPublished, onLocalTrackPublished)
-      lk.off(RoomEvent.LocalTrackUnpublished, onLocalTrackUnpublished)
+    return () => {
+      activeTrack?.detach(screen)
+      lk.off(RoomEvent.Connected, findActiveShare)
+      lk.off(RoomEvent.Disconnected, onDisconnected)
+      lk.off(RoomEvent.TrackSubscribed, onTrackSubscribed)
+      lk.off(RoomEvent.TrackUnsubscribed, onTrackUnsubscribed)
+      if (showLocalTrack) {
+        lk.off(RoomEvent.LocalTrackPublished, onLocalTrackPublished)
+        lk.off(RoomEvent.LocalTrackUnpublished, onLocalTrackUnpublished)
+      }
     }
   })
 </script>
 
-<video class="screen" bind:this={screen}></video>
+<video class="screen" bind:this={screen} autoplay playsinline muted></video>
 {#if activeParticipant != null && sharerName !== ''}
   <div class="label overflow-label">
     <Label label={love.string.ScreenSharedBy} params={{ name: formatName(sharerName) }} />
@@ -128,8 +140,8 @@
     font-weight: 500;
     font-size: 0.75rem;
     line-height: 1rem;
-    color: var(--white-color);
-    background-color: rgba(0, 0, 0, 0.5);
+    color: var(--theme-heading);
+    background-color: var(--theme-surface);
     border-radius: 0.5rem;
     backdrop-filter: blur(3px);
     pointer-events: none;

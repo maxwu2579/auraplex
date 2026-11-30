@@ -65,8 +65,10 @@
         <strong>{row.source === 'whatsapp' ? formatName(row.name) : row.name}{row.company ? ' · ' + row.company : ''}</strong>
         <time>{new Date(row.at).toLocaleString()}</time>
         <p>{row.message}</p>
-        <button class="work-surface-button work-surface-primary" disabled={busy} on:click={() => claim(row)}><Label label={s.CustomerClaim} /></button>
-        <button class="work-surface-button" on:click={() => { assign = row; chosen = '' }}><Label label={s.CustomerAssign} /></button>
+        <div class="reply-actions">
+          <button class="work-surface-button work-surface-primary" disabled={busy} on:click={() => claim(row)}><Label label={s.CustomerClaim} /></button>
+          <button class="work-surface-button" on:click={() => { assign = row; chosen = '' }}><Label label={s.CustomerAssign} /></button>
+        </div>
         {#if assign?.customer === row.customer}
           <select bind:value={chosen}>
             <option value=""><Label label={s.DashboardEmployee} /></option>
@@ -85,6 +87,8 @@
   .reply { border: 1px solid var(--theme-divider-color); border-radius: 8px; padding: .65rem; margin: .5rem 0; background: var(--theme-popup-color); }
   .reply time { color: var(--theme-content-color); font-size: .8rem; margin-inline-start: .5rem; }
   p { overflow-wrap: anywhere; }
+  .reply-actions { display: flex; gap: .4rem; align-items: center; }
+  .reply-actions button { margin-inline-end: 0; white-space: nowrap; }
   button, select { border: 1px solid var(--theme-divider-color); border-radius: .3rem; padding: .35rem .55rem; margin-inline-end: .35rem; color: var(--theme-caption-color); }
   button.primary { color: var(--theme-link-color); background: var(--theme-bg-accent-color); }
   [role='alert'] { color: var(--theme-error-color); }

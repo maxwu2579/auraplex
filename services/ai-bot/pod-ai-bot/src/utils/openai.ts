@@ -179,7 +179,7 @@ export async function createChatCompletion (
     }
 
     return response
-  } catch (e) {
+  } catch {
     ctx.error('AI completion request failed')
   }
 
@@ -242,8 +242,8 @@ export async function createChatCompletionWithTools (
       completion: str ?? undefined,
       usage: usage.completion_tokens
     }
-  } catch (e) {
-    ctx.error('AI completion request failed')
+  } catch {
+    workspaceClient.ctx.error('AI completion request failed')
   }
 
   return undefined

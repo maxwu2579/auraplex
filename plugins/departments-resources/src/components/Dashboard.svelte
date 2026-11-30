@@ -148,7 +148,7 @@
   <div class="filters work-controls">
     <label><Label label={s.DashboardFrom} /><input type="date" bind:value={from} on:change={() => { period = -1 }} /></label>
     <label><Label label={s.DashboardTo} /><input type="date" bind:value={to} on:change={() => { period = -1 }} /></label>
-    <label><Label label={s.DashboardEmployee} /><select bind:value={employee} on:change={refresh}>
+    <label class="employee-filter"><span><Label label={s.DashboardEmployee} /></span><select bind:value={employee} on:change={refresh}>
       <option value=""><Label label={s.DashboardEveryone} /></option>
       {#each data?.people ?? [] as person (person.id)}<option value={person.id}>{formatName(person.name)}</option>{/each}
     </select></label>
@@ -221,6 +221,9 @@
   button, input, select { color: var(--theme-caption-color); background: var(--theme-button-default); border: 1px solid var(--theme-divider-color); border-radius: .35rem; padding: .35rem .55rem; }
   button[aria-pressed='true'], .detail button { color: var(--theme-link-color); }
   label { display: flex; align-items: center; gap: .3rem; }
+  .employee-filter { min-width: 0; max-width: 100%; }
+  .employee-filter span { flex: 0 0 auto; white-space: nowrap; }
+  .employee-filter select { min-width: 0; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .85rem; }
   article.work-surface-card { padding: var(--theme-card-padding); border: 1px solid var(--theme-divider-color); background: var(--theme-popup-color); border-radius: var(--theme-dashboard-radius); box-shadow: var(--theme-card-shadow); min-width: 0; }
   .wide { grid-column: span 2; }

@@ -101,7 +101,7 @@
         {#each rows as { order, segments } (order._id)}
           <div class="row">
             <button class="order" on:click={() => open(order)}><WorkPriorityMark value={order.workPriority ?? 'normal'} />
-              <strong>{order.number}</strong> <span>{order.customer}</span>
+              <strong>{order.number}</strong><span class="customer">{order.customer}</span>
             </button>
             <div class="track">
               {#if today >= range.start && today < range.end}
@@ -139,7 +139,7 @@
   .row { display: grid; grid-template-columns: 12rem minmax(0, 1fr); border-bottom: 1px solid var(--theme-divider-color); }
   .axis { font-size: .82rem; }
   .order { padding: .45rem; position: sticky; left: 0; z-index: 2; text-align: start; background: var(--theme-popup-color); color: var(--theme-caption-color); overflow-wrap: anywhere; }
-  .order span { color: var(--theme-content-color); }
+  .order .customer { display: block; color: var(--theme-content-color); }
   .dates { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); text-align: center; }
   .dates time { padding: .4rem 0; }
   .today { color: var(--theme-link-color); font-weight: 700; }

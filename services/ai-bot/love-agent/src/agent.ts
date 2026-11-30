@@ -33,7 +33,7 @@ function parseMetadata (metadata: string): Metadata {
 
 async function requestIdentity (roomName: string): Promise<{ identity: string, name: string } | undefined> {
   try {
-    const res = await fetch(`${config.PlatformUrl}/love/${roomName}/identity`, {
+    const res = await fetch(`${config.PlatformUrl}/love/${encodeURIComponent(roomName)}/identity`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -90,6 +90,19 @@ function applyMetadata (data: string | undefined, stt: Stt): void {
 
 export default defineAgent({
   entry: async (ctx: JobContext) => {
+    let stt: Stt | undefined
+    const initialAudio = new Map<string, [RemoteTrack, RemoteTrackPublication, RemoteParticipant]>()
+    ctx.room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
+      if (publication.kind !== TrackKind.KIND_AUDIO || publication.sid === undefined) return
+      if (stt === undefined) initialAudio.set(publication.sid, [track, publication, participant])
+      else stt.subscribe(track, publication, participant)
+    })
+    ctx.room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
+      if (publication.kind !== TrackKind.KIND_AUDIO || publication.sid === undefined) return
+      initialAudio.delete(publication.sid)
+      stt?.unsubscribe(track, publication, participant)
+    })
+
     await ctx.connect()
     await ctx.waitForParticipant()
 
@@ -109,42 +122,25 @@ export default defineAgent({
       return
     }
 
-    const stt = getStt(ctx.room, workspace)
-
+    try {
+      stt = getStt(ctx.room, workspace)
+    } catch {
+      console.error('Transcription provider settings are invalid')
+    }
     if (stt === undefined) {
       console.error('Transcription provider is not configured')
       ctx.shutdown()
       return
     }
 
-    applyMetadata(ctx.room.metadata, stt)
-
-    ctx.room.on(RoomEvent.RoomMetadataChanged, (data) => {
-      applyMetadata(data, stt)
-    })
-
-    ctx.room.on(
-      RoomEvent.TrackSubscribed,
-      (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
-        if (publication.kind === TrackKind.KIND_AUDIO) {
-          console.log('Subscribing to track', participant.name, publication.sid)
-          stt.subscribe(track, publication, participant)
-        }
-      }
-    )
-
-    ctx.room.on(
-      RoomEvent.TrackUnsubscribed,
-      (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
-        if (publication.kind === TrackKind.KIND_AUDIO) {
-          console.log('Unsubscribing from track', participant.name, publication.sid)
-          stt.unsubscribe(track, publication, participant)
-        }
-      }
-    )
+    const transcription = stt
+    for (const args of initialAudio.values()) transcription.subscribe(...args)
+    initialAudio.clear()
+    ctx.room.on(RoomEvent.RoomMetadataChanged, (data) => { applyMetadata(data, transcription) })
+    applyMetadata(ctx.room.metadata, transcription)
 
     ctx.addShutdownCallback(async () => {
-      await stt.close()
+      await transcription.close()
     })
   }
 })

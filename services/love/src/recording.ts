@@ -94,7 +94,8 @@ export function recordingRoutes (
         output: {
           case: 's3',
           value: new S3Upload({
-            endpoint: s3.endpoint, accessKey: s3.accessKey, secret: s3.secretKey, region: s3.region ?? 'auto',
+            endpoint: Number.isInteger(s3.port) ? s3.endpoint + ':' + s3.port : s3.endpoint,
+            accessKey: s3.accessKey, secret: s3.secretKey, region: s3.region ?? 'auto',
             bucket: store.bucket, forcePathStyle: true
           })
         }

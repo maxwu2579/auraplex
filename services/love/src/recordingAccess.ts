@@ -16,7 +16,8 @@ export function attendanceMarker (room: string, account: string, secret: string)
   return account + '.' + signature(room, account, secret).toString('base64url')
 }
 
-export function attendingAccount (room: string, marker: string, secret: string): string | undefined {
+export function attendingAccount (room: string, marker: string | undefined, secret: string): string | undefined {
+  if (marker === undefined) return undefined
   const [account, hash, ...rest] = marker.split('.')
   if (!idPattern.test(account) || hash === undefined || hash.length !== 43 || rest.length !== 0) return undefined
   const given = Buffer.from(hash, 'base64url')

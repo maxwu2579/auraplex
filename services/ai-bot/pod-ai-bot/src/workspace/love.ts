@@ -55,7 +55,6 @@ export class LoveController {
   private participantsInfo: ParticipantInfo[] = []
   private rooms: Room[] = []
   private readonly socialIdByPerson = new Map<Ref<Person>, PersonId>()
-  private meetingMinutes: MeetingMinutes[] = []
   private readonly poll: ReturnType<typeof setInterval>
   private summarizing = false
 
@@ -188,7 +187,6 @@ export class LoveController {
       await stopTranscription(this.token, getTokenRoomName(this.workspace, room.name, room._id), room.name)
     }
 
-    this.meetingMinutes = this.meetingMinutes.filter((m) => m.attachedTo !== roomId)
     this.connectedRooms.delete(roomId)
   }
 
@@ -324,16 +322,10 @@ export class LoveController {
   }
 
   async getMeetingMinutes (room: Room): Promise<MeetingMinutes | undefined> {
-    const doc =
-      this.meetingMinutes.find((m) => m.attachedTo === room._id && m.status === MeetingStatus.Active) ??
-      (await this.client.findOne(love.class.MeetingMinutes, { attachedTo: room._id, status: MeetingStatus.Active }))
-
-    if (doc === undefined) {
-      return undefined
-    }
-
-    this.meetingMinutes.push(doc)
-    return doc
+    return (await this.client.findAll(love.class.MeetingMinutes, {
+      attachedTo: room._id,
+      status: MeetingStatus.Active
+    }, { sort: { createdOn: SortingOrder.Descending }, limit: 1 }))[0]
   }
 
   async createAiParticipant (room: Room): Promise<Ref<ParticipantInfo>> {

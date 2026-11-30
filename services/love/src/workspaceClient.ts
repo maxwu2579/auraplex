@@ -33,5 +33,4 @@ export class WorkspaceClient {
       status: MeetingStatus.Active
     }, { limit: 1, sort: { createdOn: SortingOrder.Descending } }))[0]
   }
-
 }
