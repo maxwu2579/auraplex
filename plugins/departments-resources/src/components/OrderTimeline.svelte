@@ -138,7 +138,7 @@
   .grid { min-width: max(100%, calc(12rem + var(--days) * 2.1rem)); }
   .row { display: grid; grid-template-columns: 12rem minmax(0, 1fr); border-bottom: 1px solid var(--theme-divider-color); }
   .axis { font-size: .82rem; }
-  .order { padding: .45rem; position: sticky; left: 0; z-index: 2; text-align: start; background: var(--theme-popup-color); color: var(--theme-caption-color); overflow-wrap: anywhere; }
+  .order { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: .45rem; position: sticky; left: 0; z-index: 2; text-align: start; background: var(--theme-popup-color); color: var(--theme-caption-color); overflow-wrap: anywhere; }
   .order .customer { display: block; color: var(--theme-content-color); }
   .dates { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); text-align: center; }
   .dates time { padding: .4rem 0; }
