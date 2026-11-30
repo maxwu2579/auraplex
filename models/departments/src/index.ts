@@ -87,6 +87,7 @@ export class TOrderFlow extends TDoc implements OrderFlow {
 @Model(departments.class.Order, core.class.Doc, DOMAIN_ORDERS)
 @UX(departments.string.Order, icon('view:icon:TodoList'), undefined, 'number', undefined, departments.string.Orders)
 export class TOrder extends TDoc implements Order {
+  @Hidden() workPriority?: Order['workPriority']
   @Prop(TypeString(), departments.string.OrderNumber) number!: string
   @Prop(TypeString(), departments.string.OrderTitle) title!: string
   @Prop(TypeString(), departments.string.Customer) customer!: string

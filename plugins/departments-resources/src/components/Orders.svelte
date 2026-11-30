@@ -1,11 +1,11 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
-  import { Breadcrumb, Button, Component, DropdownLabels, EditBox, Header, Label, Toggle, languageStore, type AnyComponent } from '@hcengineering/ui'
+  import { Breadcrumb, Button, Component, DropdownLabels, EditBox, Header, Label, Toggle, languageStore, WorkPrioritySelect, WorkPriorityMark, type AnyComponent } from '@hcengineering/ui'
   import { clearDashboardListFilter, dashboardListFilter, departmentModuleLevel } from '@hcengineering/presentation'
   $: moduleCanEdit = $departmentModuleLevel('orders') === 'edit'
   import chunter from '@hcengineering/chunter'
   import contact, { formatName, type Channel, type Employee } from '@hcengineering/contact'
-  import core, { AccountRole, SortingOrder, generateId, getCurrentAccount, type AccountUuid, type Ref } from '@hcengineering/core'
+  import core, { AccountRole, SortingOrder, generateId, getCurrentAccount, type AccountUuid, type Ref, type WorkPriority } from '@hcengineering/core'
   import departments, {
     type DepartmentAccess,
     type Order,
@@ -400,6 +400,7 @@
   let editTitle = ''
   let editCustomer = ''
   let editNote = ''
+  let editPriority: WorkPriority = 'normal'
   $: canEditInfo = selected !== undefined && moduleCanEdit && (owner || selected.salesOwner === me.uuid)
   $: if (selected?._id !== editingId) editing = false
   let editingId: Ref<Order> | undefined
@@ -408,6 +409,7 @@
     editTitle = selected.title
     editCustomer = selected.customer
     editNote = selected.note ?? ''
+    editPriority = selected.workPriority ?? 'normal'
     editingId = selected._id
     editing = true
   }
@@ -417,7 +419,7 @@
     error = ''
     try {
       const ops = client.apply(undefined, 'order-edit')
-      await ops.update(selected, { title: editTitle.trim(), customer: editCustomer.trim(), note: editNote.trim() })
+      await ops.update(selected, { title: editTitle.trim(), customer: editCustomer.trim(), note: editNote.trim(), workPriority: editPriority })
       if (!(await ops.commit()).result) throw new Error('refused')
       editing = false
       notice = local(departments.string.OrderSaved)
@@ -561,7 +563,7 @@
           {@const cur = it.stages[it.current]}
           {@const left = it.state === 'done' || it.state === 'cancelled' ? undefined : countdown(cur)}
           <tr class:sel={it._id === selectedId} on:click={() => open(it)}>
-            <td>{it.number}</td>
+            <td><WorkPriorityMark value={it.workPriority ?? 'normal'} />{it.number}</td>
             <td>{it.title}</td>
             <td>{it.customer}</td>
             <td>{#if it.state === 'done'}<StatusTag status="done" label={departments.string.OrderCompleted} />{:else if it.state === 'cancelled'}<StatusTag status="late" text={L('已取消', 'Cancelled')} />{:else if it.paidOn === undefined && cur?.status === 'waiting' && (cur.waitForPayment ?? (it.current === 1))}<StatusTag status="waiting" label={departments.string.OrderWaitingForPayment} />{:else if it.state === 'pending'}<StatusTag status="waiting" text={L('未开始', 'Not started')} />{:else}{cur?.name ?? ''}{#if cur?.status === 'approval'} <StatusTag status="approval" label={departments.string.OrderAwaitingApproval} />{/if}{/if}</td>
@@ -583,6 +585,9 @@
           <div class="edit-info">
             <label><Label label={departments.string.OrderPage13} /> <EditBox bind:value={editTitle} placeholder={departments.string.OrderPage13} /></label>
             <label><Label label={departments.string.OrderPage7} /> <EditBox bind:value={editCustomer} placeholder={departments.string.OrderPage7} /></label>
+            <label>{L('优先级', 'Priority')} <WorkPrioritySelect value={editPriority} on:change={(event) => {
+              if (event.detail) editPriority = event.detail
+            }} /></label>
             <label><Label label={departments.string.OrderPage14} /> <EditBox bind:value={editNote} placeholder={departments.string.OrderPage14} /></label>
             <div>
               <Button kind="primary" label={departments.string.OrderPage15} disabled={busy || editTitle.trim() === '' || editCustomer.trim() === ''} on:click={saveInfo} />

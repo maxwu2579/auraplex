@@ -1,5 +1,8 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import type { WorkPriority } from '@hcengineering/core'
+  import WorkPriorityMark from './WorkPriorityMark.svelte'
+  export let priority: WorkPriority = 'normal'
   export let title: string
   export let subtitle = ''
   export let code = ''
@@ -15,7 +18,7 @@
   class="work-card" {draggable} on:click on:dragstart on:dragend>
   {#if label}<span class="tag">{label}</span>{/if}
   {#if code}<small>{code}</small>{/if}
-  <strong>{title}</strong>
+  <strong><WorkPriorityMark value={priority} />{title}</strong>
   {#if subtitle}<span>{subtitle}</span>{/if}
   {#if $$slots.default}<slot />{/if}
   {#if due || assignee}

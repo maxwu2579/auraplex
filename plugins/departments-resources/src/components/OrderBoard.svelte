@@ -4,13 +4,13 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import contact, { formatName, type Employee } from '@hcengineering/contact'
-  import { getCurrentAccount, isOwnerOrMaintainer, type AccountUuid, type Ref } from '@hcengineering/core'
+  import { compareWorkPriority, getCurrentAccount, isOwnerOrMaintainer, type WorkPriority, type AccountUuid, type Ref } from '@hcengineering/core'
   import departments, {
-    boardColumns, boardMine, boardPlace, panelLink, type BoardColumn, type BoardPlace, type DepartmentAccess, type Order
+    boardColumns, boardMine, boardPlace, orderDeadline, panelLink, type BoardColumn, type BoardPlace, type DepartmentAccess, type Order
   } from '@hcengineering/departments'
   import hr, { type Department } from '@hcengineering/hr'
   import { createQuery, getClient } from '@hcengineering/presentation'
-  import { getCurrentLocation, languageStore, showPanel, WorkCard, WorkSurface } from '@hcengineering/ui'
+  import { getCurrentLocation, languageStore, showPanel, WorkCard, WorkPrioritySelect, WorkSurface } from '@hcengineering/ui'
 
   const me = getCurrentAccount().uuid
   const owner = isOwnerOrMaintainer()
@@ -40,6 +40,7 @@
   let department: Ref<Department> | 'all' | 'mine-depts' | undefined
   $: if (department === undefined && teams.length > 0) department = owner || myTeams.length === 0 ? 'all' : 'mine-depts'
   let onlyMine = false
+  let priority: WorkPriority | '' = ''
 
   $: myTeamIds = new Set<string>(myTeams.map((team) => team._id))
   $: placed = orders.flatMap((order) => {
@@ -49,11 +50,14 @@
     if (department === 'mine-depts' && !(dept !== undefined && myTeamIds.has(dept)) && !boardMine(order, me)) return []
     if (department !== undefined && department !== 'all' && department !== 'mine-depts' && dept !== department) return []
     if (onlyMine && !boardMine(order, me)) return []
+    if (priority !== '' && (order.workPriority ?? 'normal') !== priority) return []
     return [{ order, place }]
   })
+  const deadline = (place: BoardPlace): number => place.stage === undefined ? Number.MAX_SAFE_INTEGER : orderDeadline(place.stage) ?? Number.MAX_SAFE_INTEGER
   $: byColumn = new Map<BoardColumn, Array<{ order: Order, place: BoardPlace }>>(boardColumns.map((column) => [
     column,
-    placed.filter((it) => it.place.column === column).sort((a, b) => (a.place.stage?.startedOn ?? 0) - (b.place.stage?.startedOn ?? 0))
+    placed.filter((it) => it.place.column === column).sort((a, b) =>
+      compareWorkPriority(a.order.workPriority, b.order.workPriority) || deadline(a.place) - deadline(b.place))
   ]))
   $: titles = {
     waiting: L('待接手', 'To pick up'),
@@ -83,6 +87,7 @@
         {#each teams as team (team._id)}<option value={team._id}>{team.name}</option>{/each}
       </select>
     </label>
+    <WorkPrioritySelect value={priority} allowAll on:change={(event) => { priority = event.detail }} />
     <label class="check"><input type="checkbox" bind:checked={onlyMine} /> {L('只看我的', 'Only mine')}</label>
   </header>
   <div class="board">
@@ -94,7 +99,7 @@
           {@const stage = place.stage}
           <WorkCard href={panelLink(base, 'departments:component:OrderPanel', order)}
             title={order.title} code={order.number} subtitle={order.customer} label={L('订单', 'Order')}
-            assignee={name(stage?.assignee)} late={column === 'overdue'}
+            priority={order.workPriority ?? 'normal'} assignee={name(stage?.assignee)} late={column === 'overdue'}
             due={stage?.startedOn !== undefined && stage.limitDays !== undefined ? new Date(stage.startedOn + stage.limitDays * 86400000).toLocaleDateString($languageStore) : ''}
             on:click={(event) => { event.preventDefault(); open(order) }}>
             <span>{stage?.name ?? '—'} · {deptName(stage?.department)}</span>

@@ -92,6 +92,17 @@ export enum ToDoPriority {
 /**
  * @public
  */
+export function plannerPriority (priority: ToDoPriority | undefined): import('@hcengineering/core').WorkPriority {
+  if (priority === ToDoPriority.Urgent) return 'urgent'
+  if (priority === ToDoPriority.High) return 'high'
+  if (priority === ToDoPriority.Low) return 'low'
+  return 'normal'
+}
+
+export const plannerPriorityValue: Record<import('@hcengineering/core').WorkPriority, ToDoPriority> = {
+  urgent: ToDoPriority.Urgent, high: ToDoPriority.High, normal: ToDoPriority.Medium, low: ToDoPriority.Low
+}
+
 export interface ProjectToDo extends ToDo {
   attachedSpace: Ref<Space>
 }

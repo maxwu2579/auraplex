@@ -353,4 +353,6 @@ export const deviceOptionsStore = writable<DeviceOptions>({
 export default uis
 
 export { default as WorkCard } from './components/WorkCard.svelte'
+export { default as WorkPrioritySelect } from './components/WorkPrioritySelect.svelte'
+export { default as WorkPriorityMark } from './components/WorkPriorityMark.svelte'
 export { default as WorkSurface } from './components/WorkSurface.svelte'

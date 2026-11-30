@@ -76,6 +76,7 @@ export interface OrderStage {
 
 /** A customer order moving through the stages. Only the system changes stages (via OrderAction). */
 export interface Order extends Doc {
+  workPriority?: import('@hcengineering/core').WorkPriority
   number: string
   title: string
   customer: string
@@ -292,6 +293,7 @@ export default plugin(departmentsId, {
     Dashboard_approved: '' as IntlString,
     Dashboard_rejected: '' as IntlString,
     Dashboard_approvalTime: '' as IntlString,
+    Dashboard_orderUrgent: '' as IntlString,
     Dashboard_orderNew: '' as IntlString,
     Dashboard_orderStages: '' as IntlString,
     Dashboard_orderLate: '' as IntlString,

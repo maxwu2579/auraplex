@@ -705,7 +705,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const scope = dashboardScope(actor.uuid, owner, teams)
     const personalId = ('dashboard:person:' + actor.uuid) as Ref<LayoutRecord>
     const defaultId = (department: string): Ref<LayoutRecord> => ('dashboard:default:' + department) as Ref<LayoutRecord>
-    const builtIn = dashboardCards.slice(0, 8).map(([id]) => id)
+    const builtIn = [...dashboardCards.slice(0, 8).map(([id]) => id), 'orderUrgent'] as DashboardCardId[]
     const readLayout = async (id: Ref<LayoutRecord>): Promise<DashboardTile[] | undefined> => {
       return (await this.next?.findAll(ctx, layouts, { _id: id }, { limit: 1 }))?.[0]?.tiles
     }
@@ -796,29 +796,32 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     })) ?? []
     const mine = people.find((person) => person.personUuid === actor.uuid)?._id
     type BoardTodo = import('@hcengineering/core').AttachedDoc & {
-      title: string, dueDate?: number, user: Ref<Doc>, doneOn: number | null, auraplexStatus?: string, auraplexBlockedReason?: string
+      title: string, dueDate?: number, priority?: number, user: Ref<Doc>, doneOn: number | null, auraplexStatus?: string, auraplexBlockedReason?: string
     }
     const todoClass = 'time:class:ToDo' as Ref<Class<BoardTodo>>
     if (args.op === 'list') {
       const todos = people.length === 0 ? [] : await this.next?.findAll(ctx, todoClass, {
         user: { $in: people.map((person) => person._id) }
-      }, { projection: { title: 1, user: 1, doneOn: 1, dueDate: 1, auraplexStatus: 1, auraplexBlockedReason: 1,
+      }, { projection: { title: 1, user: 1, doneOn: 1, dueDate: 1, priority: 1, auraplexStatus: 1, auraplexBlockedReason: 1,
         attachedTo: 1, attachedToClass: 1 } })
       return { domain, value: { todos: todos ?? [], people, mine } }
     }
     const statuses = ['backlog', 'todo', 'inProgress', 'blocked', 'done', 'cancelled']
-    if (args.op !== 'move' || typeof args.id !== 'string' || !statuses.includes(args.status) ||
-      (args.reason !== undefined && (typeof args.reason !== 'string' || args.reason.length > 500))) forbidden()
+    const reprioritize = args.op === 'priority'
+    if (typeof args.id !== 'string' || (reprioritize
+      ? ![0, 1, 2, 4].includes(args.priority)
+      : args.op !== 'move' || !statuses.includes(args.status) ||
+        (args.reason !== undefined && (typeof args.reason !== 'string' || args.reason.length > 500)))) forbidden()
     const todo = (await this.next?.findAll(ctx, todoClass, { _id: args.id as Ref<BoardTodo> }, { limit: 1 }))?.[0]
     if (todo === undefined || (!owner && todo.user !== mine)) forbidden()
     const processTodo = 'process:class:ProcessToDo' as Ref<Class<Doc>>
     const hierarchy = this.context.hierarchy
-    if (hierarchy.hasClass(processTodo) && hierarchy.isDerived(todo._class, processTodo) &&
+    if (!reprioritize && hierarchy.hasClass(processTodo) && hierarchy.isDerived(todo._class, processTodo) &&
       (todo.doneOn != null || args.status === 'done' || args.status === 'cancelled')) forbidden()
     const factory = new TxFactory(actor.primarySocialId)
     const batch = factory.createTxApplyIf(todo.space, todo._id, [
       { _class: todoClass, query: { _id: todo._id, user: todo.user, modifiedOn: todo.modifiedOn } }
-    ], [], [factory.createTxUpdateDoc(todo._class, todo.space, todo._id, {
+    ], [], [factory.createTxUpdateDoc(todo._class, todo.space, todo._id, reprioritize ? { priority: args.priority } : {
       auraplexStatus: args.status, auraplexBlockedReason: args.status === 'blocked' ? (args.reason ?? '').trim() : '',
       doneOn: args.status === 'done' ? todo.doneOn ?? Date.now() : null
     })], 'planner-board')

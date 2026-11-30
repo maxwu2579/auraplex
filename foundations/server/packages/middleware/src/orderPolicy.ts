@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import { isWorkPriority } from '@hcengineering/core'
 import { type DepartmentRole } from './departmentPolicy'
 
 export interface OrderStageLike {
@@ -164,6 +165,7 @@ export function canCreateOrder (
 ): boolean {
   if (!owner && !worksSomewhere) return false
   if (!owner && attributes.salesOwner !== actor) return false
+  if (attributes.workPriority !== undefined && !isWorkPriority(attributes.workPriority)) return false
   // A new order runs at once, or waits until someone starts it (for example by scanning its QR code).
   if (attributes.state !== undefined && attributes.state !== 'active' && attributes.state !== 'pending') return false
   if (['paidOn', 'paidBy', 'paidAmount', 'paidNote'].some((field) => field in attributes)) return false
@@ -197,7 +199,7 @@ export function canEditOrder (
     })
   }
   if (!owner && order.salesOwner !== actor) return false
-  return Object.keys(operations).every((key) => key === 'title' || key === 'customer' || key === 'note')
+  return Object.keys(operations).every((key) => key === 'title' || key === 'customer' || key === 'note' || (key === 'workPriority' && isWorkPriority(operations[key])))
 }
 
 /**

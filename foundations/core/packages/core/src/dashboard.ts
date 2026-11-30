@@ -5,12 +5,13 @@ export const dashboardCards = [
   ['orderNew', 'orders'], ['orderStages', 'orders'], ['orderLate', 'orders'], ['orderPaid', 'orders'], ['orderMine', 'orders'],
   ['customerNew', 'prospects'], ['mailSent', 'prospects'], ['mailReceived', 'prospects'], ['cardReview', 'prospects'],
   ['todoDone', 'time'], ['todoLate', 'time'], ['whatsapp', 'whatsapp'], ['employeeRank', 'time'],
-  ['customerCalls', 'whatsapp'], ['inboxUnowned', 'whatsapp']
+  ['customerCalls', 'whatsapp'], ['inboxUnowned', 'whatsapp'], ['orderUrgent', 'orders']
 ] as const
 
 export type DashboardCardId = typeof dashboardCards[number][0]
 export const dashboardListDestinations: Partial<Record<DashboardCardId, readonly [string, string]>> = {
   orderNew: ['orders', 'orders'],
+  orderUrgent: ['orders', 'orders'],
   orderStages: ['orders', 'orders'],
   orderLate: ['orders', 'orders'],
   orderPaid: ['orders', 'orders'],

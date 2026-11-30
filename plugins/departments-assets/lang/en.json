@@ -1,5 +1,6 @@
 {
   "string": {
+    "Dashboard_orderUrgent": "Urgent orders",
     "CustomerCallPending": "Awaiting confirmation",
     "CustomerReplies": "Unassigned customer replies ({count})",
     "CustomerReplyWindow": "The assignee gets a to-do due in two workdays.",

@@ -60,6 +60,7 @@ export async function dashboardData (options: Options): Promise<Map<DashboardCar
         const stage = order.stages?.[order.current]
         const when = order.createdOn ?? order.modifiedOn
         push('orderNew', { ...row, at: when, person: order.salesOwner })
+        if (order.workPriority === 'urgent') push('orderUrgent', { ...row, at: when, person: order.salesOwner })
         if (order.paidOn !== undefined) {
           const amount = Number(String(order.paidAmount ?? '').replace(/[, ]/g, ''))
           if (Number.isFinite(amount)) push('orderPaid', { ...row, at: order.paidOn, person: order.salesOwner, value: amount })

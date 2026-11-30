@@ -2,11 +2,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { formatName, type Employee } from '@hcengineering/contact'
-  import type { OperationDomain, Ref } from '@hcengineering/core'
+  import { AccountRole, compareWorkPriority, getCurrentAccount, type OperationDomain, type Ref, type WorkPriority } from '@hcengineering/core'
   import { getClient } from '@hcengineering/presentation'
   import { openDocFromRef } from '@hcengineering/view-resources'
-  import time, { type PlannerStatus, type ToDo } from '@hcengineering/time'
-  import { Label, WorkCard, WorkSurface, languageStore, showPanel } from '@hcengineering/ui'
+  import time, { plannerPriority, plannerPriorityValue, type PlannerStatus, type ToDo } from '@hcengineering/time'
+  import { Label, WorkCard, WorkPrioritySelect, WorkSurface, languageStore, showPanel } from '@hcengineering/ui'
   import { translate } from '@hcengineering/platform'
 
   const client = getClient()
@@ -22,6 +22,8 @@
   let me: Ref<Employee> | undefined
   let selected = ''
   let onlyMine = false
+  let priority: WorkPriority | '' = ''
+  const owner = getCurrentAccount().role === AccountRole.Owner
   let search = ''
   let error = false
   let dragged: ToDo | undefined
@@ -84,6 +86,15 @@
     }
   }
 
+  async function setPriority (item: ToDo, priority: WorkPriority | ''): Promise<void> {
+    if (priority === '') return
+    try {
+      const result = await client.domainRequest<{ success?: boolean }>(domain, { op: 'priority', id: item._id, priority: plannerPriorityValue[priority] })
+      if (result.value?.success === false) throw new Error('Board card changed')
+      await load()
+    } catch { error = true }
+  }
+
   function selectStatus (item: ToDo, event: Event): void {
     const select = event.currentTarget as HTMLSelectElement
     void move(item, select.value as PlannerStatus)
@@ -99,8 +110,10 @@
 
   $: names = new Map(people.map((person) => [person._id, formatName(person.name)]))
   $: available = docs.filter((item) => (!onlyMine || item.user === me) &&
-    (selected === '' || item.user === selected) && item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
-  $: rows = columns.map((column) => available.filter((item) => columnFor(item) === column))
+    (priority === '' || plannerPriority(item.priority) === priority) && (selected === '' || item.user === selected) && item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+  $: rows = columns.map((column) => available.filter((item) => columnFor(item) === column).sort((a, b) =>
+    compareWorkPriority(plannerPriority(a.priority), plannerPriority(b.priority)) ||
+    (a.dueDate ?? Number.MAX_SAFE_INTEGER) - (b.dueDate ?? Number.MAX_SAFE_INTEGER)))
   onMount(() => {
     void load()
     const timer = setInterval(() => { void load() }, 15_000)
@@ -119,6 +132,7 @@
         {#each people as person (person._id)}<option value={person._id}>{names.get(person._id)}</option>{/each}
       </select>
     </label>
+    <WorkPrioritySelect value={priority} allowAll on:change={(event) => { priority = event.detail }} />
     <label><input type="checkbox" bind:checked={onlyMine} /> <Label label={s.PlannerOnlyMine} /></label>
   </header>
   {#if error}<p role="alert"><Label label={s.PlannerUpdateFailed} /></p>{/if}
@@ -141,13 +155,16 @@
           {@const due = item.dueDate == null ? '' : new Date(item.dueDate).toLocaleDateString($languageStore)}
           <WorkCard title={item.title} label={sourceText[origin(item)] ?? ''} code={item.title.match(/ORD-\d+/)?.[0] ?? ''}
             subtitle={item.auraplexBlockedReason ?? ''} {due} late={item.doneOn == null && item.dueDate != null && item.dueDate < Date.now()}
-            assignee={names.get(item.user) ?? ''} draggable
+            priority={plannerPriority(item.priority)} assignee={names.get(item.user) ?? ''} draggable
             on:dragstart={(event) => { dragged = item; event.dataTransfer?.setData('text/plain', item._id) }}
             on:dragend={() => { dragged = undefined; hover = undefined }} on:click={() => open(item)} />
           <select class="move" aria-label={item.title} value={column}
             on:change={(event) => selectStatus(item, event)}>
             {#each columns as option, i}<option value={option}>{labelsText[i] ?? option}</option>{/each}
           </select>
+          {#if owner || item.user === me}
+            <WorkPrioritySelect value={plannerPriority(item.priority)} on:change={(event) => setPriority(item, event.detail)} />
+          {/if}
         {/each}
       </section>
     {/each}
