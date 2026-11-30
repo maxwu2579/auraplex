@@ -15,7 +15,7 @@
 
 import type { AccountClient, Integration, IntegrationKey } from '@hcengineering/account-client'
 import { whatsappIntegrationKind } from '@hcengineering/whatsapp'
-import { type IntegrationKind, type PersonId, type WorkspaceUuid } from '@hcengineering/core'
+import { type WhatsappHours, type WhatsappReply, type IntegrationKind, type PersonId, type WorkspaceUuid } from '@hcengineering/core'
 import { sessionName, WahaClient, WahaKeyRejected } from './waha'
 import type { Config } from './config'
 import { changeSettings, type ServiceSettings } from './serviceSettings'
@@ -67,6 +67,30 @@ export class ConnectionStore {
       if (existing == null) await this.account.addIntegrationSecret(update)
       else await this.account.updateIntegrationSecret(update)
       return result
+    })
+  }
+
+  async automationHours (workspace: WorkspaceUuid): Promise<WhatsappHours | undefined> {
+    return (await this.serviceSettings(workspace)).waHours
+  }
+
+  async automaticReply (workspace: WorkspaceUuid, actor: string): Promise<WhatsappReply | undefined> {
+    return (await this.serviceSettings(workspace)).waReplies?.[actor]
+  }
+
+  async saveAutomationSetting (
+    workspace: WorkspaceUuid, setting: { hours: WhatsappHours } | { actor: string, reply: WhatsappReply }
+  ): Promise<void> {
+    await this.serialize(async () => {
+      // Account service access remains scoped to the existing Whatsapp-only settings record.
+      const id = { ...this.settingsKey(workspace), key: 'settings' }
+      const record = await this.account.getIntegrationSecret(id)
+      const current: ServiceSettings = record == null ? {} : JSON.parse(record.secret)
+      const value = 'hours' in setting ? { ...current, waHours: setting.hours }
+        : { ...current, waReplies: { ...current.waReplies, [setting.actor]: setting.reply } }
+      const data = { ...id, secret: JSON.stringify(value) }
+      if (record == null) await this.account.addIntegrationSecret(data)
+      else await this.account.updateIntegrationSecret(data)
     })
   }
 

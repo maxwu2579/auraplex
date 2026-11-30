@@ -6,6 +6,7 @@
   import { Button, Label, ModernCheckbox, SearchInput } from '@hcengineering/ui'
   import whatsapp from '@hcengineering/whatsapp'
   import { onMount } from 'svelte'
+  import AutomaticReplySettings from './AutomaticReplySettings.svelte'
   import Groups from './Groups.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import { request } from '../api'
@@ -212,6 +213,7 @@
 </script>
 
 <Groups supervisor={allowed} />
+{#if owner}<AutomaticReplySettings company />{/if}
 
 {#if owner || allowed}
   <section class="administration">

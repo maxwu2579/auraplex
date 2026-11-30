@@ -1,5 +1,7 @@
 {
   "string": {
+    "AutomationNotice": "WhatsApp 自动化通知",
+    "Automatic": "自动",
     "WorkspaceChats": "对话",
     "WorkspaceUnassigned": "没人负责",
     "WorkspaceCalls": "通话记录",

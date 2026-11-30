@@ -72,7 +72,8 @@
     paid: L('订单已付款', 'An order is paid'),
     stageOverdue: L('订单某段过期', 'An order stage is overdue'),
     appApproved: L('申请审批通过', 'An application is approved'),
-    appRejected: L('申请被拒绝', 'An application is rejected')
+    appRejected: L('申请被拒绝', 'An application is rejected'),
+    waMessage: L('收到 WhatsApp 单聊消息', 'Incoming direct WhatsApp message')
   } satisfies Record<RuleTriggerKind, string>
   $: targetNames = {
     deptLeads: L('部门的管理员和主管', 'Department admins and supervisors'),
@@ -81,12 +82,14 @@
     stageAssignee: L('这一段的负责人', 'Person in charge of the stage'),
     salesOwner: L('接单销售', 'Sales owner'),
     applicant: L('申请人', 'Applicant'),
-    person: L('指定的人', 'A chosen person')
+    person: L('指定的人', 'A chosen person'),
+    customerOwner: L('客户负责人（否则号的主人）', 'Customer owner (or number owner)')
   } satisfies Record<RuleTarget, string>
   $: actionNames = {
     todo: L('建待办', 'create a to-do'),
     notify: L('发系统通知', 'send a notification'),
-    mail: L('发邮件', 'send an email')
+    mail: L('发邮件', 'send an email'),
+    waReply: L('自动回复 WhatsApp', 'Reply automatically on WhatsApp')
   } satisfies Record<RuleActionKind, string>
 
   $: deptName = (id: string | undefined): string => teams.find((team) => team._id === id)?.name ?? '?'
@@ -100,13 +103,16 @@
   /** Reads the rule back as one sentence. */
   $: sentence = (rule: Pick<OrderRule, 'trigger' | 'condition' | 'action'>): string => {
     const { trigger, condition, action } = rule
-    const when = isApp(trigger.kind)
+    const when = trigger.kind === 'waMessage' ? triggerNames.waMessage : isApp(trigger.kind)
       ? `${trigger.appType ? (appTypeNames.get(trigger.appType) ?? trigger.appType) + L('：', ': ') : ''}${triggerNames[trigger.kind]}`
       : trigger.kind === 'paid' ? triggerNames.paid
         : `${trigger.stage ? stageName(trigger.stage) : L('任何一段', 'any stage')}${trigger.kind === 'stageDone' ? L('完成', ' done') : trigger.kind === 'stageStart' ? L('开始', ' starts') : L('过期', ' overdue')}`
     const ifs = [
       condition.department !== undefined ? L(`部门是 ${deptName(condition.department)}`, `department is ${deptName(condition.department)}`) : '',
       condition.customer ? L(`客户含「${condition.customer}」`, `customer contains "${condition.customer}"`) : '',
+      condition.waSchedule === 'offHours' ? L('下班时间', 'outside working hours') : condition.waSchedule === 'weekend' ? L('周末或公众假期', 'weekend or public holiday') : '',
+      condition.waKeywords ? L('关键字：', 'keywords: ') + condition.waKeywords : '',
+      condition.waNew ? L('新客户', 'new customer') : '',
       condition.title ? L(`名称含「${condition.title}」`, `name contains "${condition.title}"`) : ''
     ].filter(Boolean).join(L('，', ', '))
     const who = action.target === 'person' ? personName(action.person)
@@ -133,19 +139,29 @@
     error = ''
     draft = rule === undefined ? blank() : JSON.parse(JSON.stringify({ _id: rule._id, name: rule.name, enabled: rule.enabled, trigger: rule.trigger, condition: rule.condition, action: rule.action }))
   }
+  const whatsappTargets: RuleTarget[] = ['customerOwner']
+  const actionsFor = (kind: RuleTriggerKind): RuleActionKind[] => kind === 'waMessage'
+    ? ['waReply', 'todo', 'notify'] : ruleActionKinds.filter((action) => action !== 'waReply')
+  const targetsFor = (kind: RuleTriggerKind): RuleTarget[] => kind === 'waMessage' ? whatsappTargets : isApp(kind) ? applicationTargets : orderTargets
   // Keep the target valid for the chosen trigger.
   $: if (draft !== undefined) {
-    const allowed = isApp(draft.trigger.kind) ? applicationTargets : orderTargets
+    const allowed = targetsFor(draft.trigger.kind)
+    if (!actionsFor(draft.trigger.kind).includes(draft.action.kind)) draft.action.kind = actionsFor(draft.trigger.kind)[0]
     if (!allowed.includes(draft.action.target)) draft.action.target = allowed[0]
   }
   function clean (value: Draft): Omit<OrderRule, keyof import('@hcengineering/core').Doc> {
     const trigger: RuleTrigger = { kind: value.trigger.kind }
-    if (!isApp(value.trigger.kind) && value.trigger.kind !== 'paid' && value.trigger.stage) trigger.stage = value.trigger.stage
+    if (!isApp(value.trigger.kind) && value.trigger.kind !== 'paid' && value.trigger.kind !== 'waMessage' && value.trigger.stage) trigger.stage = value.trigger.stage
     if (isApp(value.trigger.kind) && value.trigger.appType) trigger.appType = value.trigger.appType
     const condition: RuleCondition = {}
     if (value.condition.department) condition.department = value.condition.department
     if (value.condition.customer?.trim()) condition.customer = value.condition.customer.trim()
-    if (value.condition.title?.trim()) condition.title = value.condition.title.trim()
+    if (value.trigger.kind === 'waMessage') {
+      condition.waSchedule = value.condition.waSchedule
+      condition.waKeywords = value.condition.waKeywords?.trim() || undefined
+      condition.waNew = value.condition.waNew || undefined
+      delete condition.customer
+    } else if (value.condition.title?.trim()) condition.title = value.condition.title.trim()
     const action: RuleAction = { kind: value.action.kind, target: value.action.target, title: value.action.title.trim() }
     if (value.action.target.startsWith('dept') && value.action.department) action.department = value.action.department
     if (value.action.target === 'person' && value.action.person) action.person = value.action.person
@@ -265,7 +281,7 @@
       <fieldset>
         <legend>{L('什么时候', 'When')}</legend>
         <select bind:value={draft.trigger.kind}>{#each ruleTriggerKinds as kind}<option value={kind}>{triggerNames[kind]}</option>{/each}</select>
-        {#if !isApp(draft.trigger.kind) && draft.trigger.kind !== 'paid'}
+        {#if !isApp(draft.trigger.kind) && draft.trigger.kind !== 'paid' && draft.trigger.kind !== 'waMessage'}
           <select bind:value={draft.trigger.stage}>
             <option value="">{L('任何一段', 'Any stage')}</option>
             {#each flow as stage}<option value={stage.id}>{stage.name}</option>{/each}
@@ -280,23 +296,33 @@
       </fieldset>
       <fieldset>
         <legend>{L('满足什么（可不填）', 'If (optional)')}</legend>
-        <label>{isApp(draft.trigger.kind) ? L('申请人的部门', "Applicant's department") : L('这一段的部门', "Stage's department")}
+        <label>{draft.trigger.kind === 'waMessage' ? L('绑定号码的员工部门', "Number owner’s department") : isApp(draft.trigger.kind) ? L('申请人的部门', "Applicant's department") : L('这一段的部门', "Stage's department")}
           <select bind:value={draft.condition.department}>
             <option value={undefined}>{L('不限', 'Any')}</option>
             {#each teams as team}<option value={team._id}>{team.name}</option>{/each}
           </select>
         </label>
-        {#if !isApp(draft.trigger.kind)}
+        {#if draft.trigger.kind === 'waMessage'}
+          <label>{L('时间（新加坡）', 'Time (Singapore)')}
+            <select bind:value={draft.condition.waSchedule}>
+              <option value={undefined}>{L('不限', 'Any')}</option>
+              <option value="offHours">{L('下班时间', 'Outside working hours')}</option>
+              <option value="weekend">{L('周末或公众假期', 'Weekend or public holiday')}</option>
+            </select>
+          </label>
+          <label>{L('关键字（逗号分隔）', 'Keywords (comma-separated)')}<input bind:value={draft.condition.waKeywords} maxlength="250" /></label>
+          <label><input type="checkbox" bind:checked={draft.condition.waNew} /> {L('仅新客户', 'First customer message only')}</label>
+        {:else if !isApp(draft.trigger.kind)}
           <label>{L('客户名包含', 'Customer contains')}<input bind:value={draft.condition.customer} maxlength="200" /></label>
         {/if}
-        <label>{isApp(draft.trigger.kind) ? L('申请标题包含', 'Title contains') : L('订单名包含', 'Order name contains')}<input bind:value={draft.condition.title} maxlength="200" /></label>
+        {#if draft.trigger.kind !== 'waMessage'}<label>{isApp(draft.trigger.kind) ? L('申请标题包含', 'Title contains') : L('订单名包含', 'Order name contains')}<input bind:value={draft.condition.title} maxlength="200" /></label>{/if}
       </fieldset>
       <fieldset>
         <legend>{L('做什么', 'Do')}</legend>
-        <select bind:value={draft.action.kind}>{#each ruleActionKinds as kind}<option value={kind}>{actionNames[kind]}</option>{/each}</select>
+        <select bind:value={draft.action.kind}>{#each actionsFor(draft.trigger.kind) as kind}<option value={kind}>{actionNames[kind]}</option>{/each}</select>
         <label>{L('给谁', 'For')}
           <select bind:value={draft.action.target}>
-            {#each isApp(draft.trigger.kind) ? applicationTargets : orderTargets as target}<option value={target}>{targetNames[target]}</option>{/each}
+            {#each targetsFor(draft.trigger.kind) as target}<option value={target}>{targetNames[target]}</option>{/each}
           </select>
         </label>
         {#if draft.action.target.startsWith('dept')}
@@ -318,7 +344,7 @@
         <label class="wide">{draft.action.kind === 'todo' ? L('待办标题', 'To-do title') : L('内容', 'Text')}
           <input bind:value={draft.action.title} maxlength="500" />
         </label>
-        <span class="hint">{L('可用：{订单号} {订单名} {客户} {阶段} {申请标题}', 'You can use: {订单号} {订单名} {客户} {阶段} {申请标题}')}</span>
+        <span class="hint">{draft.trigger.kind === 'waMessage' ? L('可用：{客户名} {员工名}', 'Use: {customer} {employee}') : L('可用：{订单号} {订单名} {客户} {阶段} {申请标题}', 'You can use: {订单号} {订单名} {客户} {阶段} {申请标题}')}</span>
         {#if draft.action.kind === 'todo'}
           <label>{L('几个工作日内完成', 'Due in working days')}<input type="number" min="0" max="60" bind:value={draft.action.dueDays} /></label>
         {/if}
@@ -345,7 +371,7 @@
           <button on:click={() => { edit(rule) }}>{L('修改', 'Edit')}</button>
           <button on:click={() => remove(rule)}>{L('删除', 'Delete')}</button>
         {/if}
-        <button on:click={() => { dryRule = dryRule?._id === rule._id ? undefined : rule; dryTarget = ''; dryResult = [] }}>{L('试跑', 'Dry run')}</button>
+        {#if rule.trigger.kind !== 'waMessage'}<button on:click={() => { dryRule = dryRule?._id === rule._id ? undefined : rule; dryTarget = ''; dryResult = [] }}>{L('试跑', 'Dry run')}</button>{/if}
         <button on:click={() => { logRule = logRule === rule._id ? undefined : rule._id }}>{L('运行记录', 'Run log')}</button>
       </div>
       {#if dryRule?._id === rule._id}

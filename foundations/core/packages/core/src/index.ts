@@ -50,3 +50,4 @@ export default core
 
 export * from './departmentPolicy'
 export * from './dashboard'
+export * from './whatsappAutomation'

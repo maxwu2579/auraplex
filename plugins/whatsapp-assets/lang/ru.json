@@ -1,5 +1,7 @@
 {
   "string": {
+    "AutomationNotice": "WhatsApp automation",
+    "Automatic": "Automatic",
     "WorkspaceChats": "Conversations",
     "WorkspaceUnassigned": "Unassigned",
     "WorkspaceCalls": "Call history",

@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+import { defaultWhatsappHours, validWhatsappHours } from '@hcengineering/core'
 import express, { type Request, type Response, type NextFunction } from 'express'
 import cors from 'cors'
 import { AccountRole, type WorkspaceUuid, type AccountUuid, type OperationDomain, type Ref } from '@hcengineering/core'
@@ -326,6 +327,30 @@ export function createApp (
       }
       res.json({ ...publicSettings({ ...waha, ...ai, ...mail }), warning })
     })().catch(() => res.status(400).json({ code: 'InvalidParameters' }))
+  })
+
+  app.get('/api/automation-hours', (_req, res) => {
+    void store.automationHours(res.locals.workspace)
+      .then((value) => res.json(value ?? defaultWhatsappHours)).catch(() => res.sendStatus(503))
+  })
+  app.post('/api/automation-hours', (req, res) => {
+    if (res.locals.role !== AccountRole.Owner) { res.sendStatus(403); return }
+    if (!validWhatsappHours(req.body)) { res.status(400).json({ code: 'InvalidParameters' }); return }
+    const { start, end } = req.body
+    void store.saveAutomationSetting(res.locals.workspace, { hours: { start, end } })
+      .then(() => res.json({ start, end })).catch(() => res.sendStatus(503))
+  })
+  app.get('/api/automatic-reply', (_req, res) => {
+    void store.automaticReply(res.locals.workspace, res.locals.actor)
+      .then((value) => res.json(value ?? { enabled: false, text: '' })).catch(() => res.sendStatus(503))
+  })
+  app.post('/api/automatic-reply', (req, res) => {
+    const { enabled, text } = req.body ?? {}
+    if (typeof enabled !== 'boolean' || typeof text !== 'string' || text.length > 500 || (enabled && !text.trim())) {
+      res.status(400).json({ code: 'InvalidParameters' }); return
+    }
+    void store.saveAutomationSetting(res.locals.workspace, { actor: res.locals.actor, reply: { enabled, text: text.trim() } })
+      .then(() => res.json({ enabled, text: text.trim() })).catch(() => res.sendStatus(503))
   })
 
   const supervisorAllowed = async (res: Response): Promise<boolean> => {

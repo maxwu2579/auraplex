@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import type { WhatsappHours, WhatsappReply } from '@hcengineering/core'
 import { randomBytes } from 'crypto'
 import type { Config } from './config'
 
@@ -9,6 +10,8 @@ export interface ServiceSettings {
   mediaLimitMb?: number
   historyDays?: number
   supervisors?: string[]
+  waHours?: WhatsappHours
+  waReplies?: Record<string, WhatsappReply>
   aiUrl?: string
   aiModel?: string
   aiKey?: string

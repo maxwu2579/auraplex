@@ -24,6 +24,7 @@ export const whatsappIntegrationKind = 'whatsapp' as IntegrationKind
 export type MessageStatus = 'pending' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed' | 'received'
 
 export interface WhatsappMessage extends AttachedDoc {
+  automatic?: boolean
   owner?: import('@hcengineering/core').AccountUuid
   content: string
   mediaAvailable?: boolean
@@ -187,6 +188,8 @@ export default plugin(whatsappId, {
     WorkspaceOwner: '' as IntlString,
     WorkspaceLoading: '' as IntlString,
     WorkspaceAllSources: '' as IntlString,
+    AutomationNotice: '' as IntlString,
+    Automatic: '' as IntlString,
     Connections: '' as IntlString,
     WeCom: '' as IntlString,
     WeComNotice: '' as IntlString,

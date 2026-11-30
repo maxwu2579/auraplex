@@ -223,6 +223,7 @@
           {#if connection?.provider !== 'waha' && message.templateName !== undefined}
             <div class="tag"><Label label={whatsapp.string.Template} /> · {message.templateName}</div>
           {/if}
+          {#if message.automatic}<span class="tag"><Label label={whatsapp.string.Automatic} /></span>{/if}
           <p>{message.content}</p>
           {#if message.mediaAvailable && message.wamid}
             <WahaAttachment mediaId={message.wamid} deferred={message.mediaDeferred ?? false} />

@@ -33,6 +33,7 @@ export class TWhatsappMessage extends TAttachedDoc implements WhatsappMessage {
     content!: string
 
   // Auraplex: optional attachment marker; the bytes are served privately by the WhatsApp service.
+  @Hidden() automatic?: boolean
   @Hidden() mediaAvailable?: boolean
   @Hidden() mediaDeferred?: boolean
 

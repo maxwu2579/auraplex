@@ -8,6 +8,7 @@
   import { Component, Label, WorkSurface, type AnyComponent } from '@hcengineering/ui'
   import whatsapp, { type WhatsappMessage } from '@hcengineering/whatsapp'
   import { disconnect, getConnection, request, type ConnectionState } from '../api'
+  import AutomaticReplySettings from './AutomaticReplySettings.svelte'
   import Chat from './Chat.svelte'
   import Connect from './Connect.svelte'
   import Groups from './Groups.svelte'
@@ -237,6 +238,7 @@
         </div>
       {/if}
     {:else if tab === 'number'}
+      <AutomaticReplySettings />
       {#key connectionVersion}<Connect on:close={refreshConnection} />{/key}
       {#if connection?.connected || connection?.phoneNumberId || connection?.status === 'SCAN_QR_CODE'}
         {#if confirmUnlink}

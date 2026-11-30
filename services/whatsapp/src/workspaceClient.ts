@@ -47,7 +47,8 @@ export class WorkspaceReceiver {
   private readonly clients = new Map<WorkspaceUuid, Promise<TxOperations>>()
   constructor (
     private readonly account: AccountClient,
-    private readonly store: ConnectionStore
+    private readonly store: ConnectionStore,
+    private readonly onIncoming?: (client: TxOperations, integration: Integration, incoming: IncomingMessage, id: Ref<WhatsappMessage>) => Promise<void>
   ) {}
 
   async getClient (workspace: WorkspaceUuid): Promise<TxOperations> {
@@ -173,7 +174,12 @@ export class WorkspaceReceiver {
         ? await this.store.findByPhoneNumberId(message.phoneNumberId)
         : await this.store.findWaha(message.session)
       if (integration?.workspaceUuid == null) continue
-      await this.receive(await this.getClient(integration.workspaceUuid), integration, message)
+      const client = await this.getClient(integration.workspaceUuid)
+      await this.receive(client, integration, message)
+      if (message.outgoing !== true && message.historical !== true && !message.wamid.startsWith('call:') &&
+        !message.phone.includes('@g.us')) {
+        await this.onIncoming?.(client, integration, message, stableId<WhatsappMessage>('message', message.session ?? message.phoneNumberId, message.wamid))
+      }
     }
     for (const status of batch.statuses) {
       const integration = status.session === undefined
@@ -188,8 +194,9 @@ export class WorkspaceReceiver {
     const id = stableId<WhatsappMessage>('message', message.session ?? message.phoneNumberId, message.wamid)
     const existing = await client.findOne(whatsapp.class.Message, { _id: id })
     if (existing !== undefined) {
-      if (message.mediaAvailable === true && existing.mediaAvailable !== true) {
-        await client.update(existing, { mediaAvailable: true })
+      if ((message.mediaAvailable === true && existing.mediaAvailable !== true) || (message.automatic === true && existing.automatic !== true)) {
+        await client.update(existing, { ...(message.mediaAvailable === true ? { mediaAvailable: true } : {}),
+          ...(message.automatic === true ? { automatic: true } : {}) })
       }
       return false
     }
@@ -287,6 +294,7 @@ export class WorkspaceReceiver {
       {
         owner,
         content: message.content,
+        ...(message.automatic === true ? { automatic: true } : {}),
         ...(message.mediaAvailable === true ? { mediaAvailable: true, ...(message.historical === true ? { mediaDeferred: true } : {}) } : {}),
         direction: message.outgoing === true ? 'outgoing' : 'incoming',
         status: message.outgoing === true ? 'sent' : 'received',

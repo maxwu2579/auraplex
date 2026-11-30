@@ -25,6 +25,7 @@ import { ConnectionStore } from './integrations'
 import { createApp } from './server'
 import { PersistentInbox } from './inbox'
 import { WorkspaceReceiver } from './workspaceClient'
+import { WhatsappAutomation } from './automation'
 import { WahaHistory } from './wahaHistory'
 import { OutgoingService, outgoingMessageId } from './outgoing'
 
@@ -34,7 +35,10 @@ setMetadata(serverToken.metadata.Secret, config.secret)
 setMetadata(serverToken.metadata.Service, 'whatsapp')
 const account = getAccountClient(generateToken(systemAccountUuid, undefined, { service: 'whatsapp' }))
 const store = new ConnectionStore(account)
-const receiver = new WorkspaceReceiver(account, store)
+const receiver: WorkspaceReceiver = new WorkspaceReceiver(account, store, async (client, entry, message, id) => {
+  await automation.run(client, entry, message, id)
+})
+const automation = new WhatsappAutomation(config, store, receiver)
 const inbox = new PersistentInbox(
   config.inboxDirectory ?? '/var/lib/whatsapp/inbox',
   (batch) => receiver.consume(batch),

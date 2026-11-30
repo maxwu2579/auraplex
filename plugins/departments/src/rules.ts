@@ -1,20 +1,20 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 // Automation rules: "when → if → do". Pure helpers shared by the settings page (dry run),
 // the server triggers and the scheduled overdue check, so all three decide the same way.
-import type { AccountUuid, Doc, Ref } from '@hcengineering/core'
+import { matchesWhatsappEvent, validWhatsappCondition, type WhatsappCondition, type WhatsappEvent, type AccountUuid, type Doc, type Ref } from '@hcengineering/core'
 import type { Department } from '@hcengineering/hr'
 import type { DepartmentAccess, Order, OrderStage } from './index'
 
-export type RuleTriggerKind = 'stageDone' | 'stageStart' | 'paid' | 'stageOverdue' | 'appApproved' | 'appRejected'
-export const ruleTriggerKinds: RuleTriggerKind[] = ['stageDone', 'stageStart', 'paid', 'stageOverdue', 'appApproved', 'appRejected']
+export type RuleTriggerKind = 'stageDone' | 'stageStart' | 'paid' | 'stageOverdue' | 'appApproved' | 'appRejected' | 'waMessage'
+export const ruleTriggerKinds: RuleTriggerKind[] = ['stageDone', 'stageStart', 'paid', 'stageOverdue', 'appApproved', 'appRejected', 'waMessage']
 export const orderTriggerKinds: RuleTriggerKind[] = ['stageDone', 'stageStart', 'paid', 'stageOverdue']
 
-export type RuleTarget = 'deptAdmins' | 'deptSupervisors' | 'deptLeads' | 'stageAssignee' | 'salesOwner' | 'applicant' | 'person'
+export type RuleTarget = 'deptAdmins' | 'deptSupervisors' | 'deptLeads' | 'stageAssignee' | 'salesOwner' | 'applicant' | 'person' | 'customerOwner'
 export const orderTargets: RuleTarget[] = ['deptLeads', 'deptAdmins', 'deptSupervisors', 'stageAssignee', 'salesOwner', 'person']
 export const applicationTargets: RuleTarget[] = ['applicant', 'deptLeads', 'deptAdmins', 'deptSupervisors', 'person']
 
-export type RuleActionKind = 'todo' | 'notify' | 'mail'
-export const ruleActionKinds: RuleActionKind[] = ['todo', 'notify', 'mail']
+export type RuleActionKind = 'todo' | 'notify' | 'mail' | 'waReply'
+export const ruleActionKinds: RuleActionKind[] = ['todo', 'notify', 'mail', 'waReply']
 
 export interface RuleTrigger {
   kind: RuleTriggerKind
@@ -24,7 +24,7 @@ export interface RuleTrigger {
   appType?: string
 }
 
-export interface RuleCondition {
+export interface RuleCondition extends WhatsappCondition {
   /** Orders: the stage's department. Applications: one of the applicant's departments. */
   department?: Ref<Department>
   customer?: string
@@ -87,6 +87,9 @@ export interface RuleEvent {
   orderTitle?: string
   customer?: string
   appTitle?: string
+  whatsapp?: WhatsappEvent
+  waRecipient?: AccountUuid
+  employeeName?: string
 }
 
 export interface TeamLeads { administrators: AccountUuid[], supervisors: AccountUuid[] }
@@ -109,6 +112,8 @@ export function ruleApplies (rule: Pick<OrderRule, 'trigger' | 'condition'>, eve
   if (condition.department !== undefined && !event.departments.includes(condition.department)) {
     return { ok: false, reason: '部门不符合条件' }
   }
+  if (event.kind === 'waMessage') return event.whatsapp !== undefined && matchesWhatsappEvent(condition, event.whatsapp)
+    ? { ok: true } : { ok: false, reason: 'WhatsApp conditions did not match' }
   if (!contains(event.customer, condition.customer)) return { ok: false, reason: '客户名不含条件里的文字' }
   if (!contains(event.orderTitle ?? event.appTitle, condition.title)) return { ok: false, reason: '名称不含条件里的文字' }
   return { ok: true }
@@ -128,6 +133,7 @@ export function ruleRecipients (
     case 'stageAssignee': if (event.stageAssignee !== undefined) people.push(event.stageAssignee); break
     case 'salesOwner': if (event.salesOwner !== undefined) people.push(event.salesOwner); break
     case 'applicant': if (event.applicant !== undefined) people.push(event.applicant); break
+    case 'customerOwner': if (event.waRecipient !== undefined) people.push(event.waRecipient); break
     case 'person': if (action.person !== undefined) people.push(action.person); break
   }
   return [...new Set(people)]
@@ -139,6 +145,9 @@ export function ruleText (template: string, event: RuleEvent): string {
     订单号: event.orderNumber ?? '',
     订单名: event.orderTitle ?? '',
     客户: event.customer ?? '',
+    客户名: event.customer ?? '',
+    员工名: event.employeeName ?? '',
+    employee: event.employeeName ?? '',
     阶段: event.stageName ?? '',
     申请标题: event.appTitle ?? '',
     order: event.orderNumber ?? '',
@@ -189,6 +198,12 @@ export function validRule (rule: Partial<OrderRule>): boolean {
   if (trigger === undefined || !ruleTriggerKinds.includes(trigger.kind)) return false
   if (condition === undefined || condition === null || typeof condition !== 'object') return false
   if (action === undefined || !ruleActionKinds.includes(action.kind)) return false
+  const wa = trigger.kind === 'waMessage'
+  if (wa) return ['todo', 'notify', 'waReply'].includes(action.kind) && action.target === 'customerOwner' &&
+    typeof action.title === 'string' && action.title.trim() !== '' && action.title.length <= 500 &&
+    (action.dueDays === undefined || Number.isSafeInteger(action.dueDays) && action.dueDays >= 0 && action.dueDays <= 60) &&
+    validWhatsappCondition(condition)
+  if (action.kind === 'waReply') return false
   const app = trigger.kind === 'appApproved' || trigger.kind === 'appRejected'
   if (!(app ? applicationTargets : orderTargets).includes(action.target)) return false
   if (action.target === 'person' && (action.person === undefined || action.person === '')) return false
