@@ -5,7 +5,7 @@
   import type { OperationDomain } from '@hcengineering/core'
   import departments from '@hcengineering/departments'
   import { getClient } from '@hcengineering/presentation'
-  import { Label } from '@hcengineering/ui'
+  import { Label, WorkSurface } from '@hcengineering/ui'
 
   interface Reply {
     customer: string, name: string, company?: string, message: string, at: number, source: 'mail' | 'whatsapp'
@@ -25,7 +25,7 @@
   async function load (): Promise<void> {
     const current = ++generation
     try {
-      const { value } = await client.domainRequest(domain, { op: 'queue' })
+      const { value } = await client.domainRequest<{ rows: Reply[], people: typeof people, visible: boolean }>(domain, { op: 'queue' })
       if (current !== generation) return
       rows = value.rows
       people = value.people
@@ -37,7 +37,7 @@
     busy = true
     error = false
     try {
-      const { value } = await client.domainRequest(domain, { op: 'claim', customer: row.customer, assignee })
+      const { value } = await client.domainRequest<{ success?: boolean }>(domain, { op: 'claim', customer: row.customer, assignee })
       if (value?.success === false) throw new Error('Already assigned')
       assign = undefined
     } catch { error = true } finally {
@@ -53,17 +53,18 @@
 </script>
 
 {#if visible && (showEmpty || rows.length > 0)}
+  <WorkSurface>
   <section class="reply-queue">
     <h3><Label label={s.CustomerReplies} params={{ count: rows.length }} /></h3>
     <p><Label label={s.CustomerReplyWindow} /></p>
     {#if error}<p role="alert"><Label label={s.DashboardError} /></p>{/if}
     {#each rows as row (row.customer)}
-      <div class="reply">
+      <div class="reply work-surface-card">
         <strong>{row.source === 'whatsapp' ? formatName(row.name) : row.name}{row.company ? ' · ' + row.company : ''}</strong>
         <time>{new Date(row.at).toLocaleString()}</time>
         <p>{row.message}</p>
-        <button class="primary" disabled={busy} on:click={() => claim(row)}><Label label={s.CustomerClaim} /></button>
-        <button on:click={() => { assign = row; chosen = '' }}><Label label={s.CustomerAssign} /></button>
+        <button class="work-surface-button work-surface-primary" disabled={busy} on:click={() => claim(row)}><Label label={s.CustomerClaim} /></button>
+        <button class="work-surface-button" on:click={() => { assign = row; chosen = '' }}><Label label={s.CustomerAssign} /></button>
         {#if assign?.customer === row.customer}
           <select bind:value={chosen}>
             <option value=""><Label label={s.DashboardEmployee} /></option>
@@ -74,6 +75,7 @@
       </div>
     {/each}
   </section>
+</WorkSurface>
 {/if}
 
 <style>

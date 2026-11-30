@@ -10,7 +10,7 @@
   } from '@hcengineering/departments'
   import hr, { type Department } from '@hcengineering/hr'
   import { createQuery, getClient } from '@hcengineering/presentation'
-  import { getCurrentLocation, languageStore, showPanel, WorkCard } from '@hcengineering/ui'
+  import { getCurrentLocation, languageStore, showPanel, WorkCard, WorkSurface } from '@hcengineering/ui'
 
   const me = getCurrentAccount().uuid
   const owner = isOwnerOrMaintainer()
@@ -72,6 +72,7 @@
   $: deptName = (id: string | undefined): string => teams.find((it) => it._id === id)?.name ?? L('未指定部门', 'No department')
 </script>
 
+<WorkSurface>
 <div class="page">
   <header>
     <h1>{L('生产看板', 'Production board')}</h1>
@@ -88,7 +89,7 @@
     {#each boardColumns as column (column)}
       {@const items = byColumn.get(column) ?? []}
       <section class={column}>
-        <h2>{titles[column]} <span class="count">{items.length}</span></h2>
+        <h2>{titles[column]} <span class="count work-surface-count">{items.length}</span></h2>
         {#each items as { order, place } (order._id)}
           {@const stage = place.stage}
           <WorkCard href={panelLink(base, 'departments:component:OrderPanel', order)}
@@ -111,6 +112,7 @@
     {/each}
   </div>
 </div>
+</WorkSurface>
 
 <style>
   .page { padding: 1.5rem; overflow: auto; min-width: 0; color: var(--theme-content-color); }

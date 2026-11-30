@@ -18,7 +18,7 @@
 
   async function load (): Promise<void> {
     try {
-      const { value } = await client.domainRequest(domain, { op: 'defaults', department })
+      const { value } = await client.domainRequest<{ allowed: DashboardCardId[], tiles: DashboardTile[] }>(domain, { op: 'defaults', department })
       allowed = value.allowed
       tiles = value.tiles
       ready = true
@@ -29,7 +29,7 @@
     error = false
     saved = false
     try {
-      const { value } = await client.domainRequest(domain, { op: 'setDefault', department, tiles })
+      const { value } = await client.domainRequest<{ success?: boolean }>(domain, { op: 'setDefault', department, tiles })
       if (value?.success === false) throw new Error('Layout changed')
       saved = true
     } catch { error = true }

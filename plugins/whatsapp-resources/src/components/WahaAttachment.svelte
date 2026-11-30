@@ -7,7 +7,7 @@
 
   export let mediaId: string
   export let deferred = false
-  export let scope: { employee: string, channel: string } | undefined = undefined
+  export let scope: { employee: string, channel: string } | { group: string, employee?: string } | undefined = undefined
   let container: HTMLDivElement
   let url: string | undefined
   let mime = ''

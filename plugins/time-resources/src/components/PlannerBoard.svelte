@@ -6,7 +6,7 @@
   import { getClient } from '@hcengineering/presentation'
   import { openDocFromRef } from '@hcengineering/view-resources'
   import time, { type PlannerStatus, type ToDo } from '@hcengineering/time'
-  import { Label, WorkCard, languageStore, showPanel } from '@hcengineering/ui'
+  import { Label, WorkCard, WorkSurface, languageStore, showPanel } from '@hcengineering/ui'
   import { translate } from '@hcengineering/platform'
 
   const client = getClient()
@@ -33,7 +33,7 @@
   async function load (): Promise<void> {
     const token = ++ticket
     try {
-      const { value } = await client.domainRequest(domain, { op: 'list' })
+      const { value } = await client.domainRequest<{ todos: ToDo[], people: Employee[], mine?: Ref<Employee> }>(domain, { op: 'list' })
       if (token !== ticket) return
       docs = value.todos
       people = value.people
@@ -76,12 +76,18 @@
       return
     }
     try {
-      const result = await client.domainRequest(domain, { op: 'move', id: item._id, status, reason: note })
+      const result = await client.domainRequest<{ success?: boolean }>(domain, { op: 'move', id: item._id, status, reason: note })
       if (result.value?.success === false) throw new Error('Board card changed')
       await load()
     } catch {
       error = true
     }
+  }
+
+  function selectStatus (item: ToDo, event: Event): void {
+    const select = event.currentTarget as HTMLSelectElement
+    void move(item, select.value as PlannerStatus)
+    select.value = columnFor(item)
   }
 
   function drop (status: PlannerStatus): void {
@@ -102,9 +108,10 @@
   })
 </script>
 
+<WorkSurface>
 <div class="planner-board">
   <header>
-    <input type="search" bind:value={search} placeholder={labelsText.length ? '' : undefined} aria-labelledby="planner-search-label" />
+    <input type="search" bind:value={search} aria-labelledby="planner-search-label" />
     <span id="planner-search-label"><Label label={s.PlannerSearch} /></span>
     <label><Label label={s.PlannerMember} />
       <select bind:value={selected}>
@@ -127,9 +134,9 @@
   {/if}
   <div class="columns">
     {#each columns as column, index (column)}
-      <section class:drop-target={hover === column} aria-label={labelsText[index]}
+      <section class="work-surface-card" class:drop-target={hover === column} aria-label={labelsText[index]}
         on:dragover|preventDefault={() => { hover = column }} on:drop|preventDefault={() => drop(column)}>
-        <h2><Label label={labels[index]} /> <span>{rows[index].length}</span></h2>
+        <h2><Label label={labels[index]} /> <span class="work-surface-count">{rows[index].length}</span></h2>
         {#each rows[index] as item (item._id)}
           {@const due = item.dueDate == null ? '' : new Date(item.dueDate).toLocaleDateString($languageStore)}
           <WorkCard title={item.title} label={sourceText[origin(item)] ?? ''} code={item.title.match(/ORD-\d+/)?.[0] ?? ''}
@@ -138,7 +145,7 @@
             on:dragstart={(event) => { dragged = item; event.dataTransfer?.setData('text/plain', item._id) }}
             on:dragend={() => { dragged = undefined; hover = undefined }} on:click={() => open(item)} />
           <select class="move" aria-label={item.title} value={column}
-            on:change={(event) => { void move(item, event.currentTarget.value as PlannerStatus); event.currentTarget.value = column }}>
+            on:change={(event) => selectStatus(item, event)}>
             {#each columns as option, i}<option value={option}>{labelsText[i] ?? option}</option>{/each}
           </select>
         {/each}
@@ -146,6 +153,7 @@
     {/each}
   </div>
 </div>
+</WorkSurface>
 
 <style>
   .planner-board { padding: 1rem; overflow: auto; flex: 1; color: var(--theme-caption-color); }

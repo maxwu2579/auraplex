@@ -5,7 +5,7 @@
   import { formatName } from '@hcengineering/contact'
   import departments, { singaporeClock, taskDayMs } from '@hcengineering/departments'
   import { getClient } from '@hcengineering/presentation'
-  import { Label, showPanel } from '@hcengineering/ui'
+  import { Label, WorkSurface, showPanel } from '@hcengineering/ui'
   import CustomerReplyQueue from './CustomerReplyQueue.svelte'
   import DashboardMetric from './DashboardMetric.svelte'
 
@@ -66,7 +66,7 @@
     failed = false
     selected = undefined
     try {
-      const { value } = await client.domainRequest(domain, filters('report'))
+      const { value } = await client.domainRequest<Report>(domain, filters('report'))
       if (ticket !== serial) return
       data = value
       if (!editing) tiles = value.tiles
@@ -80,7 +80,7 @@
   async function look (metric: DashboardCardId): Promise<void> {
     const ticket = ++serial
     try {
-      const { value } = await client.domainRequest(domain, { ...filters('detail'), metric })
+      const { value } = await client.domainRequest<DashboardRow[]>(domain, { ...filters('detail'), metric })
       if (ticket !== serial) return
       selected = metric
       details = value
@@ -93,7 +93,7 @@
 
   async function save (layout: DashboardTile[]): Promise<void> {
     try {
-      const { value } = await client.domainRequest(domain, { op: 'save', tiles: layout })
+      const { value } = await client.domainRequest<{ success?: boolean }>(domain, { op: 'save', tiles: layout })
       if (value?.success === false) throw new Error('Layout changed')
       editing = false
       await refresh()
@@ -128,6 +128,7 @@
   onMount(() => { void refresh() })
 </script>
 
+<WorkSurface>
 <div class="dashboard">
   <header>
     <h1><Label label={s.Dashboard} /></h1>
@@ -148,9 +149,9 @@
       {#each data?.departments ?? [] as dept (dept.id)}<option value={dept.id}>{dept.name}</option>{/each}
     </select></label>
   </div>
-  <div class="presets">
+  <div class="presets work-surface-tabs">
     {#each options as label, index (label)}
-      <button aria-pressed={period === index} on:click={() => preset(index)}><Label {label} /></button>
+      <button class="work-surface-button" aria-pressed={period === index} on:click={() => preset(index)}><Label {label} /></button>
     {/each}
   </div>
   {#if failed}<p role="alert"><Label label={s.DashboardError} /></p>{/if}
@@ -184,7 +185,7 @@
     <div class="tiles">
       {#each tiles as tile (tile.id)}
         {@const value = data?.totals[tile.id]}
-        <article class:wide={tile.size === 'wide'} draggable={editing}
+        <article class="work-surface-card" class:wide={tile.size === 'wide'} draggable={editing}
           on:dragstart={(event) => { dragging = tile.id; event.dataTransfer?.setData('text/plain', tile.id) }}
           on:dragover|preventDefault on:drop|preventDefault={() => { if (dragging) reorder(dragging, tile.id); dragging = undefined }}>
           {#if editing}
@@ -203,6 +204,7 @@
     </div>
   {/if}
 </div>
+</WorkSurface>
 
 <style>
   .dashboard { padding: clamp(.75rem, 3vw, 1.5rem); overflow: auto; flex: 1; color: var(--theme-caption-color); }

@@ -473,10 +473,11 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       const cls = id as Ref<Class<Doc>>
       return this.context.hierarchy.hasClass(cls) ? (await this.next?.findAll(ctx, cls, query)) ?? [] : []
     }
-    const work = 'departments:class:CustomerWork' as Ref<Class<Doc & {
+    type WorkRecord = Doc & {
       kind: string, customer: string, assignee?: string, actor?: string, title?: string, outcome?: string, note?: string,
       next?: number, time?: number, labels?: string[]
-    }>>
+    }
+    const work = 'departments:class:CustomerWork' as Ref<Class<WorkRecord>>
     const use = (alias: string, write = false): boolean => access === undefined || (write ? access(alias) === 'edit' : access(alias) !== 'none')
     const factory = new TxFactory(actor.primarySocialId)
     const createComment = (doc: Doc, body: string): TxCUD<Doc> | undefined => {
@@ -508,7 +509,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       if (row === undefined || employee === undefined || !use(row.source === 'mail' ? 'prospects' : 'whatsapp', true)) forbidden()
       const customer = (await find(row.source === 'mail' ? 'prospects:class:Prospect' : 'contact:class:Contact', { _id: row.customer }))[0]
       if (customer === undefined) forbidden()
-      const id = ('customer-work:assignment:' + customer._id) as Ref<Doc>
+      const id = ('customer-work:assignment:' + customer._id) as Ref<WorkRecord>
       const existing = (await this.next?.findAll(ctx, work, { _id: id }, { limit: 1 }))?.[0]
       if (existing?.assignee !== undefined && active.has(existing.assignee) && teams.some((team) => team.members.has(existing.assignee as string))) forbidden()
       const now = Date.now()
@@ -557,7 +558,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       if (!Array.isArray(args.labels) || args.labels.length > 12 ||
         args.labels.some((label: unknown) => typeof label !== 'string' || label.length > 48 || label.trim().length === 0)) forbidden()
       const labels = [...new Set<string>(args.labels as string[])].map((label) => label.trim())
-      const id = ('customer-work:tags:' + doc._id) as Ref<Doc>
+      const id = ('customer-work:tags:' + doc._id) as Ref<WorkRecord>
       const old = (await this.next?.findAll(ctx, work, { _id: id }, { limit: 1 }))?.[0]
       const tx = old === undefined
         ? factory.createTxCreateDoc(work, core.space.Workspace, { kind: 'tags', customer: doc._id, labels }, id)
@@ -596,12 +597,13 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const access = await this.moduleAccess(ctx)
     const allowed = dashboardCards.filter(([id, module]) => (access === undefined || access(module) !== 'none') &&
       (id !== 'inboxUnowned' || owner || teams.some((team) => team.leads.includes(actor.uuid)))).map(([id]) => id)
-    const layouts = 'departments:class:DashboardLayout' as Ref<Class<Doc & { tiles: DashboardTile[] }>>
+    type LayoutRecord = Doc & { tiles: DashboardTile[] }
+    const layouts = 'departments:class:DashboardLayout' as Ref<Class<LayoutRecord>>
     const scope = dashboardScope(actor.uuid, owner, teams)
-    const personalId = ('dashboard:person:' + actor.uuid) as Ref<Doc>
-    const defaultId = (department: string): Ref<Doc> => ('dashboard:default:' + department) as Ref<Doc>
+    const personalId = ('dashboard:person:' + actor.uuid) as Ref<LayoutRecord>
+    const defaultId = (department: string): Ref<LayoutRecord> => ('dashboard:default:' + department) as Ref<LayoutRecord>
     const builtIn = dashboardCards.slice(0, 8).map(([id]) => id)
-    const readLayout = async (id: Ref<Doc>): Promise<DashboardTile[] | undefined> => {
+    const readLayout = async (id: Ref<LayoutRecord>): Promise<DashboardTile[] | undefined> => {
       return (await this.next?.findAll(ctx, layouts, { _id: id }, { limit: 1 }))?.[0]?.tiles
     }
     const defaultTile = (id: DashboardCardId): DashboardTile => ({ id, size: 'small' })
@@ -684,9 +686,10 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       active: true, ...(owner ? {} : { personUuid: { $in: [...users] } })
     })) ?? []
     const mine = people.find((person) => person.personUuid === actor.uuid)?._id
-    const todoClass = 'time:class:ToDo' as Ref<Class<Doc & {
-      user: Ref<Doc>, doneOn: number | null, auraplexStatus?: string, auraplexBlockedReason?: string
-    }>>
+    type BoardTodo = import('@hcengineering/core').AttachedDoc & {
+      title: string, dueDate?: number, user: Ref<Doc>, doneOn: number | null, auraplexStatus?: string, auraplexBlockedReason?: string
+    }
+    const todoClass = 'time:class:ToDo' as Ref<Class<BoardTodo>>
     if (args.op === 'list') {
       const todos = people.length === 0 ? [] : await this.next?.findAll(ctx, todoClass, {
         user: { $in: people.map((person) => person._id) }
@@ -697,7 +700,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const statuses = ['backlog', 'todo', 'inProgress', 'blocked', 'done', 'cancelled']
     if (args.op !== 'move' || typeof args.id !== 'string' || !statuses.includes(args.status) ||
       (args.reason !== undefined && (typeof args.reason !== 'string' || args.reason.length > 500))) forbidden()
-    const todo = (await this.next?.findAll(ctx, todoClass, { _id: args.id }, { limit: 1 }))?.[0]
+    const todo = (await this.next?.findAll(ctx, todoClass, { _id: args.id as Ref<BoardTodo> }, { limit: 1 }))?.[0]
     if (todo === undefined || (!owner && todo.user !== mine)) forbidden()
     const processTodo = 'process:class:ProcessToDo' as Ref<Class<Doc>>
     const hierarchy = this.context.hierarchy
@@ -717,16 +720,18 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const actor = ctx.contextData?.account
     if (actor?.role !== AccountRole.Owner || typeof args.id !== 'string' || typeof args.approve !== 'boolean' ||
       (args.approve === false && (typeof args.reason !== 'string' || !args.reason.trim() || args.reason.length > 4000))) forbidden()
-    const requests = approveRequestClass as Ref<Class<Doc & {
-      card: Ref<Doc>, execution: Ref<Doc>, group: string, user: Ref<Doc>, doneOn: number | null
-    }>>
-    const request = (await this.next?.findAll(ctx, requests, { _id: args.id as Ref<Doc>, doneOn: null }, { limit: 1 }))?.[0]
+    type PersonRecord = Doc & { name: string, personUuid: string }
+    type PendingRequest = Doc & {
+      card: Ref<Doc>, execution: Ref<Doc>, group: string, user: Ref<PersonRecord>, doneOn: number | null
+    }
+    const requests = approveRequestClass as Ref<Class<PendingRequest>>
+    const request = (await this.next?.findAll(ctx, requests, { _id: args.id as Ref<PendingRequest>, doneOn: null }, { limit: 1 }))?.[0]
     if (request === undefined || typeof request.group !== 'string' || request.group === '') forbidden()
     const execution = (await this.next?.findAll(ctx, executionClass as Ref<Class<Doc>>, {
       _id: request.execution, card: request.card, status: 'active'
     } as any, { limit: 1 }))?.[0]
     const card = await this.findOne(ctx, cardBaseClass as Ref<Class<Doc>>, request.card)
-    const people = 'contact:class:Person' as Ref<Class<Doc & { name: string, personUuid: string }>>
+    const people = 'contact:class:Person' as Ref<Class<PersonRecord>>
     const employee = (await this.next?.findAll(ctx, people, { personUuid: actor.uuid }, { limit: 1 }))?.[0]
     if (execution === undefined || card === undefined || employee === undefined) forbidden()
     const siblings = (await this.next?.findAll(ctx, requests, {

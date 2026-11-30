@@ -28,7 +28,7 @@
   $: digits = phone.replace(/[^0-9]/g, '')
   async function load (): Promise<void> {
     try {
-      const { value } = await client.domainRequest(domain, { op: 'history', customer, prospect })
+      const { value } = await client.domainRequest<{ labels: string[], calls: typeof calls }>(domain, { op: 'history', customer, prospect })
       labels = value.labels.join(', ')
       calls = value.calls
       loaded = true
@@ -39,7 +39,7 @@
     busy = true
     error = false
     try {
-      const { value } = await client.domainRequest(domain, { customer, prospect, op, outcome, note,
+      const { value } = await client.domainRequest<{ success?: boolean }>(domain, { customer, prospect, op, outcome, note,
         next: next ? Date.parse(next + 'T00:00:00+08:00') : undefined,
         labels: labels.split(/[,，]/).map((item) => item.trim()).filter(Boolean) })
       if (value?.success === false) throw new Error('Customer changed')

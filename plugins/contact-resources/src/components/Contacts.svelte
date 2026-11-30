@@ -42,7 +42,7 @@
     ...(label === '' ? {} : { _id: { $in: tags.filter((row) => row.labels.includes(label)).map((row) => row.customer) } })
   }
   onMount(() => {
-    void getClient().domainRequest('customer-work' as OperationDomain, { op: 'tagList' }).then(({ value }) => {
+    void getClient().domainRequest<typeof tags>('customer-work' as OperationDomain, { op: 'tagList' }).then(({ value }) => {
       tags = value
     }).catch(() => {})
   })

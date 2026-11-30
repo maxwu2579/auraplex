@@ -31,3 +31,24 @@ test('a single-session Core response maps to a stable application error', async 
     .mockResolvedValueOnce(new Response('WAHA Core supports only the default session', { status: 422 })))
   await expect(client.bind(sessionName('fake', 'fake'))).rejects.toThrow('SingleSession')
 })
+
+test('incoming calls are recorded distinctly without inferring a missed call', () => {
+  const payload = { id: 'fake-call', from: '15550100002@c.us', timestamp: 1 }
+  expect(parseWahaEvent('call.received', 'session', '15550100001', payload).messages)
+    .toEqual([expect.objectContaining({ wamid: 'call:fake-call', outgoing: false, phone: '15550100002' })])
+  expect(parseWahaEvent('call.received', 'session', '15550100001', { ...payload, isGroup: true }).messages).toEqual([])
+})
+
+test('group send keeps the group JID and filters invalid group IDs from discovery', async () => {
+  const fetcher = jest.fn().mockResolvedValueOnce(new Response(JSON.stringify([
+    { id: '155501234567@g.us', subject: 'Fake Team' },
+    { id: 'status@broadcast', subject: 'Ignore' }
+  ]))).mockResolvedValueOnce(new Response(JSON.stringify({ id: 'fake-outgoing' })))
+  const client = new WahaClient({
+    port: 0, accountsUrl: '', secret: '', publicUrl: 'http://localhost', allowedOrigins: [],
+    graphUrl: '', graphVersion: '', wahaUrl: 'http://localhost', wahaApiKey: 'local-test-placeholder'
+  }, fetcher)
+  expect(await client.groups('session')).toEqual([{ id: '155501234567@g.us', name: 'Fake Team' }])
+  await client.send('session', '155501234567@g.us', 'Fake text')
+  expect(JSON.parse(fetcher.mock.calls[1][1].body).chatId).toBe('155501234567@g.us')
+})

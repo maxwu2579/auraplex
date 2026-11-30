@@ -117,6 +117,11 @@ export function createApp (
     }
     const remote = await waha?.status(session)
     const status = remote?.status ?? 'STOPPED'
+    const hooks = remote?.config?.webhooks
+    if (status === 'WORKING' && Array.isArray(hooks) && hooks.length > 0 &&
+      !hooks.some((hook) => Array.isArray(hook?.events) && hook.events.includes('call.received'))) {
+      await waha.refreshWebhook(session).catch(() => {})
+    }
     const me = status === 'WORKING' ? remote?.me ?? await waha?.me(session) : undefined
     const jid = me?.id?.endsWith('@lid') === true ? await waha?.resolveLid(session, me.id) : me?.id
     const phone = jid?.match(/^(\d+)@(?:c\.us|s\.whatsapp\.net)$/)?.[1]
@@ -412,7 +417,7 @@ export function createApp (
           return { messages: messages.map((message) => ({
             id: message.id, timestamp: Number(message.timestamp), fromMe: message.fromMe === true,
             sender: String(message.pushName ?? message.participant ?? message.author ?? message.from ?? '').slice(0, 160),
-            body: typeof message.body === 'string' ? message.body.slice(0, 4000) : ''
+            body: typeof message.body === 'string' ? message.body.slice(0, 4000) : '', hasMedia: message.hasMedia === true
           })) }
         }
         if (typeof text === 'string' && text.trim().length > 0 && text.length <= 4096) {
@@ -423,6 +428,43 @@ export function createApp (
       if (value === undefined) { res.sendStatus(400); return }
       res.json(value)
     })().catch(() => res.sendStatus(503))
+  })
+
+  app.post('/api/group-media', (req, res) => {
+    void (async () => {
+      const { group, id, employee } = req.body ?? {}
+      if (typeof group !== 'string' || typeof id !== 'string' || id === '' || id.length > 512) { res.sendStatus(400); return }
+      const entry = await groupSession(res, employee)
+      const workspace = res.locals.workspace as WorkspaceUuid
+      if (entry == null || entry.data?.wahaSession !== sessionName(workspace, entry.socialId)) { res.sendStatus(403); return }
+      const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
+      const client = await createClient(endpoint, res.locals.token, undefined, 5000)
+      try {
+        if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: true })).value !== true) {
+          res.sendStatus(403)
+          return
+        }
+      } finally {
+        await client.close()
+      }
+      const settings = await workspaceConfig(workspace)
+      const session = entry.data.wahaSession
+      const result = await store.wahaRequest(entry, settings, request, async (scoped) => {
+        const api = new WahaClient(scoped, request)
+        if (!(await api.groups(session)).some((item) => item.id === group)) return false
+        const remote = await api.messageMedia(session, group, id)
+        return await new WahaMedia(scoped, request).save(session, id, remote)
+      })
+      if (!result) { res.sendStatus(404); return }
+      const file = await media.read(session, id)
+      if (file === undefined) { res.sendStatus(404); return }
+      const details = await media.details(session, id)
+      if (employee !== undefined && employee !== res.locals.actor) await receiver?.auditAccess(workspace, res.locals.actor, 'WhatsApp group attachment supervision', group)
+      res.setHeader('X-WA-Name', encodeURIComponent(details.name))
+      res.setHeader('X-WA-Mime', details.mime)
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.attachment('whatsapp-attachment.bin').send(file)
+    })().catch((err) => res.sendStatus(err instanceof WahaMediaTooLarge ? 413 : 503))
   })
 
   const wahaState = async (res: Response, withQr = false): Promise<unknown> => {

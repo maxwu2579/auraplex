@@ -3,7 +3,7 @@
   import { AccountRole, getCurrentAccount } from '@hcengineering/core'
   import { formatName } from '@hcengineering/contact'
   import departments from '@hcengineering/departments'
-  import { Label } from '@hcengineering/ui'
+  import { Label, WorkSurface } from '@hcengineering/ui'
   import CustomerReplyQueue from './CustomerReplyQueue.svelte'
   import TaskFeed from './TaskFeed.svelte'
   import TaskRow from './TaskRow.svelte'
@@ -12,16 +12,18 @@
   const s = departments.string
   const sections = [s.TaskMailOverdue, s.TaskMailDueToday, s.TaskMailActiveOrders, s.TaskMailPendingApproval]
   let showTeam = false
+  let sectionFilter: number | undefined
 </script>
 
+<WorkSurface>
 <section class="today">
   <h2><Label label={s.TodayTasks} /></h2>
   <CustomerReplyQueue />
   <TaskFeed includeDepartment let:mine let:reports let:manages let:now>
     {#if manages}
-      <nav>
-        <button aria-pressed={!showTeam} on:click={() => { showTeam = false }}><Label label={s.TodayTasks} /></button>
-        <button aria-pressed={showTeam} on:click={() => { showTeam = true }}><Label label={s.MyDepartmentTasks} /></button>
+      <nav class="work-surface-tabs">
+        <button class="work-surface-button" aria-pressed={!showTeam} on:click={() => { showTeam = false }}><Label label={s.TodayTasks} /></button>
+        <button class="work-surface-button" aria-pressed={showTeam} on:click={() => { showTeam = true }}><Label label={s.MyDepartmentTasks} /></button>
       </nav>
     {/if}
     {#if manages && showTeam}
@@ -33,12 +35,23 @@
       {:else}
         <p><Label label={s.TaskEmpty} /></p>
       {/each}
-    {:else if mine.length === 0}
-      <p><Label label={s.TaskEmpty} /></p>
     {:else}
+      <nav class="work-surface-tabs">
+        <button class="work-surface-button" aria-pressed={sectionFilter === undefined} on:click={() => { sectionFilter = undefined }}>
+          <Label label={s.DashboardAll} /> <span class="work-surface-count">{mine.length}</span>
+        </button>
+        {#each sections as label, section}
+          <button class="work-surface-button" aria-pressed={sectionFilter === section} on:click={() => { sectionFilter = section }}>
+            <Label {label} /> <span class="work-surface-count">{mine.filter((row) => row.section === section).length}</span>
+          </button>
+        {/each}
+      </nav>
+      {#if !mine.some((row) => sectionFilter === undefined || row.section === sectionFilter)}
+        <p><Label label={s.TaskEmpty} /></p>
+      {/if}
       {#each sections as label, section}
         {@const sectionRows = mine.filter((row) => row.section === section)}
-        {#if sectionRows.length > 0}
+        {#if sectionRows.length > 0 && (sectionFilter === undefined || sectionFilter === section)}
           <h3 class:overdue={section === 0}><Label {label} /></h3>
           <ul>
             {#each sectionRows as { item } (item.source._id)}
@@ -50,6 +63,7 @@
     {/if}
   </TaskFeed>
 </section>
+</WorkSurface>
 
 <style>
   .today { overflow: auto; flex: 1; padding: clamp(0.75rem, 3vw, 2rem); color: var(--theme-caption-color); }

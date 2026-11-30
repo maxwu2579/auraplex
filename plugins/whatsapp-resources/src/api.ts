@@ -142,12 +142,12 @@ export async function getWahaQr (): Promise<ConnectionState> {
   return await request<ConnectionState>('qr')
 }
 
-export async function readWahaAttachment (id: string, scope?: { employee: string, channel: string }): Promise<{
+export async function readWahaAttachment (id: string, scope?: { employee: string, channel: string } | { group: string, employee?: string }): Promise<{
   blob: Blob, mime: string, name: string
 }> {
   const base = getMetadata(whatsapp.metadata.WhatsappURL)
   if (!base) throw new ConnectionError(whatsapp.string.Unavailable)
-  const result = await fetch(base.replace(/\/$/, '') + '/api/media', {
+  const result = await fetch(base.replace(/\/$/, '') + (scope !== undefined && 'group' in scope ? '/api/group-media' : '/api/media'), {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + (getMetadata(presentation.metadata.Token) ?? ''), 'Content-Type': 'application/json' },
     body: JSON.stringify({ id, ...scope }), cache: 'no-store', signal: AbortSignal.timeout(15000)

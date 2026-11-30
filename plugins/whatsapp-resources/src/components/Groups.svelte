@@ -2,11 +2,13 @@
 <script lang="ts">
   import whatsapp from '@hcengineering/whatsapp'
   import { Label } from '@hcengineering/ui'
+  import WahaAttachment from './WahaAttachment.svelte'
   import { request, sendWahaAttachment } from '../api'
 
-  export let employees: Array<{ id: string, name: string }> = []
+  export let supervisor = false
+  let employees: Array<{ id: string, name: string }> = []
   let groups: Array<{ id: string, name: string }> = []
-  let messages: Array<{ id: string, timestamp: number, fromMe: boolean, sender: string, body: string }> = []
+  let messages: Array<{ id: string, timestamp: number, fromMe: boolean, sender: string, body: string, hasMedia: boolean }> = []
   let group = ''
   let employee = ''
   let open = false
@@ -21,6 +23,7 @@
     group = ''
     error = false
     try {
+      if (supervisor && employees.length === 0) employees = await request<typeof employees>('supervision/employees')
       groups = (await request<{ groups: typeof groups }>('groups', 'POST', scope())).groups
     } catch { error = true }
   }
@@ -63,7 +66,9 @@
     <button on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
     {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
     <ol>{#each messages as message (message.id)}
-      <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<p>{message.body}</p></li>
+      <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<p>{message.body}</p>
+        {#if message.hasMedia}<WahaAttachment mediaId={message.id} scope={{ group, ...scope() }} deferred />{/if}
+      </li>
     {/each}</ol>
     {#if group && employee === ''}
       <form on:submit|preventDefault={() => send()}>

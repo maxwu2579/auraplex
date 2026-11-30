@@ -211,7 +211,7 @@
   $: matches = conversations.filter((row) => row.name.toLocaleLowerCase().includes(term) || row.phone.includes(term))
 </script>
 
-<Groups employees={allowed ? employees : []} />
+<Groups supervisor={allowed} />
 
 {#if owner || allowed}
   <section class="administration">
