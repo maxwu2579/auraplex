@@ -419,7 +419,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #0009;
+    background: var(--theme-overlay-color);
   }
   .dialog {
     width: min(65rem, 95vw);
@@ -427,8 +427,10 @@
     overflow: auto;
     background: var(--theme-popup-color);
     color: var(--theme-content-color);
-    padding: 1rem;
-    border-radius: 0.6rem;
+    padding: var(--theme-card-padding);
+    border: 1px solid var(--theme-line);
+    box-shadow: var(--theme-card-shadow);
+    border-radius: var(--theme-card-radius);
   }
   header,
   footer,

@@ -64,7 +64,7 @@
 </script>
 
 <WorkSurface>
-  <section class="timeline">
+  <section class="timeline work-page">
     <h1><Label label={departments.string.OrderTimeline} /></h1>
     <nav class="work-surface-tabs">
       <button aria-pressed={mode === 'week'} on:click={() => { mode = 'week'; offset = 0 }}>{L('周', 'Week')}</button>
@@ -74,7 +74,7 @@
       <button aria-label={L('下一段日期', 'Next range')} on:click={() => { offset++ }}>›</button>
       <strong>{humanDay.format(range.start)} – {humanDay.format(range.end - 1)}</strong>
     </nav>
-    <div class="filters">
+    <div class="filters work-controls">
       <label>{L('部门', 'Department')} <select bind:value={team}>
         <option value="">{L('全部', 'All')}</option>
         {#each teams as row (row._id)}<option value={row._id}>{row.name}</option>{/each}
@@ -90,7 +90,7 @@
       <label><input type="checkbox" bind:checked={mine} /> {L('只看我的', 'Only mine')}</label>
     </div>
 
-    <div class="scroll">
+    <div class="scroll work-panel">
       <div class="grid" style:--days={days.length}>
         <div class="axis row">
           <strong class="order">{L('订单 / 客户', 'Order / Customer')}</strong>

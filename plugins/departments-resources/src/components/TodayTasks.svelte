@@ -26,7 +26,7 @@
 </script>
 
 <WorkSurface>
-<section class="today">
+<section class="today work-page">
   <h2><Label label={s.TodayTasks} /></h2>
   <CustomerReplyQueue />
   <TaskFeed includeDepartment let:mine let:reports let:manages let:now>
@@ -62,7 +62,7 @@
       {#each sections as label, section}
         {@const sectionRows = mine.filter((row) => row.section === section)}
         {#if sectionRows.length > 0 && (sectionFilter === undefined || sectionFilter === section)}
-          <h3 class:overdue={section === 0}><Label {label} /></h3>
+          <h3 class="work-section-title" class:overdue={section === 0}><Label {label} /></h3>
           <ul>
             {#each sectionRows as { item } (item.source._id)}
               <TaskRow {item} {now} overdue={section === 0} actions />
@@ -83,5 +83,5 @@
   ul { padding: 0; margin: 0 0 1rem; }
   details { border-bottom: 1px solid var(--theme-divider-color); padding: 0.65rem 0; }
   summary { cursor: pointer; }
-  .overdue { color: var(--theme-error-color); }
+  .today h3.overdue { color: var(--theme-overdue); }
 </style>

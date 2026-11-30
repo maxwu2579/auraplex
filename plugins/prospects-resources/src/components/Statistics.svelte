@@ -54,7 +54,7 @@
   $: groupsWithStatus = [...groups, { key: 'status', title: local(prospects.string.PageStatus) } as const]
 </script>
 
-<div class="page">
+<div class="page work-page">
   <h1><Label label={prospects.string.PageStatistics} /></h1>
   <div class="summary">
     <button
@@ -102,4 +102,7 @@
     padding: 0.5rem;
     cursor: pointer;
   }
+
+  .summary button { padding: var(--theme-card-padding); border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); background: var(--theme-surface); box-shadow: var(--theme-card-shadow); }
+
 </style>

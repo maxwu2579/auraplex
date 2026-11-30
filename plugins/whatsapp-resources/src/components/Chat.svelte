@@ -32,6 +32,7 @@
     type WhatsappTemplate
   } from '@hcengineering/whatsapp'
 
+  import EmbeddedThread from './EmbeddedThread.svelte'
   import VoiceInput from './VoiceInput.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import { sendWahaAttachment, getConnection, getTemplates, ConnectionError, type ConnectionState } from '../api'
@@ -212,10 +213,11 @@
   )
 </script>
 
-<Dialog isFullSize on:fullsize on:close={() => dispatch('close')}>
+<svelte:component this={embedded ? EmbeddedThread : Dialog} isFullSize on:fullsize on:close={() => dispatch('close')}>
   <svelte:fragment slot="title"
     ><span><Label label={whatsapp.string.Messages} /> · {channel.value}</span></svelte:fragment
   >
+  <div class="thread-scroll" class:embedded>
   <Scroller bottomStart autoscroll>
     <div class="messages" class:embedded>
       {#each messages as message (message._id)}
@@ -248,8 +250,9 @@
       {/each}
     </div>
   </Scroller>
+  </div>
   {#if attachmentError}<p class="error" role="alert"><Label label={whatsapp.string.Failed} /></p>{/if}
-  <form class="composer" on:submit|preventDefault={send} on:dragover|preventDefault
+  <div class="composer" class:embedded on:dragover|preventDefault
     on:drop|preventDefault={(event) => upload(event.dataTransfer?.files[0])}>
     {#if connection?.provider === 'waha' && connection.connected}
       <input type="file" hidden bind:this={fileInput} on:change={(event) => upload(event.currentTarget.files?.[0])} />
@@ -329,8 +332,8 @@
       />
     </div>
     {/if}
-  </form>
-</Dialog>
+  </div>
+</svelte:component>
 
 <style>
   .messages {
@@ -434,4 +437,11 @@
     border-top: 1px solid var(--theme-divider-color);
     color: var(--theme-caption-color);
   }
+
+  .thread-scroll { display: flex; flex-direction: column; min-height: 0; }
+  .thread-scroll.embedded { flex: 1; overflow: hidden; }
+  .messages.embedded { min-width: 0; padding: var(--theme-card-padding) 0; }
+  .messages.embedded .outgoing { background: var(--theme-active-surface); }
+  .composer.embedded { padding: .65rem 0 0; max-height: 55%; overflow: auto; }
+
 </style>

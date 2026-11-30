@@ -77,7 +77,7 @@
 </script>
 
 <WorkSurface>
-<div class="page">
+<div class="page work-page">
   <header>
     <h1>{L('生产看板', 'Production board')}</h1>
     <label>{L('部门', 'Department')}
@@ -127,10 +127,10 @@
   select { color: var(--theme-content-color); background: var(--theme-button-default); border: 1px solid var(--theme-button-border); padding: 0.35rem; border-radius: 0.3rem; }
   select option { background: var(--theme-popup-color); color: var(--theme-content-color); }
   .board { display: grid; grid-template-columns: repeat(4, minmax(14rem, 1fr)); gap: 0.8rem; overflow-x: auto; }
-  section { background: var(--theme-bg-accent-color, rgba(127, 127, 127, 0.06)); border-radius: 0.5rem; padding: 0.6rem; min-width: 14rem; }
+  section { background: var(--theme-column-background); border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); padding: var(--theme-card-padding); min-width: 14rem; }
   h2 { font-size: 1rem; margin: 0 0 0.6rem; display: flex; gap: 0.4rem; align-items: center; }
   .count { border: 1px solid var(--theme-divider-color); border-radius: 1rem; padding: 0 0.5rem; font-size: 0.85rem; }
-  .overdue h2 { color: var(--theme-error-color); }
+  .overdue h2 { color: var(--theme-overdue); }
   .tag { align-self: flex-start; border: 1px solid var(--theme-divider-color); border-radius: 0.4rem; padding: 0 0.4rem; font-size: 0.85rem; }
   .empty { opacity: 0.5; margin: 0.4rem; }
   /* Phones: one column under the other instead of four narrow ones side by side. */

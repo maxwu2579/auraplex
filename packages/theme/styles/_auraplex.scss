@@ -127,6 +127,39 @@
   border-radius: var(--theme-card-radius);
   border: 1px solid var(--theme-line);
 }
-.hulyBreadcrumb-container.current .heading-large-20 {
+.work-page {
+  min-inline-size: 0;
+  background: var(--theme-page-background);
+  color: var(--theme-text);
+}
+.work-page h1, .work-page .work-page-title {
+  color: var(--theme-heading);
   font-size: var(--theme-title-size);
+  line-height: 1.2;
+  font-weight: 600;
+}
+.work-page .work-section-title {
+  color: var(--theme-heading);
+  font-size: var(--theme-section-size);
+  letter-spacing: 0.025em;
+  font-weight: 600;
+}
+.work-panel {
+  min-inline-size: 0;
+  border: 1px solid var(--theme-line);
+  border-radius: var(--theme-card-radius);
+  background: var(--theme-surface);
+  box-shadow: var(--theme-card-shadow);
+}
+.work-page :where(header, .work-controls) {
+  flex-wrap: wrap;
+}
+.work-page :where(.work-controls) :is(input:not([type='checkbox'], [type='radio']), select) {
+  min-block-size: var(--theme-control-height);
+  max-inline-size: 100%;
+  border-color: var(--theme-control-border);
+  border-radius: var(--theme-card-radius);
+}
+@media (max-width: 480px) {
+  .work-page { padding-inline: min(3vw, var(--theme-card-padding)); }
 }

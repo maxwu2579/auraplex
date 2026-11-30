@@ -261,8 +261,8 @@
   }
 </script>
 
-<div class="page">
-  <header>
+<div class="page work-page">
+  <header class="work-controls">
     <h1><Label label={prospects.string.PageLibrary} /></h1>
     {#if $dashboardList.active}
       <button on:click={clearDashboardListFilter}>{$chinese ? '来自仪表板的筛选' : 'Dashboard filters'} ×</button>
@@ -358,7 +358,7 @@
   </div>
   {#if error}<p role="alert">{error}</p>{/if}
   <p><Label label={prospects.string.PageTotal} /> {visible.length}</p>
-  <div class="table-wrap">
+  <div class="table-wrap work-panel">
     <table>
       <thead>
         <tr>
@@ -490,4 +490,8 @@
     background: var(--theme-popup-color);
     color: var(--theme-content-color);
   }
+
+  .page h1 { font-size: var(--theme-title-size); }
+  .table-wrap { border-radius: var(--theme-card-radius); }
+
 </style>

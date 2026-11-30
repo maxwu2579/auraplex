@@ -47,7 +47,10 @@
   .requests__section {
     display: flex;
     flex-direction: column;
-    padding: 0 1rem;
+    padding: var(--theme-card-padding);
+    border: 1px solid var(--theme-line);
+    border-radius: var(--theme-card-radius);
+    background: var(--theme-surface);
     width: 100%;
   }
 </style>

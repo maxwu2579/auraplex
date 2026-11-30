@@ -15,7 +15,7 @@
 </script>
 
 {#if prospect !== undefined}
-  <div class="prospect-panel">
+  <div class="prospect-panel work-page">
     <h2>{prospect.name}</h2>
     <p>{prospect.company}</p>
 {#if hasCustomerActions(customerActions)}<Component is={customerActions} props={{ customer: prospect._id, phone: prospect.mobile || prospect.phone, prospect: true }} />{/if}

@@ -5,7 +5,7 @@
   import { AccountRole, SortingOrder, getCurrentAccount, type OperationDomain, type Ref } from '@hcengineering/core'
   import { createQuery, getClient } from '@hcengineering/presentation'
   import { InboxNotificationsClientImpl } from '@hcengineering/notification-resources'
-  import { Component, Label, WorkSurface, type AnyComponent } from '@hcengineering/ui'
+  import { Component, Label, WorkSurface, type AnyComponent, languageStore } from '@hcengineering/ui'
   import whatsapp, { type WhatsappMessage } from '@hcengineering/whatsapp'
   import { disconnect, getConnection, request, type ConnectionState } from '../api'
   import AutomaticReplySettings from './AutomaticReplySettings.svelte'
@@ -37,6 +37,7 @@
   let supervisors: Array<{ id: string, name: string }> = []
   let employee = ''
   let selected = ''
+  let showProfile = false
   let search = ''
   let error = false
   let unlinking = false
@@ -134,6 +135,7 @@
     const version = ++listVersion
     readVersion++
     selected = ''
+    showProfile = false
     otherMessages = []
     otherConversations = []
     error = false
@@ -149,6 +151,7 @@
   async function read (channel: string): Promise<void> {
     const version = ++readVersion
     selected = channel
+    showProfile = false
     otherMessages = []
     error = false
     if (!employee) return
@@ -166,7 +169,7 @@
 </script>
 
 <WorkSurface>
-  <div class="workspace">
+  <div class="workspace work-page" class:chat-page={tab === 'chats'}>
     <h1><Label label={s.Whatsapp} /></h1>
     <nav class="work-surface-tabs">
       <button aria-pressed={tab === 'chats'} on:click={() => openTab('chats')}><Label label={s.WorkspaceChats} /></button>
@@ -197,7 +200,7 @@
         <Groups standalone />
       {:else}
         {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
-        <div class="chat-layout">
+        <div class="chat-layout" class:has-profile={!!(customer && channel)} class:has-selection={!!selected} class:profile-open={!!(showProfile && customer && channel)}>
           <aside class="work-surface-card conversations">
             <label><Label label={s.WorkspaceSearch} /><input type="search" bind:value={search} /></label>
             {#each visible as row (row.channel)}
@@ -210,6 +213,16 @@
             {/each}
           </aside>
           <main class="work-surface-card thread">
+            <div class="compact-actions">
+              <button class="work-surface-button" on:click={() => { selected = ''; showProfile = false; readVersion++ }}>
+                {$languageStore === 'zh' ? '返回会话' : 'Back to chats'}
+              </button>
+              {#if customer && channel}
+                <button class="work-surface-button" on:click={() => { showProfile = true }}>
+                  {$languageStore === 'zh' ? '客户资料' : 'Customer details'}
+                </button>
+              {/if}
+            </div>
             {#if channel}
               {#key channel._id}<Chat {channel} embedded />{/key}
             {:else if employee && selected}
@@ -228,6 +241,11 @@
           </main>
           {#if customer && channel}
             <aside class="work-surface-card profile">
+              <div class="compact-actions">
+                <button class="work-surface-button" on:click={() => { showProfile = false }}>
+                  {$languageStore === 'zh' ? '返回对话' : 'Back to conversation'}
+                </button>
+              </div>
               <h2>{formatName(customer.name)}</h2>
               <p><Label label={s.WorkspaceCompany} /> · {companies.map(({ name }) => name).join(', ') || '—'}</p>
               {#key customer._id}
@@ -265,11 +283,18 @@
 </WorkSurface>
 
 <style>
-  .workspace { padding: 1rem; height: 100%; overflow: auto; color: var(--theme-caption-color); }
+  .workspace { display: flex; flex: 1; flex-direction: column; gap: .55rem; width: 100%; height: 100%; min-height: 0; padding: var(--theme-card-padding); overflow: auto; }
+  .chat-page:has(.chat-layout) { overflow: hidden; }
+  .workspace > :not(.chat-layout) { flex-shrink: 0; }
+  .workspace > select { align-self: flex-start; min-height: var(--theme-row-control-height); max-width: 100%; }
+  .workspace h1 { font-size: var(--theme-title-size); }
   nav { margin-bottom: .75rem; }
-  .chat-layout { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(17rem, 3fr) minmax(12rem, 1fr); gap: .65rem; }
-  .conversations, .thread, .profile { min-width: 0; min-height: 15rem; padding: .7rem; }
-  .conversations, .thread { max-height: min(72vh, 60rem); overflow: auto; }
+  .chat-layout { display: grid; flex: 1; min-width: 0; min-height: 0; width: 100%; grid-template: minmax(0, 1fr) / 15rem minmax(0, 1fr); gap: .65rem; }
+  .chat-layout.has-profile { grid-template-columns: 15rem minmax(0, 1fr) 16rem; }
+  .conversations, .thread, .profile { min-width: 0; min-height: 0; padding: var(--theme-card-padding); overflow: auto; }
+  .thread { display: flex; flex-direction: column; }
+  .conversations button[aria-pressed='true'] { background: var(--theme-active-surface); color: var(--theme-accent); }
+  .compact-actions { display: none; }
   .conversations { display: flex; flex-direction: column; gap: .35rem; }
   .conversations button { display: flex; justify-content: space-between; text-align: start; }
   .conversations span { overflow-wrap: anywhere; }
@@ -279,6 +304,12 @@
   input, select { color: var(--theme-caption-color); background: var(--theme-button-default); }
   time { color: var(--theme-content-color); }
   article { border-bottom: 1px solid var(--theme-divider-color); padding-bottom: .5rem; }
-  @media (max-width: 850px) { .chat-layout { grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr); } .profile { grid-column: 1 / -1; } }
-  @media (max-width: 500px) { .chat-layout { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1024px) {
+    .chat-layout, .chat-layout.has-profile { grid-template-columns: minmax(0, 1fr); }
+    .chat-layout:not(.has-selection) .thread,
+    .chat-layout.has-selection .conversations,
+    .chat-layout:not(.profile-open) .profile,
+    .chat-layout.profile-open .thread { display: none; }
+    .compact-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .55rem; }
+  }
 </style>

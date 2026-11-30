@@ -83,7 +83,7 @@
   }
 </script>
 
-<div class="page">
+<div class="page work-page">
   <h1>{$chinese ? '待核对' : 'To review'} <span class="count">{waiting.length}</span></h1>
   {#if $dashboardList.active}
     <button on:click={clearDashboardListFilter}>{$chinese ? '来自仪表板的筛选' : 'Dashboard filters'} ×</button>
@@ -155,13 +155,14 @@
 <style>
   .page { padding: 1.5rem; overflow: auto; min-width: 0; color: var(--theme-content-color); max-width: 60rem; }
   h1, h2 { display: flex; gap: 0.5rem; align-items: center; font-size: 1.15rem; }
-  h2 { margin-top: 1.6rem; }
+  h1 { font-size: var(--theme-title-size); }
+  h2 { margin-top: 1.6rem; font-size: var(--theme-section-size); }
   .count { border: 1px solid var(--theme-divider-color); border-radius: 1rem; padding: 0 0.5rem; font-size: 0.85rem; }
   .hint { opacity: 0.65; }
   .error { color: var(--theme-error-color); }
   ul { list-style: none; padding: 0; margin: 0; }
-  li { padding: 0.6rem 0; border-bottom: 1px solid var(--theme-divider-color); }
-  ul.reasons li { border: none; padding: 0.15rem 0 0.15rem 1rem; color: #c58a00; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .page > ul > li { margin-block: .5rem; padding: var(--theme-card-padding); border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); background: var(--theme-surface); }
+  ul.reasons li { border: none; padding: 0.15rem 0 0.15rem 1rem; color: var(--theme-warn); display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
   .pair { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
   .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.3rem; }
   .tag { border: 1px solid var(--theme-divider-color); border-radius: 0.4rem; padding: 0 0.4rem; font-size: 0.85rem; }

@@ -530,14 +530,14 @@
   ]
 </script>
 
-<section class="orders">
+<section class="orders work-page">
   <div class="head">
     <Header adaptive="disabled"><Breadcrumb label={departments.string.OrderPage1} size="large" isCurrent /></Header>
-    {#if focusId === undefined}<div class="tabs">
-      <button class:on={filter === 'todo'} on:click={() => setFilter('todo')}><Label label={departments.string.OrderWaitingOnMe} />{todoCount > 0 ? ` (${todoCount})` : ''}</button>
-      <Button selected={filter === 'mine'} kind="regular" label={departments.string.OrderPage2} on:click={() => setFilter('mine')} />
-      <Button selected={filter === 'late'} kind="regular" label={departments.string.OrderPage3} on:click={() => setFilter('late')} />
-      <Button selected={filter === 'all'} kind="regular" label={departments.string.OrderPage4} on:click={() => setFilter('all')} />
+    {#if focusId === undefined}<div class="tabs work-surface-tabs">
+      <button class:on={filter === 'todo'} on:click={() => setFilter('todo')}><Label label={departments.string.OrderWaitingOnMe} />{#if todoCount > 0}<span class="work-surface-count">{todoCount}</span>{/if}</button>
+      <button class:on={filter === 'mine'} on:click={() => setFilter('mine')}><Label label={departments.string.OrderPage2} /></button>
+      <button class:on={filter === 'late'} on:click={() => setFilter('late')}><Label label={departments.string.OrderPage3} /></button>
+      <button class:on={filter === 'all'} on:click={() => setFilter('all')}><Label label={departments.string.OrderPage4} /></button>
       {#if canScan}<button class="scan-btn" on:click={() => { scanning = true }}>📷 {L('扫码', 'Scan')}</button>{/if}
     </div>{/if}
     {#if focusId === undefined && $dashboardList.active}
@@ -546,7 +546,7 @@
     {/if}
   </div>
 
-  {#if moduleCanEdit && focusId === undefined}<div class="create">
+  {#if moduleCanEdit && focusId === undefined}<div class="create work-panel work-controls">
     <EditBox placeholder={departments.string.OrderOrderTitle} bind:value={title} />
     <EditBox placeholder={departments.string.OrderCustomer} bind:value={customer} />
     <EditBox placeholder={departments.string.OrderOptionalNote} bind:value={note} />
@@ -557,7 +557,7 @@
   {#if error}<p class="err" role="alert">{error}</p>{/if}{#if notice}<p class="ok">{notice}</p>{/if}
 
   <div class="body">
-    <table>
+    <div class="order-list work-panel"><table>
       <thead><tr><th><Label label={departments.string.OrderPage6} /></th><th><Label label={departments.string.OrderPage1} /></th><th><Label label={departments.string.OrderPage7} /></th><th><Label label={departments.string.OrderPage8} /></th><th><Label label={departments.string.OrderPage9} /></th><th><Label label={departments.string.OrderPage10} /></th><th><Label label={departments.string.OrderPage11} /></th><th><Label label={departments.string.OrderPaid} /></th></tr></thead>
       <tbody>
         {#each shown as it (it._id)}
@@ -577,10 +577,10 @@
         {/each}
         {#if shown.length === 0}<tr><td colspan="8" class="hint"><Label label={orders.length === 0 ? departments.string.OrderEmptyHint : departments.string.OrderPage12} /></td></tr>{/if}
       </tbody>
-    </table>
+    </table></div>
 
     {#if selected !== undefined}
-      <div class="detail" bind:this={detailEl}>
+      <div class="detail work-panel" bind:this={detailEl}>
         {#if focusId === undefined}<button class="detail-close" title={L('关闭', 'Close')} on:click={closeDetail}>✕</button>{/if}
         {#if editing}
           <div class="edit-info">
@@ -848,8 +848,8 @@
   .qr-box { display: flex; gap: 1rem; align-items: center; margin: 0.5rem 0; }
   .qr-box img { width: 9rem; height: 9rem; background: #fff; padding: 0.25rem; border-radius: 0.25rem; }
   .pending { display: flex; align-items: center; gap: 0.75rem; margin: 0.5rem 0; }
-  .big { padding: 0.6rem 1.4rem; font-size: 1rem; border-radius: 0.5rem; border: none; background: var(--theme-button-primary, #4c7dff); color: #fff; cursor: pointer; }
-  .scanned { margin: 0; color: var(--theme-link-color, #4c7dff); font-size: 0.8rem; }
+  .big { padding: 0.6rem 1.4rem; font-size: 1rem; border-radius: 0.5rem; border: none; background: var(--theme-accent); color: var(--theme-on-accent); cursor: pointer; }
+  .scanned { margin: 0; color: var(--theme-link-color); font-size: 0.8rem; }
   @media (max-width: 720px) {
     /* Phones: the order list becomes one card per order. */
     .body > table, .body > table tbody { display: block; width: 100%; }
@@ -869,7 +869,7 @@
   .edit-info label { display: flex; gap: 0.5rem; align-items: center; }
   .edit-info input { flex: 1; }
   .edit-info div { display: flex; gap: 0.5rem; }
-  .late { color: var(--theme-error-color); font-weight: 500; }
+  .late { color: var(--theme-overdue); font-weight: 500; }
   .orders { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.25rem; overflow: auto; height: 100%; }
   .progress-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
   .progress-header button { margin-inline-start: auto; white-space: nowrap; }
@@ -879,7 +879,7 @@
   .waiting-stages { color: var(--theme-dark-color); }
   .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
   h2, h3, h4 { margin: 0; }
-  .tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; align-items: center; }
+  .tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--theme-line); }
   .tabs button, .scan-btn { white-space: nowrap; flex-shrink: 0; }
   .create, .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
   /* The new-order fields look like boxes, so it is clear where to type. */
@@ -901,24 +901,31 @@
   }
   button { cursor: pointer; }
   button:disabled { opacity: 0.45; cursor: default; }
-  .tabs button.on { border-color: var(--theme-caption-color); }
   .body { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
-  table { border-collapse: collapse; flex: 1 1 28rem; min-width: 0; }
+  .order-list { flex: 1 1 28rem; max-width: 100%; overflow-x: auto; scrollbar-width: auto; }
+  table { border-collapse: collapse; width: 100%; }
   th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--theme-divider-color); white-space: nowrap; }
   tbody tr { cursor: pointer; }
   tbody tr.sel { background: var(--theme-button-hovered); }
   .detail { flex: 1 1 26rem; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; padding: 0.8rem; }
   .progress { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
   .chip { padding: 0.15rem 0.5rem; border-radius: 1rem; border: 1px solid var(--theme-divider-color); }
-  .chip.current { border-color: #3b82f6; }
+  .chip.current { border-color: var(--theme-accent); }
   .sep { color: var(--theme-dark-color); }
   .card { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem; border-radius: 0.4rem; background: var(--theme-button-default); }
   .card label { display: flex; gap: 0.5rem; align-items: center; }
   .steps { display: flex; flex-direction: column; gap: 0.2rem; }
   .people, .history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
   .people li { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-  .people a { color: var(--theme-link-color, #3b82f6); }
+  .people a { color: var(--theme-link-color); }
   .hint { color: var(--theme-dark-color); margin: 0; }
   .err { color: var(--theme-error-color); margin: 0; }
-  .ok { color: var(--theme-won-color, #3a9b5d); margin: 0; }
+  .ok { color: var(--theme-success-color); margin: 0; }
+
+  .head :global(.hulyBreadcrumb-container.large.current .hulyBreadcrumb-label) { font-size: var(--theme-title-size); }
+  .create, .detail { border-radius: var(--theme-card-radius); padding: var(--theme-card-padding); }
+  .card { background: var(--theme-column-background); border-radius: var(--theme-card-radius); }
+  .tabs button:not(.scan-btn) { min-height: var(--theme-row-control-height); background: transparent; border: 0; border-radius: 0; border-bottom: 2px solid transparent; }
+  .tabs button.on { border-bottom-color: var(--theme-accent); color: var(--theme-accent); }
+
 </style>

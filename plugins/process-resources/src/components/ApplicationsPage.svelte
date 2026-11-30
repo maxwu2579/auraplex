@@ -401,14 +401,14 @@
   }
 </script>
 
-<div class="hulyComponent apps">
+<div class="hulyComponent apps work-page">
   <Header>
-    <span class="title">{L('申请', 'Applications')}</span>
+    <span class="title work-page-title">{L('申请', 'Applications')}</span>
   </Header>
   <Scroller>
     <div class="body">
       <div class="section-head">
-        <div class="section-title">{L('我要申请', 'New application')}</div>
+        <div class="section-title work-section-title">{L('我要申请', 'New application')}</div>
         {#if canBuildForms}
           <button class="new-form" on:click={newForm}>+ {L('新建申请表', 'New form')}</button>
         {/if}
@@ -424,7 +424,7 @@
       <div class="forms">
         {#each forms as form (form._id)}
           {@const space = spaceFor(form._id, spaces)}
-          <div class="form" class:off={space === undefined}>
+          <div class="form work-panel" class:off={space === undefined}>
             <button class="form-main" disabled={space === undefined} on:click={() => { apply(form) }}>
               <span class="form-icon"><Icon icon={form.icon ?? card.icon.MasterTag} size="medium" /></span>
               <span class="form-name"><Label label={form.label} /></span>
@@ -452,7 +452,7 @@
         {/each}
       </div>
 
-      <div class="tabs">
+      <div class="tabs work-surface-tabs">
         <button class:selected={tab === 'mine'} on:click={() => (tab = 'mine')}>
           {L('我的申请', 'My applications')} ({mine.length})
         </button>
@@ -473,7 +473,7 @@
             on:selected={(event) => { selectDepartmentStatus(event.detail) }} />
         </div>
         {#each departmentForms as form (form._id)}
-          <div class="section-title"><Label label={form.label} /></div>
+          <div class="section-title work-section-title"><Label label={form.label} /></div>
           {#each filteredDepartmentCards.filter(({ doc }) => h.isDerived(doc._class, form._id)) as { doc, status } (doc._id)}
             <div class="row">
               <span class="row-title">{doc.title}</span>
@@ -520,7 +520,7 @@
           {@const req = reqs[0]}
           {@const doc = todoCards.find((it) => it._id === req.card)}
           {#if doc !== undefined}
-            <div class="todo">
+            <div class="todo work-panel">
               <div class="todo-head">
                 <span class="row-type"><Label label={typeLabel(doc)} /></span>
                 <button class="todo-title" on:click={() => openDoc(h, doc)}>{doc.title}</button>
@@ -569,8 +569,8 @@
 <style lang="scss">
   .apps .title {
     font-weight: 600;
-    font-size: 1rem;
-    color: var(--theme-caption-color);
+    font-size: var(--theme-title-size);
+    color: var(--theme-heading);
   }
   .body {
     display: flex;
@@ -589,7 +589,7 @@
     padding: 0.375rem 0.75rem;
     border-radius: 0.375rem;
     background: var(--primary-button-default);
-    color: #fff;
+    color: var(--theme-on-accent);
     font-weight: 500;
   }
   .row-open {
@@ -712,8 +712,8 @@
     margin-left: 0.25rem;
     padding: 0 0.375rem;
     border-radius: 0.625rem;
-    background: var(--theme-error-color, #eb5757);
-    color: #fff;
+    background: var(--theme-active-surface);
+    color: var(--theme-heading);
     font-size: 0.75rem;
   }
   .row {
@@ -758,16 +758,16 @@
     font-size: 0.75rem;
     white-space: nowrap;
     &.done {
-      background: rgba(39, 174, 96, 0.15);
-      color: #27ae60;
+      background: var(--theme-surface);
+      color: var(--theme-success-color);
     }
     &.wait {
-      background: rgba(242, 153, 74, 0.15);
-      color: #f2994a;
+      background: color-mix(in srgb, var(--theme-warn) 12%, var(--theme-surface));
+      color: var(--theme-warn);
     }
     &.bad {
-      background: rgba(235, 87, 87, 0.15);
-      color: #eb5757;
+      background: color-mix(in srgb, var(--theme-danger) 12%, var(--theme-surface));
+      color: var(--theme-danger);
     }
     &.none {
       background: var(--theme-button-default);
@@ -813,8 +813,9 @@
   .pass {
     padding: 0.375rem 0.875rem;
     border-radius: 0.375rem;
-    background: var(--theme-positive-color, #27ae60);
-    color: #fff;
+    background: var(--theme-surface);
+    border: 1px solid var(--theme-success-color);
+    color: var(--theme-success-color);
     font-weight: 500;
   }
   @media (max-width: 640px) {
@@ -833,4 +834,10 @@
       grid-column: 1 / -1;
     }
   }
+
+  .form, .todo { border-radius: var(--theme-card-radius); }
+  .new-form { min-height: var(--theme-control-height); }
+  .tabs button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; }
+  .tabs button.selected { border-bottom-color: var(--theme-accent); color: var(--theme-accent); }
+
 </style>

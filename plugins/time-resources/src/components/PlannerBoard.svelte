@@ -122,7 +122,7 @@
 </script>
 
 <WorkSurface>
-<div class="planner-board">
+<div class="planner-board work-page">
   <header>
     <input type="search" bind:value={search} aria-labelledby="planner-search-label" />
     <span id="planner-search-label"><Label label={s.PlannerSearch} /></span>
@@ -148,7 +148,7 @@
   {/if}
   <div class="columns">
     {#each columns as column, index (column)}
-      <section class="work-surface-card" class:drop-target={hover === column} aria-label={labelsText[index]}
+      <section class:drop-target={hover === column} aria-label={labelsText[index]}
         on:dragover|preventDefault={() => { hover = column }} on:drop|preventDefault={() => drop(column)}>
         <h2><Label label={labels[index]} /> <span class="work-surface-count">{rows[index].length}</span></h2>
         {#each rows[index] as item (item._id)}
@@ -181,8 +181,8 @@
   header label, .block-note label { display: flex; align-items: center; gap: .3rem; }
   input, select, button { color: var(--theme-caption-color); background: var(--theme-button-default); border: 1px solid var(--theme-divider-color); border-radius: .3rem; padding: .35rem; }
   .columns { display: grid; grid-template-columns: repeat(6, minmax(12rem, 1fr)); align-items: stretch; gap: .65rem; flex: 1 0 auto; }
-  section { min-height: 7rem; padding: .6rem; border-radius: .5rem; border: 1px solid var(--theme-divider-color); background: var(--theme-bg-accent-color); }
-  h2 { font-size: .85rem; display: flex; gap: .45rem; align-items: center; text-transform: uppercase; margin: 0 0 .65rem; }
+  section { min-height: 7rem; padding: .6rem; border-radius: var(--theme-card-radius); border: 1px solid var(--theme-line); background: var(--theme-column-background); }
+  h2 { font-size: var(--theme-section-size); display: flex; gap: .45rem; align-items: center; text-transform: uppercase; margin: 0 0 .65rem; }
   h2 span { border-radius: 1rem; padding: .12rem .5rem; background: var(--theme-button-default); }
   .drop-target { border-color: var(--theme-link-color); }
   .move { max-width: 100%; }

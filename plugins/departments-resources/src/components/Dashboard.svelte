@@ -137,7 +137,7 @@
 </script>
 
 <WorkSurface>
-<div class="dashboard">
+<div class="dashboard work-page">
   <header>
     <h1><Label label={s.Dashboard} /></h1>
     <button aria-pressed={!chart} on:click={() => { chart = false }}><Label label={s.DashboardNumber} /></button>
@@ -145,7 +145,7 @@
     <button disabled={busy} on:click={refresh}><Label label={s.DashboardRefresh} /></button>
     <button on:click={() => { editing = !editing; if (!editing) tiles = data?.tiles ?? [] }}><Label label={editing ? s.DashboardCancel : s.DashboardEdit} /></button>
   </header>
-  <div class="filters">
+  <div class="filters work-controls">
     <label><Label label={s.DashboardFrom} /><input type="date" bind:value={from} on:change={() => { period = -1 }} /></label>
     <label><Label label={s.DashboardTo} /><input type="date" bind:value={to} on:change={() => { period = -1 }} /></label>
     <label><Label label={s.DashboardEmployee} /><select bind:value={employee} on:change={refresh}>
@@ -164,7 +164,7 @@
   </div>
   {#if failed}<p role="alert"><Label label={s.DashboardError} /></p>{/if}
   {#if editing && data}
-    <div class="filters">
+    <div class="filters work-controls">
       <select aria-label="+" bind:value={add}>
         <option value=""><Label label={s.DashboardAdd} /></option>
         {#each data.allowed.filter((id) => !tiles.some((tile) => tile.id === id)) as id (id)}
@@ -222,7 +222,7 @@
   button[aria-pressed='true'], .detail button { color: var(--theme-link-color); }
   label { display: flex; align-items: center; gap: .3rem; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .85rem; }
-  article { padding: .9rem; border: 1px solid var(--theme-divider-color); background: var(--theme-popup-color); border-radius: 8px; box-shadow: var(--theme-popup-shadow); min-width: 0; }
+  article.work-surface-card { padding: var(--theme-card-padding); border: 1px solid var(--theme-divider-color); background: var(--theme-popup-color); border-radius: var(--theme-dashboard-radius); box-shadow: var(--theme-card-shadow); min-width: 0; }
   .wide { grid-column: span 2; }
   [role='alert'] { color: var(--theme-error-color); }
   @media (max-width: 650px) { .wide { grid-column: span 1; } }
