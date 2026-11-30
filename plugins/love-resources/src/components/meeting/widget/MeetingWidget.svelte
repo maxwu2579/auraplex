@@ -27,6 +27,7 @@
   import LeaveRoomButton from '../controls/LeaveRoomButton.svelte'
   import ControlBarContainer from '../ControlBarContainer.svelte'
   import SendReactionButton from '../controls/SendReactionButton.svelte'
+  import RecordingNotice from '../RecordingNotice.svelte'
   import MeetingWidgetHeader from './MeetingWidgetHeader.svelte'
   import InviteEmployeeButton from '../invites/InviteEmployeeButton.svelte'
   import MicrophoneButton from '../controls/MicrophoneButton.svelte'
@@ -83,6 +84,7 @@
 {#if widgetState !== undefined && room}
   <div>
     <MeetingWidgetHeader doc={meetingMinutes} {room} on:close={handleClose} />
+    <RecordingNotice />
   </div>
   <div style="height: 100%; overflow: scroll" bind:clientHeight={contentHeight}>
     {#if widgetState.tab === 'video'}

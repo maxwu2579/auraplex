@@ -340,6 +340,7 @@ services:
       - WHATSAPP_URL=http://huly.local:8098
       - LOVE_ENDPOINT=http://huly.local:8100
       - LIVEKIT_WS=ws://localhost:7880
+      - AI_URL
       - CALENDAR_URL=http://huly.local:8095
       - TELEGRAM_URL=http://huly.local:8086
       - REKONI_URL=http://huly.local:4004
@@ -489,7 +490,11 @@ services:
   # Auraplex: local Office (video meetings). LiveKit dev mode uses the public dev key pair devkey / secret.
   livekit:
     image: livekit/livekit-server:v1.9.1
-    command: ['--dev', '--bind', '0.0.0.0', '--node-ip', '127.0.0.1']
+    command: ['--dev', '--config', '/etc/livekit.yaml', '--bind', '0.0.0.0', '--node-ip', '127.0.0.1']
+    volumes:
+      - ./livekit-dev.yaml:/etc/livekit.yaml:ro
+    depends_on:
+      - redis
     ports:
       - '127.0.0.1:7880:7880'
       - '127.0.0.1:7881:7881'
@@ -509,30 +514,73 @@ services:
       - LIVEKIT_HOST=http://livekit:7880
       - LIVEKIT_API_KEY=devkey
       - LIVEKIT_API_SECRET=secret
+      - RECORDING_ENABLED
+      - RECORDING_S3_BUCKET
+      - STORAGE_PROVIDER_NAME
+      - S3_STORAGE_CONFIG
     depends_on:
       - livekit
     restart: unless-stopped
-  # aiBot:
-  #   image: hardcoreeng/ai-bot
-  #   ports:
-  #     - 4010:4010
-  #   extra_hosts:
-  #     - 'huly.local:host-gateway'
-  #   restart: unless-stopped
-  #   environment:
-  #     - SERVER_SECRET=secret
-  #     - DB_URL=${DB_CR_URL}
-  #     - QUEUE_CONFIG=${QUEUE_CONFIG}
-  #     - ACCOUNTS_URL=http://huly.local:3000
-  #     - STORAGE_CONFIG=${STORAGE_CONFIG}
-  #     - FIRST_NAME=Jolie
-  #     - LAST_NAME=AI
-  #     - PASSWORD=password
-  #     - AVATAR_PATH=./avatar.png
-  #     - AVATAR_CONTENT_TYPE=.png
-  #     - STATS_URL=http://huly.local:4900
-  # #      - LOVE_ENDPOINT=http://huly.local:8099
-  # #      - OPENAI_API_KEY=token
+  meeting-egress:
+    profiles: ['meeting-recording']
+    image: livekit/egress:v1.9.1
+    pull_policy: never
+    environment:
+      - EGRESS_CONFIG_FILE=/etc/livekit-egress.yaml
+      - LIVEKIT_API_KEY=devkey
+      - LIVEKIT_API_SECRET=secret
+    volumes:
+      - ./livekit-egress-dev.yaml:/etc/livekit-egress.yaml:ro
+    depends_on:
+      - livekit
+      - redis
+    restart: unless-stopped
+  aiBot:
+    profiles: ['meeting-ai']
+    image: hardcoreeng/ai-bot
+    pull_policy: never
+    ports:
+      - '127.0.0.1:4010:4010'
+    extra_hosts:
+      - 'huly.local:host-gateway'
+      - 'host.docker.internal:host-gateway'
+    environment:
+      - SERVER_SECRET=secret
+      - ACCOUNTS_URL=http://huly.local:3000
+      - STORAGE_CONFIG=${STORAGE_CONFIG}
+      - LOVE_ENDPOINT=http://love:8096
+      - AVATAR_PATH=./avatar.png
+      - FIRST_NAME
+      - LAST_NAME
+      - PASSWORD
+      - MONGO_URL
+      - OPENAI_BASE_URL
+      - OPENAI_SUMMARY_MODEL
+      - OPENAI_API_KEY
+      - MEETING_AI_ALLOWED_ORIGINS
+    restart: unless-stopped
+  love-agent:
+    profiles: ['meeting-ai']
+    image: hardcoreeng/love-agent
+    pull_policy: never
+    depends_on:
+      - livekit
+      - aiBot
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    environment:
+      - LIVEKIT_URL=ws://livekit:7880
+      - LIVEKIT_API_KEY=devkey
+      - LIVEKIT_API_SECRET=secret
+      - PLATFORM_URL=http://aiBot:4010
+      - PLATFORM_TOKEN
+      - STT_PROVIDER=local
+      - LOCAL_STT_URL
+      - LOCAL_STT_ALLOWED_ORIGINS
+      - LOCAL_STT_MODEL
+      - LOCAL_STT_LANGUAGE
+      - LOCAL_STT_API_KEY
+    restart: unless-stopped
   analytics:
     image: hardcoreeng/analytics-collector
     extra_hosts:

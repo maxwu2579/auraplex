@@ -1,5 +1,9 @@
 {
   "string": {
+    "RecordingInProgress": "正在录制",
+    "MeetingRecordings": "会议录制",
+    "DownloadRecording": "下载录像",
+    "RecordingUnavailable": "暂时无法使用会议录制，请稍后再试。",
     "AIMeetingSummary": "AI 会议纪要",
     "MeetingPoints": "要点",
     "MeetingDecisions": "决定",

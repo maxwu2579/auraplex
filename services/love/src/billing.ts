@@ -151,7 +151,7 @@ export async function saveLiveKitEgressBilling (ctx: MeasureContext, egress: Egr
       }
     ])
   } catch (err: any) {
-    ctx.error('failed to save egress billing', { workspace, egress, err })
-    throw new Error('Failed to save egress billing: ' + err)
+    ctx.error('Failed to save egress billing', { workspace })
+    throw new Error('Failed to save egress billing')
   }
 }

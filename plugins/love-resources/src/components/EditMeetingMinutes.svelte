@@ -19,6 +19,7 @@
   import { createEventDispatcher, onMount } from 'svelte'
 
   import love from '../plugin'
+  import MeetingRecordings from './MeetingRecordings.svelte'
   import MeetingSummaryPanel from './MeetingSummaryPanel.svelte'
 
   export let object: MeetingMinutes
@@ -56,6 +57,7 @@
       />
     </div>
     <MeetingSummaryPanel meeting={object} {readonly} />
+    {#key object._id}<MeetingRecordings meeting={object} />{/key}
   </div>
 </div>
 

@@ -15,14 +15,15 @@
 import {
   getClient as getAccountClientRaw,
   isWorkspaceLoginInfo,
-  type AccountClient
+  type AccountClient,
+  type WorkspaceLoginInfo
 } from '@hcengineering/account-client'
 import { createOpenTelemetryMetricsContext, SplitLogger } from '@hcengineering/analytics-service'
-import { MeasureContext, newMetrics, Ref, WorkspaceIds } from '@hcengineering/core'
-import { MeetingMinutes, RoomMetadata, TranscriptionStatus } from '@hcengineering/love'
+import { newMetrics } from '@hcengineering/core'
+import { RoomMetadata, TranscriptionStatus } from '@hcengineering/love'
 import { setMetadata } from '@hcengineering/platform'
 import serverClient from '@hcengineering/server-client'
-import { initStatisticsContext, StorageConfig, StorageConfiguration } from '@hcengineering/server-core'
+import { initStatisticsContext, StorageConfiguration } from '@hcengineering/server-core'
 import { storageConfigFromEnv } from '@hcengineering/server-storage'
 import serverToken, { decodeToken, Token } from '@hcengineering/server-token'
 import cors from 'cors'
@@ -31,29 +32,34 @@ import { IncomingHttpHeaders } from 'http'
 import {
   AccessToken,
   EgressClient,
-  EncodedFileOutput,
-  EncodedFileType,
   RoomServiceClient,
-  S3Upload,
   WebhookReceiver
 } from 'livekit-server-sdk'
 import { join } from 'path'
 import { saveLiveKitEgressBilling, updateLiveKitSessions } from './billing'
 import config from './config'
-import { getRecordingPreset } from './preset'
-import { getS3UploadParams, saveFile } from './storage'
-import { WorkspaceClient } from './workspaceClient'
+import { RecordingStore } from './storage'
+import { attendanceMarker } from './recordingAccess'
+import { recordingRoutes } from './recording'
+import type { S3Config } from '@hcengineering/s3'
 
-const extractToken = (header: IncomingHttpHeaders): any => {
-  try {
-    return header.authorization?.slice(7) ?? ''
-  } catch {
-    return undefined
-  }
-}
+const extractToken = (header: IncomingHttpHeaders): string | undefined => /^Bearer (\S+)$/i.exec(header.authorization ?? '')?.[1]
 
 function getAccountClient (token?: string): AccountClient {
   return getAccountClientRaw(config.AccountsURL, token)
+}
+
+async function authenticate (req: Request): Promise<WorkspaceLoginInfo | undefined> {
+  const token = extractToken(req.headers)
+  if (token === undefined) return undefined
+  try {
+    const decoded = decodeToken(token)
+    const login = await getAccountClient(token).getLoginInfoByToken()
+    if (isWorkspaceLoginInfo(login) && login.workspace === decoded.workspace && login.account === decoded.account) return login
+  } catch {
+    return undefined
+  }
+  return undefined
 }
 
 export const main = async (): Promise<void> => {
@@ -81,7 +87,13 @@ export const main = async (): Promise<void> => {
   })
 
   const storageConfig = storageConfigs.storages.findLast((p) => p.name === config.StorageProviderName)
-  const s3storageConfig = s3StorageConfigs?.storages.findLast((p) => p.kind === 's3')
+  const s3storageConfig = storageConfig?.kind === 's3' ? storageConfig : s3StorageConfigs?.storages.findLast((p) => p.kind === 's3')
+  const sharedBucket = storageConfigs.storages.some((provider) =>
+    provider.kind === 's3' && (provider as S3Config).rootBucket === config.RecordingBucket)
+  const recordingStore = config.RecordingEnabled && config.RecordingBucket !== '' && !sharedBucket && s3storageConfig !== undefined
+    ? new RecordingStore(s3storageConfig as S3Config, config.RecordingBucket)
+    : undefined
+  if (config.RecordingEnabled && recordingStore === undefined) ctx.error('Private meeting recording storage is not configured')
 
   const app = express()
   const port = config.Port
@@ -92,59 +104,38 @@ export const main = async (): Promise<void> => {
   const receiver = new WebhookReceiver(config.ApiKey, config.ApiSecret)
   const roomClient = new RoomServiceClient(config.LiveKitHost, config.ApiKey, config.ApiSecret)
   const egressClient = new EgressClient(config.LiveKitHost, config.ApiKey, config.ApiSecret)
-  const dataByUUID = new Map<
-  string,
-  {
-    name: string
-    wsIds: WorkspaceIds
-    meetingMinutes?: Ref<MeetingMinutes>
+  const metadataQueue = new Map<string, Promise<void>>()
+  async function setRoomMetadata (roomName: string, changes: Partial<RoomMetadata>): Promise<void> {
+    const prior = metadataQueue.get(roomName) ?? Promise.resolve()
+    const work = prior.catch(() => {}).then(async () => await updateMetadata(roomClient, roomName, changes))
+    metadataQueue.set(roomName, work)
+    try {
+      await work
+    } finally {
+      if (metadataQueue.get(roomName) === work) metadataQueue.delete(roomName)
+    }
   }
-  >()
+  const recording = recordingRoutes(recordingStore, roomClient, egressClient, authenticate, setRoomMetadata)
+  app.use(recording.router)
 
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
   app.post('/webhook', async (req, res) => {
+    let event
     try {
-      const event = await receiver.receive(req.body, req.get('Authorization'))
+      event = await receiver.receive(req.body, req.get('Authorization'))
+    } catch {
+      res.sendStatus(401)
+      return
+    }
+    try {
+      await recording.webhook(event)
       if (event.event === 'egress_ended' && event.egressInfo !== undefined) {
-        for (const res of event.egressInfo.fileResults) {
-          ctx.info('webhook event', { event: event.event, egress: event.egressInfo })
-
-          const data = dataByUUID.get(res.filename)
-          if (data !== undefined && storageConfig !== undefined) {
-            const storedBlob = await saveFile(ctx, data.wsIds, storageConfig, s3storageConfig, res.filename)
-            if (storedBlob !== undefined) {
-              const preset = getRecordingPreset(config.RecordingPreset)
-              const client = await WorkspaceClient.create(data.wsIds.uuid, ctx)
-              await client.saveFile(storedBlob._id, data.name, storedBlob, preset, data.meetingMinutes)
-              await client.close()
-            }
-            dataByUUID.delete(res.filename)
-          } else {
-            console.log('no data found for', res.filename)
-          }
-        }
-
-        try {
-          await saveLiveKitEgressBilling(ctx, event.egressInfo)
-        } catch {
-          // Ensure we don't fail the webhook if billing fails
-        }
-
-        res.send()
-        return
-      } else if (event.event === 'room_started' && event.room !== undefined) {
-        const { sid, name } = event.room
-        ctx.info('webhook event', { event: event.event, room: { sid, name } })
-      } else if (event.event === 'room_finished' && event.room !== undefined) {
-        const { sid, name } = event.room
-        ctx.info('webhook event', { event: event.event, room: { sid, name } })
-        res.send()
-        return
+        await saveLiveKitEgressBilling(ctx, event.egressInfo).catch(() => {})
       }
-      res.status(400).send()
-    } catch (e) {
-      console.error(e)
-      res.status(500).send()
+      res.sendStatus(200)
+    } catch {
+      ctx.error('Could not process LiveKit webhook', { event: event.event })
+      res.sendStatus(503)
     }
   })
 
@@ -154,7 +145,7 @@ export const main = async (): Promise<void> => {
     const _id = req.body._id
     const participantName = req.body.participantName
 
-    if (typeof roomName !== 'string') {
+    if (typeof roomName !== 'string' || typeof _id !== 'string' || typeof participantName !== 'string') {
       res.status(400).send()
       return
     }
@@ -162,65 +153,10 @@ export const main = async (): Promise<void> => {
       res.status(401).send()
       return
     }
-    res.send(await createToken(roomName, _id, participantName))
-  })
-
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  app.get('/checkRecordAvailable', async (_req, res) => {
-    res.send(await checkRecordAvailable(storageConfig, s3storageConfig))
-  })
-
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  app.post('/startRecord', async (req, res) => {
-    const roomName = req.body.roomName
-    const room = req.body.room
-    const meetingMinutes = req.body.meetingMinutes
-
-    if (typeof roomName !== 'string') {
-      res.status(400).send()
-      return
-    }
-    if (!hasWorkspaceAccess(roomName, req)) {
-      res.status(401).send()
-      return
-    }
-
-    try {
-      const token = extractToken(req.headers)
-      const wsLoginInfo = await getAccountClient(token).getLoginInfoByToken()
-      if (!isWorkspaceLoginInfo(wsLoginInfo)) {
-        console.error('No workspace found for the token')
-        res.status(401).send()
-        return
-      }
-      const dateStr = new Date().toISOString().replace('T', '_').slice(0, 19)
-      const name = `${room}_${dateStr}.mp4`
-      const wsIds = { uuid: wsLoginInfo.workspace, dataId: wsLoginInfo.workspaceDataId, url: wsLoginInfo.workspaceUrl }
-      const id = await startRecord(ctx, storageConfig, s3storageConfig, egressClient, roomClient, roomName, wsIds)
-      dataByUUID.set(id, { name, wsIds, meetingMinutes })
-      ctx.info('Start recording', { workspace: wsLoginInfo.workspace, roomName, meetingMinutes })
-      res.send()
-    } catch (e) {
-      console.error(e)
-      res.status(500).send()
-    }
-  })
-
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  app.post('/stopRecord', async (req, res) => {
-    const roomName = req.body.roomName
-    if (typeof roomName !== 'string') {
-      res.status(400).send()
-      return
-    }
-    if (!hasWorkspaceAccess(roomName, req)) {
-      res.status(401).send()
-      return
-    }
-
-    await updateMetadata(roomClient, roomName, { recording: false })
-    void stopEgress(egressClient, roomName)
-    res.send()
+    const token = extractToken(req.headers)
+    const account = token === undefined ? undefined : decodeToken(token).account
+    if (account === undefined) { res.sendStatus(401); return }
+    res.send(await createToken(roomName, _id, participantName, account))
   })
 
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
@@ -241,7 +177,7 @@ export const main = async (): Promise<void> => {
 
     const metadata = language != null ? { transcription, language } : { transcription }
     try {
-      await updateMetadata(roomClient, roomName, metadata)
+      await setRoomMetadata(roomName, metadata)
       res.status(200).send()
     } catch (e) {
       console.error(e)
@@ -265,7 +201,7 @@ export const main = async (): Promise<void> => {
     }
 
     try {
-      await updateMetadata(roomClient, roomName, { language })
+      await setRoomMetadata(roomName, { language })
       res.send()
     } catch (e) {
       console.error(e)
@@ -305,70 +241,15 @@ export const main = async (): Promise<void> => {
   }
 }
 
-const stopEgress = async (egressClient: EgressClient, roomName: string): Promise<void> => {
-  const egresses = await egressClient.listEgress({ active: true, roomName })
-  for (const egress of egresses) {
-    await egressClient.stopEgress(egress.egressId)
-  }
-}
-
-const createToken = async (roomName: string, _id: string, participantName: string): Promise<string> => {
+const createToken = async (roomName: string, id: string, participantName: string, account: string): Promise<string> => {
   const at = new AccessToken(config.ApiKey, config.ApiSecret, {
-    identity: _id,
+    identity: id,
     name: participantName,
-    // token to expire after 10 minutes
+    metadata: attendanceMarker(roomName, account, config.ApiSecret),
     ttl: '10m'
   })
-  at.addGrant({ roomJoin: true, room: roomName })
-
+  at.addGrant({ roomJoin: true, room: roomName, canUpdateOwnMetadata: false })
   return await at.toJwt()
-}
-
-const checkRecordAvailable = async (
-  storageConfig: StorageConfig | undefined,
-  s3storageConfig: StorageConfig | undefined
-): Promise<boolean> => {
-  if (storageConfig !== undefined && storageConfig.kind === 's3') return true
-  if (storageConfig !== undefined && storageConfig.kind === 'datalake' && s3storageConfig !== undefined) return true
-  return false
-}
-
-const startRecord = async (
-  ctx: MeasureContext,
-  storageConfig: StorageConfig | undefined,
-  s3StorageConfig: StorageConfig | undefined,
-  egressClient: EgressClient,
-  roomClient: RoomServiceClient,
-  roomName: string,
-  wsIds: WorkspaceIds
-): Promise<string> => {
-  if (storageConfig === undefined) {
-    console.error('please provide storage configuration')
-    throw new Error('please provide storage configuration')
-  }
-  const uploadParams = await getS3UploadParams(ctx, wsIds, storageConfig, s3StorageConfig)
-
-  const { filepath, endpoint, accessKey, secret, region, bucket } = uploadParams
-  const output = new EncodedFileOutput({
-    fileType: EncodedFileType.MP4,
-    filepath,
-    disableManifest: true,
-    output: {
-      case: 's3',
-      value: new S3Upload({
-        endpoint,
-        accessKey,
-        region,
-        secret,
-        bucket,
-        forcePathStyle: true
-      })
-    }
-  })
-  const { preset } = getRecordingPreset(config.RecordingPreset)
-  await updateMetadata(roomClient, roomName, { recording: true })
-  await egressClient.startRoomCompositeEgress(roomName, { file: output }, { layout: 'grid', encodingOptions: preset })
-  return filepath
 }
 
 function hasWorkspaceAccess (roomName: string, req: Request): boolean {

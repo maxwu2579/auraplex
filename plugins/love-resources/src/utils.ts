@@ -178,13 +178,15 @@ lk.on(RoomEvent.LocalTrackUnpublished, (pub) => {
     }
   }
 })
+let recordingRequested = false
 lk.on(RoomEvent.RecordingStatusChanged, (evt) => {
-  isRecording.set(evt)
+  isRecording.set(evt || recordingRequested)
 })
 lk.on(RoomEvent.RoomMetadataChanged, (metadata) => {
   const data = parseMetadata(metadata)
   if (data.recording !== undefined) {
-    isRecording.set(data.recording)
+    recordingRequested = data.recording
+    isRecording.set(lk.isRecording || recordingRequested)
   }
   if (data.transcription !== undefined) {
     isTranscription.set(data.transcription === TranscriptionStatus.InProgress)
@@ -200,6 +202,8 @@ lk.on(RoomEvent.Connected, () => {
 async function initRoomMetadata (metadata: string | undefined): Promise<void> {
   const room = get(currentRoom)
   const data: RoomMetadata = parseMetadata(metadata)
+  recordingRequested = data.recording === true
+  isRecording.set(lk.isRecording || recordingRequested)
 
   isTranscription.set(data.transcription === TranscriptionStatus.InProgress)
 

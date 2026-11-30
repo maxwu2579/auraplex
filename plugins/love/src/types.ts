@@ -158,6 +158,12 @@ export interface MeetingSummary {
   state: 'ready' | 'unavailable' | 'empty'
 }
 
+export interface MeetingRecording {
+  id: string
+  name: string
+  startedOn: Timestamp
+}
+
 export interface MeetingMinutes extends AttachedDoc {
   summaryRequestedOn?: Timestamp
   meetingSummary?: MeetingSummary

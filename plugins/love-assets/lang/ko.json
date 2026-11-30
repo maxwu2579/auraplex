@@ -1,5 +1,9 @@
 {
     "string": {
+    "RecordingInProgress": "Recording in progress",
+    "MeetingRecordings": "Meeting recordings",
+    "DownloadRecording": "Download recording",
+    "RecordingUnavailable": "Recording is not available. Please try again.",
     "AIMeetingSummary": "AI meeting minutes",
     "MeetingPoints": "Key points",
     "MeetingDecisions": "Decisions",

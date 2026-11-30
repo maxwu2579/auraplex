@@ -49,6 +49,7 @@ export interface S3Config extends StorageConfig {
   accessKey: string
   secretKey: string
   region?: string
+  forcePathStyle?: boolean
 
   // If defined, all resources will be inside selected root bucket.
   rootBucket?: string
@@ -74,6 +75,7 @@ export class S3Service implements StorageAdapter {
     const endpoint = Number.isInteger(opt.port) ? `${opt.endpoint}:${opt.port}` : opt.endpoint
     this.client = new S3({
       endpoint,
+      forcePathStyle: opt.forcePathStyle,
       credentials: {
         accessKeyId: opt.accessKey,
         secretAccessKey: opt.secretKey

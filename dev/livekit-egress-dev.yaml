@@ -1,0 +1,6 @@
+# Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+ws_url: ws://livekit:7880
+insecure: true
+redis:
+  address: redis:6379
+health_port: 8080

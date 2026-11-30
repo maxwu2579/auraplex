@@ -25,6 +25,7 @@
   import { captionsEnabled, loadCaptionPreference } from '../captions'
   import MeetingCaptions from './meeting/MeetingCaptions.svelte'
   import { lkSessionConnected } from '../liveKitClient'
+  import RecordingNotice from './meeting/RecordingNotice.svelte'
   import ControlBar from './meeting/ControlBar.svelte'
   import ParticipantsListView from './meeting/ParticipantsListView.svelte'
   import ScreenSharingView from './meeting/ScreenSharingView.svelte'
@@ -126,6 +127,7 @@
 
 <div bind:this={roomEl} class="flex-col-center w-full h-full" class:theme-dark={$isFullScreen}>
   <ActionContext context={{ mode: 'workbench' }} />
+  {#if $currentRoom?._id === room._id}<RecordingNotice />{/if}
   {#if !configured}
     <div class="flex justify-center error h-full w-full clear-mins">
       <Label label={love.string.ServiceNotConfigured} />

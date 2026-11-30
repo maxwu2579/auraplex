@@ -53,7 +53,7 @@ test('Whisper receives multipart WAV and retries twice when the service fails', 
   })
   t.after(mock.close)
   const endpoint = transcriptionEndpoint(mock.origin, mock.origin)
-  assert.equal(await transcribe(endpoint, 'mock', '', '', { audio: speech(1), startedAt: 0 }), '会议 hello selamat')
+  assert.equal(await transcribe(endpoint, 'mock', '', '', { sampleRate, audio: speech(1), startedAt: 0 }), '会议 hello selamat')
   assert.equal(requests.length, 3)
   for (const request of requests) {
     assert.equal(request.url, '/v1/audio/transcriptions')
@@ -70,7 +70,7 @@ test('unrecognized results return a failure after three attempts and disallowed 
   assert.throws(() => transcriptionEndpoint(mock.origin, ''), /allowed/)
   assert.throws(() => transcriptionEndpoint(mock.origin + '/unrelated', mock.origin), /allowed/)
   assert.equal(await transcribe(transcriptionEndpoint(mock.origin, mock.origin), 'mock', 'ms', '', {
-    audio: speech(1), startedAt: 0
+    sampleRate, audio: speech(1), startedAt: 0
   }), undefined)
   assert.equal(attempts, 3)
 })

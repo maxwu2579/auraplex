@@ -3,6 +3,7 @@ export const sampleRate = 16000
 
 export interface Segment {
   audio: Int16Array
+  sampleRate: number
   startedAt: number
 }
 
@@ -60,28 +61,10 @@ export class SpeechSegments {
   flush (): void {
     if (this.length > this.silence) {
       const length = this.length - Math.max(0, this.silence - this.paddingLimit)
-      this.emit({ audio: this.audio.slice(0, length), startedAt: this.startedAt })
+      this.emit({ sampleRate, audio: this.audio.slice(0, length), startedAt: this.startedAt })
     }
     this.length = 0
     this.silence = 0
     this.padding = new Int16Array()
   }
-}
-
-export function wav (audio: Int16Array): Uint8Array<ArrayBuffer> {
-  const buffer = Buffer.alloc(44 + audio.byteLength)
-  buffer.write('RIFF', 0)
-  buffer.writeUInt32LE(36 + audio.byteLength, 4)
-  buffer.write('WAVEfmt ', 8)
-  buffer.writeUInt32LE(16, 16)
-  buffer.writeUInt16LE(1, 20)
-  buffer.writeUInt16LE(1, 22)
-  buffer.writeUInt32LE(sampleRate, 24)
-  buffer.writeUInt32LE(sampleRate * 2, 28)
-  buffer.writeUInt16LE(2, 32)
-  buffer.writeUInt16LE(16, 34)
-  buffer.write('data', 36)
-  buffer.writeUInt32LE(audio.byteLength, 40)
-  audio.forEach((sample, i) => buffer.writeInt16LE(sample, 44 + 2 * i))
-  return new Uint8Array(buffer)
 }

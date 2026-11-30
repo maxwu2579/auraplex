@@ -190,13 +190,13 @@ export function createServer (controller: AIControl, ctx: MeasureContext): Expre
   )
 
   app.use((err: any, _req: any, res: any, _next: any) => {
-    console.log(err)
     if (err instanceof ApiError) {
       res.status(err.code).send({ code: err.code, message: err.message })
       return
     }
 
-    res.status(500).send(err.message?.length > 0 ? { message: err.message } : err)
+    ctx.error('AI service request failed')
+    res.status(500).send({ message: 'AI service request failed' })
   })
 
   return app

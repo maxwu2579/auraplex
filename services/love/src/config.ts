@@ -29,6 +29,8 @@ interface Config {
   Secret: string
 
   RecordingPreset: string
+  RecordingEnabled: boolean
+  RecordingBucket: string
 
   BillingUrl: string
   BillingPollInterval: number
@@ -50,6 +52,8 @@ const envMap: { [key in keyof Config]: string } = {
   ServiceID: 'SERVICE_ID',
 
   RecordingPreset: 'RECORDING_PRESET',
+  RecordingEnabled: 'RECORDING_ENABLED',
+  RecordingBucket: 'RECORDING_S3_BUCKET',
 
   BillingUrl: 'BILLING_URL',
   BillingPollInterval: 'BILLING_POLL_INTERVAL'
@@ -71,6 +75,8 @@ const config: Config = (() => {
     Secret: process.env[envMap.Secret],
     ServiceID: process.env[envMap.ServiceID] ?? 'love-service',
     RecordingPreset: process.env[envMap.RecordingPreset] ?? '720p',
+    RecordingEnabled: process.env[envMap.RecordingEnabled] === 'true',
+    RecordingBucket: process.env[envMap.RecordingBucket] ?? '',
     BillingUrl: process.env[envMap.BillingUrl] ?? '',
     BillingPollInterval: parseNumber(process.env[envMap.BillingPollInterval]) ?? 15
   }

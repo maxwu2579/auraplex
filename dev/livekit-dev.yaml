@@ -1,0 +1,7 @@
+# Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+redis:
+  address: redis:6379
+webhook:
+  api_key: devkey
+  urls:
+    - http://love:8096/webhook
