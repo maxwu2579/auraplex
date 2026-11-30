@@ -155,16 +155,19 @@
           {@const due = item.dueDate == null ? '' : new Date(item.dueDate).toLocaleDateString($languageStore)}
           <WorkCard title={item.title} label={sourceText[origin(item)] ?? ''} code={item.title.match(/ORD-\d+/)?.[0] ?? ''}
             subtitle={item.auraplexBlockedReason ?? ''} {due} late={item.doneOn == null && item.dueDate != null && item.dueDate < Date.now()}
-            priority={plannerPriority(item.priority)} assignee={names.get(item.user) ?? ''} draggable
+            priority={plannerPriority(item.priority)} assignee={names.get(item.user) ?? ''} draggable={owner || item.user === me}
             on:dragstart={(event) => { dragged = item; event.dataTransfer?.setData('text/plain', item._id) }}
-            on:dragend={() => { dragged = undefined; hover = undefined }} on:click={() => open(item)} />
-          <select class="move" aria-label={item.title} value={column}
-            on:change={(event) => selectStatus(item, event)}>
-            {#each columns as option, i}<option value={option}>{labelsText[i] ?? option}</option>{/each}
-          </select>
-          {#if owner || item.user === me}
-            <WorkPrioritySelect value={plannerPriority(item.priority)} on:change={(event) => setPriority(item, event.detail)} />
-          {/if}
+            on:dragend={() => { dragged = undefined; hover = undefined }} on:click={() => open(item)}>
+            <svelte:fragment slot="footer">
+              <select class="move" aria-label={item.title} value={column} disabled={!owner && item.user !== me}
+                on:change={(event) => selectStatus(item, event)}>
+                {#each columns as option, i}<option value={option}>{labelsText[i] ?? option}</option>{/each}
+              </select>
+              {#if owner || item.user === me}
+                <WorkPrioritySelect value={plannerPriority(item.priority)} on:change={(event) => setPriority(item, event.detail)} />
+              {/if}
+            </svelte:fragment>
+          </WorkCard>
         {/each}
       </section>
     {/each}
@@ -173,16 +176,16 @@
 </WorkSurface>
 
 <style>
-  .planner-board { padding: 1rem; overflow: auto; flex: 1; color: var(--theme-caption-color); }
+  .planner-board { display: flex; flex-direction: column; min-height: 0; padding: 1rem; overflow: auto; flex: 1; color: var(--theme-caption-color); }
   header, .block-note { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; margin-bottom: .75rem; }
   header label, .block-note label { display: flex; align-items: center; gap: .3rem; }
   input, select, button { color: var(--theme-caption-color); background: var(--theme-button-default); border: 1px solid var(--theme-divider-color); border-radius: .3rem; padding: .35rem; }
-  .columns { display: grid; grid-template-columns: repeat(6, minmax(12rem, 1fr)); align-items: start; gap: .65rem; overflow-x: auto; }
+  .columns { display: grid; grid-template-columns: repeat(6, minmax(12rem, 1fr)); align-items: stretch; gap: .65rem; flex: 1 0 auto; }
   section { min-height: 7rem; padding: .6rem; border-radius: .5rem; border: 1px solid var(--theme-divider-color); background: var(--theme-bg-accent-color); }
   h2 { font-size: .85rem; display: flex; gap: .45rem; align-items: center; text-transform: uppercase; margin: 0 0 .65rem; }
   h2 span { border-radius: 1rem; padding: .12rem .5rem; background: var(--theme-button-default); }
   .drop-target { border-color: var(--theme-link-color); }
-  .move { margin-bottom: .65rem; }
+  .move { max-width: 100%; }
   [role='alert'] { color: var(--theme-error-color); }
   @media (max-width: 680px) { .columns { grid-template-columns: 1fr; } }
 </style>

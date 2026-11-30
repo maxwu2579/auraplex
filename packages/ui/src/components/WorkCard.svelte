@@ -14,8 +14,9 @@
   export let href: string | undefined = undefined
 </script>
 
+<div class="work-card">
 <svelte:element this={href === undefined ? 'button' : 'a'} {href} type={href === undefined ? 'button' : undefined}
-  class="work-card" {draggable} on:click on:dragstart on:dragend>
+  class="work-card-content" {draggable} on:click on:dragstart on:dragend>
   {#if label}<span class="tag">{label}</span>{/if}
   {#if code}<small>{code}</small>{/if}
   <strong><WorkPriorityMark value={priority} />{title}</strong>
@@ -28,14 +29,20 @@
     </div>
   {/if}
 </svelte:element>
+{#if $$slots.footer}<div class="footer"><slot name="footer" /></div>{/if}
+</div>
 
 <style>
   .work-card {
-    display: grid; gap: .35rem; width: 100%; text-align: start; padding: .75rem; margin-bottom: .5rem;
+    width: 100%; margin-bottom: .5rem;
     border-radius: 8px; border: 1px solid var(--theme-divider-color); background: var(--theme-popup-color);
-    box-shadow: var(--theme-popup-shadow); color: var(--theme-content-color); cursor: pointer; text-decoration: none;
+    box-shadow: var(--theme-popup-shadow); color: var(--theme-content-color);
   }
-  .work-card:hover, .work-card:focus-visible { border-color: var(--theme-link-color); }
+  .work-card-content { display: grid; gap: .35rem; width: 100%; text-align: start; padding: .75rem;
+    border-radius: inherit; box-sizing: border-box; color: inherit; cursor: pointer; text-decoration: none; }
+  .footer { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .35rem .75rem .65rem;
+    border-top: 1px solid var(--theme-divider-color); }
+  .work-card:hover, .work-card:focus-within { border-color: var(--theme-link-color); }
   strong { color: var(--theme-caption-color); overflow-wrap: anywhere; }
   .tag { width: fit-content; padding: .15rem .4rem; border-radius: .25rem; font-size: .76rem;
     background: var(--theme-bg-accent-color); color: var(--theme-link-color); }
