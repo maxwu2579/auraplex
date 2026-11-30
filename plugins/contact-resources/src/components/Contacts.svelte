@@ -62,10 +62,10 @@
     mode: 'browser'
   }}
 />
-<div class="antiPanel-component">
+<div class="antiPanel-component work-page">
   <div class="ac-header full divide">
     <div class="ac-header__wrap-title mr-3">
-      <span class="ac-header__title"><Label label={contact.string.Contacts} /></span>
+      <span class="ac-header__title work-page-title"><Label label={contact.string.Contacts} /></span>
     </div>
     <div class="mb-1 clear-mins">
       <Button
@@ -78,7 +78,7 @@
       />
     </div>
   </div>
-  <div class="ac-header full divide search-start">
+  <div class="ac-header full divide search-start work-controls">
     <div class="ac-header-full small-gap">
       <SearchEdit
         bind:value={search}

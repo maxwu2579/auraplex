@@ -216,14 +216,14 @@
 {#if owner}<AutomaticReplySettings company />{/if}
 
 {#if owner || allowed}
-  <section class="administration">
+  <section class="administration work-page work-controls">
     <div class="buttons">
       {#if owner}<Button label={s.ServiceSettings} selected={section === 'settings'} on:click={() => { void open('settings') }} />{/if}
       {#if allowed}<Button label={s.Supervision} selected={section === 'supervision'} on:click={() => { void open('supervision') }} />{/if}
     </div>
     {#if section === 'settings' && settings !== undefined}
       <button type="button" class="part" on:click={() => { part('waha') }}><span>{openParts.has('waha') ? '▾' : '▸'}</span> WhatsApp (WAHA)</button>
-      {#if openParts.has('waha')}<form on:submit|preventDefault={() => save({ wahaUrl: url.trim() || null, mediaLimitMb: limit, historyDays: days, supervisors: [...supervisors], ...(key === '' ? {} : { wahaApiKey: key }) })}>
+      {#if openParts.has('waha')}<form class="work-panel" on:submit|preventDefault={() => save({ wahaUrl: url.trim() || null, mediaLimitMb: limit, historyDays: days, supervisors: [...supervisors], ...(key === '' ? {} : { wahaApiKey: key }) })}>
         <label><Label label={s.WahaAddress} /><input type="url" bind:value={url} /></label>
         <label><Label label={s.WahaAdminKey} /> <span>{#if settings.wahaApiKey}{settings.wahaApiKey}{:else}<Label label={s.SecretUnset} />{/if}</span>
           <input type="password" bind:value={key} autocomplete="new-password" />
@@ -255,7 +255,7 @@
         <Button label={s.Save} kind="primary" disabled={busy} on:click={() => save({ wahaUrl: url.trim() || null, mediaLimitMb: limit, historyDays: days, supervisors: [...supervisors], ...(key === '' ? {} : { wahaApiKey: key }) })} />
       </form>{/if}
       <button type="button" class="part" on:click={() => { part('ai') }}><span>{openParts.has('ai') ? '▾' : '▸'}</span> <Label label={s.RecognizerService} /></button>
-      {#if openParts.has('ai')}<form on:submit|preventDefault={() => save({ aiUrl: aiUrl || null, aiModel: aiModel || null, ...(aiKey === '' ? {} : { aiKey }) })}>
+      {#if openParts.has('ai')}<form class="work-panel" on:submit|preventDefault={() => save({ aiUrl: aiUrl || null, aiModel: aiModel || null, ...(aiKey === '' ? {} : { aiKey }) })}>
         <label><Label label={s.ServiceAddress} /><input type="url" bind:value={aiUrl} /></label>
         <label><Label label={s.ServiceModel} /><input bind:value={aiModel} /></label>
         <label><Label label={s.ServiceSecret} /> {#if settings.aiKey}{settings.aiKey}{:else}<Label label={s.SecretUnset} />{/if}
@@ -266,7 +266,7 @@
           on:click={() => save({ aiUrl: aiUrl || null, aiModel: aiModel || null, ...(aiKey === '' ? {} : { aiKey }) })} />
       </form>{/if}
       <button type="button" class="part" on:click={() => { part('mail') }}><span>{openParts.has('mail') ? '▾' : '▸'}</span> <Label label={s.MailService} /></button>
-      {#if openParts.has('mail')}<form on:submit|preventDefault={() => save({})}>
+      {#if openParts.has('mail')}<form class="work-panel" on:submit|preventDefault={() => save({})}>
         <label><Label label={s.MailAccount} /><input type="email" bind:value={address} /></label>
         <label><Label label={s.MailPassword} /> {#if settings.mailPassword}{settings.mailPassword}{:else}<Label label={s.SecretUnset} />{/if}
           <input type="password" bind:value={password} autocomplete="new-password" />
@@ -320,6 +320,7 @@
     /* Phones: let the settings page scroll as a whole instead of a small inner box. */
     .administration { max-height: none; overflow: visible; }
   }
+  form { padding: var(--theme-card-padding); }
   form, .roster, label { display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-1); }
   .buttons, .conversations { display: flex; flex-wrap: wrap; gap: var(--spacing-1); }
   input, select { max-width: 100%; color: var(--theme-content-color); background: var(--theme-popup-color); border: 1px solid var(--theme-divider-color); }

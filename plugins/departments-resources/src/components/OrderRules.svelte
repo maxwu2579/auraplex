@@ -267,7 +267,7 @@
   const when = (at: number): string => new Date(at).toLocaleString()
 </script>
 
-<div class="page">
+<div class="page work-page">
   <header>
     <h1>{L('自动化规则', 'Automation rules')}</h1>
     {#if canManage}<button class="primary" on:click={() => { edit() }}>{L('+ 新规则', '+ New rule')}</button>{/if}
@@ -276,7 +276,7 @@
   {#if error}<p role="alert" class="error">{error}</p>{/if}
 
   {#if draft !== undefined}
-    <section class="editor">
+    <section class="editor work-panel work-controls">
       <label>{L('规则名字', 'Rule name')}<input bind:value={draft.name} maxlength="200" /></label>
       <fieldset>
         <legend>{L('什么时候', 'When')}</legend>
@@ -359,7 +359,7 @@
   {/if}
 
   {#each rules as rule (rule._id)}
-    <article class:off={!rule.enabled}>
+    <article class="work-panel" class:off={!rule.enabled}>
       <div class="row">
         <b>{rule.name}</b>
         <span class="tag">{rule.enabled ? L('启用', 'On') : L('停用', 'Off')}</span>
@@ -410,12 +410,12 @@
 <style>
   .page { padding: 1.5rem; overflow: auto; min-width: 0; color: var(--theme-content-color); max-width: 60rem; }
   header { display: flex; gap: 0.8rem; align-items: center; }
-  header h1 { flex: 1; margin: 0; font-size: 1.2rem; }
-  .hint { opacity: 0.65; }
+  header h1 { flex: 1; margin: 0; font-size: var(--theme-title-size); }
+  .hint { color: var(--theme-muted); }
   .error, .failed { color: var(--theme-error-color); }
   .skipped { opacity: 0.65; }
-  section.editor, article { border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; padding: 0.8rem; margin: 0.8rem 0; }
-  article.off { opacity: 0.7; }
+  section.editor, article { border: 1px solid var(--theme-divider-color); border-radius: var(--theme-card-radius); padding: var(--theme-card-padding); margin: 0.8rem 0; }
+  article.off { border-style: dashed; }
   fieldset { border: 1px solid var(--theme-divider-color); border-radius: 0.4rem; margin: 0.6rem 0; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
   legend { padding: 0 0.3rem; font-weight: 600; }
   label { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; max-width: 100%; }
@@ -424,12 +424,12 @@
   label.wide { flex: 1 1 100%; }
   label.wide input { flex: 1; min-width: 12rem; }
   .row, .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-  .sentence { background: var(--theme-bg-accent-color, rgba(127, 127, 127, 0.08)); padding: 0.5rem; border-radius: 0.4rem; }
+  .sentence { background: var(--theme-column-background); padding: 0.5rem; border-radius: 0.4rem; }
   .panel { margin-top: 0.6rem; padding: 0.6rem; border-top: 1px dashed var(--theme-divider-color); }
   .panel p { margin: 0.3rem 0; }
   .tag { border: 1px solid var(--theme-divider-color); border-radius: 0.4rem; padding: 0 0.4rem; font-size: 0.85rem; }
   input, select, button { color: var(--theme-content-color); background: var(--theme-button-default); border: 1px solid var(--theme-button-border); padding: 0.35rem 0.5rem; border-radius: 0.3rem; }
   select option { background: var(--theme-popup-color); color: var(--theme-content-color); }
   button { cursor: pointer; }
-  button.primary { background: var(--theme-button-primary, #2f6fde); color: #fff; border-color: transparent; }
+  button.primary { min-height: var(--theme-control-height); background: var(--theme-accent); color: var(--theme-on-accent); border-color: transparent; }
 </style>

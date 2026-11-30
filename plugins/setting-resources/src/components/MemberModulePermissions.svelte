@@ -187,7 +187,10 @@
   .permission-panel {
     display: flex; flex-direction: column; overflow: auto; min-height: 0;
     flex: 0 0 min(29rem, 48%); gap: 0.55rem; padding: 1rem;
-    color: var(--theme-content-color); background: var(--theme-panel-color); border-inline-start: 1px solid var(--theme-divider-color);
+    color: var(--theme-content-color); background: var(--theme-surface); border-inline-start: 1px solid var(--theme-divider-color);
+  }
+  @media (max-width: 720px) {
+    .permission-panel { flex: 1 1 100%; border-inline-start: 0; border-top: 1px solid var(--theme-line); }
   }
   .result { display: grid; gap: 0.55rem; }
   .result-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0.5rem; align-items: baseline; }

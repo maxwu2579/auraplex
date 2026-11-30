@@ -1,4 +1,12 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: local('Inter Variable'), url('../fonts/complete/woff2/inter/InterVariable.woff2') format('woff2');
+}
+
 
 // Palette values are defined here. App and component styles use semantic variables.
 .theme-light {
@@ -18,6 +26,7 @@
   --theme-overdue: #AE2E24;
   --theme-warn: #A54800;
   --theme-success-color: #1F845A;
+  --theme-success-text: #216E4E;
   --theme-purple: #6E5DC6;
   --theme-card-shadow: 0 1px 2px rgba(9, 30, 66, .12);
 }
@@ -38,6 +47,7 @@
   --theme-overdue: #F87168;
   --theme-warn: #F5CD47;
   --theme-success-color: #4BCE97;
+  --theme-success-text: var(--theme-success-color);
   --theme-purple: #9F8FEF;
   --theme-card-shadow: none;
 }
@@ -88,8 +98,6 @@
   --button-primary-hover-BackgroundColor: var(--theme-accent-hover);
   --button-primary-active-BackgroundColor: var(--theme-accent-hover);
   --button-primary-BorderColor: var(--theme-accent);
-  --button-accent-LabelColor: var(--theme-on-accent);
-  --button-accent-IconColor: var(--theme-on-accent);
   --global-focus-BorderColor: var(--theme-accent);
   --button-secondary-BackgroundColor: var(--theme-surface);
   --button-secondary-hover-BackgroundColor: var(--theme-page-background);
@@ -98,6 +106,35 @@
   --global-primary-TextColor: var(--theme-heading);
   --global-secondary-TextColor: var(--theme-muted);
   --global-primary-LinkColor: var(--theme-accent);
+  --global-accent-TextColor: var(--theme-accent);
+  --theme-panel-color: var(--theme-surface);
+  --theme-comp-header-color: var(--theme-surface);
+  --theme-table-header-color: var(--theme-column-background);
+  --theme-table-row-color: var(--theme-surface);
+  --theme-table-border-color: var(--theme-line);
+  --theme-list-subheader-color: var(--theme-column-background);
+  --theme-list-row-color: var(--theme-surface);
+  --theme-list-divider-color: var(--theme-line);
+  --theme-inbox-activity-bgcolor: var(--theme-page-background);
+  --theme-inbox-activitymsg-bgcolor: var(--theme-surface);
+  --theme-inbox-activitymsg-divider: var(--theme-line);
+  --theme-inbox-activitymsg-border: var(--theme-line);
+  --theme-inbox-counter-bgcolor: var(--theme-active-surface);
+  --global-surface-01-BackgroundColor: var(--theme-page-background);
+  --global-surface-02-BackgroundColor: var(--theme-surface);
+  --global-surface-01-BorderColor: var(--theme-line);
+  --global-surface-02-BorderColor: var(--theme-line);
+  --global-popover-BackgroundColor: var(--theme-surface);
+  --global-popover-hover-BackgroundColor: var(--theme-active-surface);
+  --global-popover-BorderColor: var(--theme-line);
+  --input-TextColor: var(--theme-text);
+  --input-LabelColor: var(--theme-heading);
+  --input-PlaceholderColor: var(--theme-muted);
+  --input-BackgroundColor: var(--theme-surface);
+  --input-hover-BackgroundColor: var(--theme-page-background);
+  --input-BorderColor: var(--theme-control-border);
+  --button-subtle-LabelColor: var(--theme-text);
+  --button-subtle-IconColor: var(--theme-muted);
 }
 
 :where(input:not([type]), input[type='text'], input[type='search'], input[type='email'], input[type='password'],
@@ -116,6 +153,11 @@
 }
 
 
+.hulyButton.primary {
+  --button-accent-LabelColor: var(--theme-on-accent);
+  --button-accent-IconColor: var(--theme-on-accent);
+  --button-primary-loading-LabelColor: var(--theme-on-accent);
+}
 .hulyButton.type-button.medium:not(.iconOnly), .antiButton.medium:not(.only-icon, .ghost) {
   min-height: var(--theme-row-control-height);
 }

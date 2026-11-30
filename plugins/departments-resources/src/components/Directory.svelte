@@ -641,7 +641,7 @@
   }
 </script>
 
-<section class="hulyComponent departments">
+<section class="hulyComponent departments work-page">
   <Header adaptive="disabled">
     <Breadcrumb label={departments.string.Departments} size="large" isCurrent={live === undefined} on:click={returnToList} />
     {#if live}
@@ -667,7 +667,7 @@
     </svelte:fragment>
   </Header>
   {#if selected === undefined}
-    <details class="company-defaults">
+    <details class="company-defaults work-panel">
       <summary><Label label={departments.string.DirectoryCompanyDefaults} /></summary>
       <p><Label label={departments.string.DirectoryCompanyHint} /></p>
       <button type="button" on:click={openGuestPermissions}><Label label={departments.string.DirectoryGuestLink} /></button>
@@ -699,7 +699,7 @@
     </details>
   {/if}
   {#if canCreateDepartment && selected === undefined && showCreate}
-    <div class="create">
+    <div class="create work-panel work-controls">
       <input bind:value={newName} aria-label="Department name" />
       {#if owner}<label
         ><Label label={departments.string.ChooseAdministrator} /><select
@@ -723,7 +723,7 @@
     {#if selected === undefined}
       <nav aria-label={local(departments.string.Departments)}>
         {#each orderedRows as row (row._id)}
-          <button class="department-card" class:archived={row.archived} on:click={() => choose(row)}>
+          <button class="department-card work-panel" class:archived={row.archived} on:click={() => choose(row)}>
             <span class="department-icon" aria-hidden="true"><Icon icon={hr.icon.Department} size="medium" /></span>
             <span class="department-summary">
               <strong>{row.name}</strong>
@@ -743,7 +743,7 @@
             <button on:click={discard} disabled={busy}><Label label={departments.string.DirectoryDiscard} /></button>
           </div>
         {/if}
-        <div class="tabs">
+        <div class="tabs work-surface-tabs">
           <button aria-pressed={tab === 'members'} on:click={() => { tab = 'members' }}><Label label={departments.string.DirectoryMembers} /></button>
           <button aria-pressed={tab === 'modules'} on:click={() => { tab = 'modules' }}><Label label={departments.string.DirectoryModuleAccess} /></button>
           <button aria-pressed={tab === 'settings'} on:click={() => { tab = 'settings' }}><Label label={departments.string.DirectorySettings} /></button>
@@ -792,7 +792,7 @@
           {/each}
         {/if}
         {#if tab === 'modules'}
-          <div class="tabs" aria-label={local(departments.string.DirectoryFilter)}>
+          <div class="tabs work-surface-tabs" aria-label={local(departments.string.DirectoryFilter)}>
             {#each moduleFilters as filter (filter.id)}
               <button type="button" aria-pressed={moduleFilter === filter.id}
                 on:click={() => { moduleFilter = filter.id }}>{filter.label}</button>
@@ -802,7 +802,7 @@
             {#each moduleCards.filter(({ enabled }) => moduleFilter === 'all' || enabled === (moduleFilter === 'available')) as { app, row, enabled } (app.alias)}
               {@const hasSpaces = departmentAutoJoinClasses[app.alias] !== undefined}
               {@const expanded = expandedModules.has(app.alias)}
-              <section class="permissionModuleCard">
+              <section class="permissionModuleCard work-panel">
                 <div class="permissionModuleCard-header" class:hasRows={expanded}>
                   <button type="button" class="permissionModuleCard-headerMain" aria-expanded={expanded}
                     on:click={() => toggleModuleDetails(app.alias)}>
@@ -1014,6 +1014,9 @@
     margin: 1rem 0;
   }
   .layout { width: 100%; min-width: 0; }
+  .create { flex-wrap: wrap; padding: var(--theme-card-padding); }
+  .member-toolbar, .grant-footer { flex-wrap: wrap; }
+  .departments :global(.hulyBreadcrumb-container.large.current .hulyBreadcrumb-label) { font-size: var(--theme-title-size); }
   .company-defaults {
     padding: 0.75rem 1rem;
     border: 1px solid var(--theme-divider-color);
@@ -1035,8 +1038,8 @@
     gap: 0.5rem;
     padding: 1rem;
     border: 1px solid var(--theme-button-border);
-    border-radius: 0.75rem;
-    background: var(--theme-bg-color);
+    border-radius: var(--theme-card-radius);
+    background: var(--theme-surface);
     color: var(--theme-content-color);
   }
   .department-card strong { color: var(--theme-caption-color); }
@@ -1046,12 +1049,12 @@
   .module-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 1.25rem; width: 100%; padding-top: 0.5rem; }
   .permissionModuleCard {
     display: flex; flex-direction: column; width: 100%; overflow: hidden;
-    border: 1px solid var(--theme-navpanel-divider); border-radius: var(--small-focus-BorderRadius);
-    background-color: var(--theme-panel-color); box-shadow: var(--theme-popup-shadow);
+    border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius);
+    background-color: var(--theme-surface); box-shadow: var(--theme-card-shadow);
   }
   .permissionModuleCard-header {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem;
-    align-items: center; padding: 0.75rem 1rem; background-color: var(--theme-comp-header-color);
+    align-items: center; padding: 0.75rem 1rem; background-color: var(--theme-column-background);
     color: var(--theme-content-color); font-weight: 500; font-size: 0.9375rem;
   }
   .permissionModuleCard-header.hasRows { border-bottom: 1px solid var(--theme-divider-color); }
@@ -1060,7 +1063,7 @@
     border: 0; background: transparent; padding: 0; cursor: pointer;
   }
   .module-heading { display: grid; gap: 0.25rem; min-width: 0; }
-  .module-summary { color: var(--theme-content-color); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .module-summary { color: var(--theme-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .module-icon {
     display: grid; place-items: center; width: 2rem; height: 2rem; flex-shrink: 0;
     color: var(--theme-caption-color); background-color: var(--theme-button-default);
@@ -1080,17 +1083,20 @@
   }
   .departments button:not(:disabled):hover { border-color: var(--theme-caption-color); }
   .departments button:disabled { opacity: 0.65; }
-  .tabs { display: flex; gap: 0.5rem; }
-  .tabs button {
-    color: var(--theme-content-color);
-    background: var(--theme-bg-color);
-    border: 1px solid var(--theme-button-border);
-    border-radius: 0.375rem;
-    padding: 0.375rem 0.75rem;
+  .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; border-bottom: 1px solid var(--theme-line); }
+  .departments .tabs button:not(.department-card) {
+    min-height: var(--theme-row-control-height);
+    color: var(--theme-muted);
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
   }
-  .tabs button:hover,
-  .tabs button[aria-pressed='true'] { color: var(--theme-caption-color); }
-  .tabs button[aria-pressed='true'] { border-color: var(--theme-caption-color); font-weight: 600; }
+  .departments .tabs button[aria-pressed='true']:not(.department-card) {
+    color: var(--theme-accent);
+    border-bottom-color: var(--theme-accent);
+    font-weight: 600;
+  }
   .archived { border-style: dashed; }
   .archived strong, .archived .department-icon { color: var(--theme-content-color); }
   .member-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
@@ -1131,24 +1137,24 @@
     position: sticky; top: 0; z-index: 2;
     display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
     padding: 0.625rem 1rem; border-radius: 0.5rem;
-    border: 1px solid var(--theme-warning-color, #f2994a);
+    border: 1px solid var(--theme-warn);
     background: var(--theme-bg-color); color: var(--theme-caption-color); font-weight: 500;
     box-shadow: var(--theme-popup-shadow);
   }
   .unsaved-bar span { flex: 1 1 auto; }
   .departments button.primary, .grant-dialog button.primary {
-    color: var(--theme-button-contrast-color, #fff); background: var(--theme-button-primary-color, #3b6fe0); border-color: transparent;
+    min-height: var(--theme-control-height); color: var(--theme-on-accent); background: var(--theme-accent); border-color: transparent;
   }
   .departments button.more { padding: 0.15rem 0.6rem; font-size: 1.1rem; line-height: 1; }
   .member strong { min-width: 8rem; }
   .grant-backdrop {
     position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
-    padding: 1rem; background: rgba(0, 0, 0, 0.45);
+    padding: 1rem; background: var(--theme-overlay-color);
   }
   .grant-dialog {
     display: flex; flex-direction: column; gap: 0.75rem;
     width: min(32rem, 100%); max-height: min(40rem, 90vh); padding: 1.25rem;
-    border-radius: 0.75rem; border: 1px solid var(--theme-divider-color);
+    border-radius: var(--theme-card-radius); border: 1px solid var(--theme-line);
     background: var(--theme-popup-color, var(--theme-bg-color)); color: var(--theme-content-color);
     box-shadow: var(--theme-popup-shadow);
   }

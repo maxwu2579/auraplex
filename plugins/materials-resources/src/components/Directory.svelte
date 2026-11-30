@@ -368,7 +368,7 @@
   }
 </script>
 
-<div class="directory">
+<div class="directory work-page">
   <header>
     <h1><Label label={materials.string.Directory} /></h1>
     <div class="header-actions">
@@ -385,7 +385,7 @@
       >
     </div>
   </header>
-  <div class="filters">
+  <div class="filters work-controls">
     <label><span><Label label={materials.string.Search} /></span><input bind:value={search} /></label>
     <label
       ><span><Label label={materials.string.Category} /></span><select bind:value={category}>
@@ -408,7 +408,7 @@
       >
     {/if}
   </div>
-  <div class="table-wrap">
+  <div class="table-wrap work-panel">
     <table>
       <thead>
         <tr>
@@ -523,7 +523,7 @@
 {/if}
 {#if editing}
   <div class="overlay" role="presentation">
-    <section class="editor" role="dialog" aria-modal="true" aria-labelledby="materials-editor-title">
+    <section class="editor work-panel" role="dialog" aria-modal="true" aria-labelledby="materials-editor-title">
       <div class="editor-head">
         <h2 id="materials-editor-title">
           <Label label={selected === undefined ? materials.string.Create : materials.string.Edit} />
@@ -616,7 +616,7 @@
   }
   /* Dropdown options follow the dark theme instead of white on white. */
   select option {
-    background: var(--theme-popup-color, #24252a);
+    background: var(--theme-surface);
     color: var(--theme-content-color);
   }
   .header-actions {
@@ -633,7 +633,7 @@
     gap: 1rem;
   }
   h1 {
-    font-size: 1.4rem;
+    font-size: var(--theme-title-size);
     margin: 0;
   }
   h2 {
@@ -663,8 +663,9 @@
     cursor: default;
   }
   .primary {
-    background: var(--primary-button-default, #4b68ed);
-    color: white;
+    min-height: var(--theme-control-height);
+    background: var(--theme-accent);
+    color: var(--theme-on-accent);
   }
   .filters {
     display: flex;
@@ -692,7 +693,7 @@
   .table-wrap {
     /* Huly hides every scrollbar site-wide; show this one so wide tables can be scrolled sideways. */
     scrollbar-width: auto;
-    scrollbar-color: rgba(128, 128, 128, 0.7) transparent;
+    scrollbar-color: var(--theme-control-border) transparent;
     overflow: auto;
     min-width: 0;
     min-height: 0;
@@ -750,14 +751,14 @@
   .actions-col {
     position: sticky;
     right: 0;
-    background: var(--theme-bg-color, #1a1a1e);
+    background: var(--theme-page-background);
     box-shadow: -1px 0 0 var(--theme-divider-color);
   }
   th {
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--theme-bg-color, #1a1a1e);
+    background: var(--theme-page-background);
   }
   th.actions-col {
     z-index: 2;
@@ -775,7 +776,7 @@
     right: 0.15rem;
     padding: 0 0.4rem;
     line-height: 1.4;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--theme-overlay-color);
     color: white;
     border: none;
   }
@@ -786,10 +787,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.55);
+    background: var(--theme-overlay-color);
   }
   .editor {
-    background: var(--popup-bg-color, #24252a);
+    background: var(--theme-surface);
     width: min(48rem, 95vw);
     max-height: 90vh;
     overflow: auto;

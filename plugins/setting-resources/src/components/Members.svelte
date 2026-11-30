@@ -231,12 +231,12 @@
   }
 </script>
 
-<div class="hulyComponent">
+<div class="hulyComponent work-page members-page">
   <Header adaptive={'disabled'}>
     <Breadcrumb icon={setting.icon.Members} label={setting.string.Members} size={'large'} isCurrent />
 
   </Header>
-  <div class="member-filters">
+  <div class="member-filters work-controls">
     <label><Label label={setting.string.MemberPageNameOrEmail} /> <SearchInput bind:value={search} /></label>
     <label><Label label={setting.string.MemberPageDepartment} />
       <select bind:value={departmentFilter}>
@@ -256,7 +256,7 @@
     <Scroller align={'center'} padding={'var(--spacing-3)'} bottomPadding={'var(--spacing-3)'}>
       <div class="hulyComponent-content">
         <small><Label label={setting.string.MemberPageCompanyRoleHint} /></small>
-        <div class="member-columns p-2">
+        <div class="member-columns member-head p-2">
           <strong><Label label={setting.string.Members} /></strong>
           <strong><Label label={setting.string.Role} /></strong>
           <strong><Label label={departmentLabel} /></strong>
@@ -358,6 +358,7 @@
 </div>
 
 <style>
+  .members-page :global(.hulyBreadcrumb-container.large.current .hulyBreadcrumb-label) { font-size: var(--theme-title-size); }
   .member-body { display: flex; min-height: 0; flex: 1; width: 100%; overflow: hidden; }
   .member-list { flex: 1; min-width: 0; }
   .member-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 0.75rem; color: var(--theme-caption-color); }
@@ -365,8 +366,16 @@
   .member-filters select {
     background: var(--theme-panel-color); color: var(--theme-caption-color); border: 1px solid var(--theme-button-border);
   }
-  .member-email { display: block; color: var(--theme-content-color); overflow-wrap: anywhere; }
+  .member-email { display: block; color: var(--theme-muted); overflow-wrap: anywhere; }
   .member-columns { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(8rem, 1fr) minmax(8rem, 1.5fr) auto; align-items: center; gap: 1rem; }
+  .member-columns[data-id] {
+    margin-block: .4rem;
+    padding: var(--theme-card-padding);
+    background: var(--theme-surface);
+    border: 1px solid var(--theme-line);
+    border-radius: var(--theme-card-radius);
+  }
+  .member-head { font-size: var(--theme-section-size); color: var(--theme-heading); }
   .workspace-role { display: grid; gap: 0.25rem; color: var(--theme-content-color); }
   .department-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex-basis: 100%; }
   .department-editor select {
@@ -375,9 +384,14 @@
   .department-links { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; }
   .department-link {
     background: transparent;
-    color: var(--theme-caption-color);
+    color: var(--theme-accent);
     text-decoration: underline;
     cursor: pointer;
     text-align: start;
+  }
+  @media (max-width: 720px) {
+    .member-head { display: none; }
+    .member-columns { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+    .member-body { flex-direction: column; }
   }
 </style>

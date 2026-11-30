@@ -82,7 +82,7 @@
   .headline { color: var(--theme-caption-color); display: grid; text-align: start; gap: .4rem; width: 100%; }
   .headline span { font-size: 2rem; font-weight: 650; }
   .meta { color: var(--theme-content-color); font-size: .78rem; }
-  .gain { color: var(--theme-success-color); }
+  .gain { color: var(--theme-success-text); }
   .loss { color: var(--theme-error-color); }
   svg { width: 100%; max-height: 8rem; }
   svg polyline, .axis { stroke: var(--theme-link-color); fill: none; stroke-width: 2; }

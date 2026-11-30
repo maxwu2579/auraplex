@@ -920,7 +920,7 @@
   .people a { color: var(--theme-link-color); }
   .hint { color: var(--theme-dark-color); margin: 0; }
   .err { color: var(--theme-error-color); margin: 0; }
-  .ok { color: var(--theme-success-color); margin: 0; }
+  .ok { color: var(--theme-success-text); margin: 0; }
 
   .head :global(.hulyBreadcrumb-container.large.current .hulyBreadcrumb-label) { font-size: var(--theme-title-size); }
   .create, .detail { border-radius: var(--theme-card-radius); padding: var(--theme-card-padding); }

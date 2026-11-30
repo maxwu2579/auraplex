@@ -13,13 +13,13 @@
 
 <style>
   .tag {
-    display: inline-flex; align-items: center; padding: 0.05rem 0.45rem; border-radius: 0.65rem;
+    display: inline-flex; align-items: center; padding: 0.05rem 0.45rem; border-radius: calc(var(--theme-card-radius) / 2); background: var(--theme-surface);
     font-size: 0.75rem; font-weight: 500; line-height: 1.4; white-space: nowrap;
     border: 1px solid currentColor;
   }
-  .active { color: var(--theme-link-color, #4c7dff); }
-  .approval { color: var(--theme-warning-color, #e0a030); }
-  .late { color: var(--theme-error-color, #e05050); }
-  .done { color: var(--theme-won-color, #3a9b5d); }
-  .waiting { color: var(--theme-dark-color, #888); }
+  .active { color: var(--theme-accent); }
+  .approval { color: var(--theme-warn); }
+  .late { color: var(--theme-overdue); }
+  .done { color: var(--theme-success-text); }
+  .waiting { color: var(--theme-muted); }
 </style>
