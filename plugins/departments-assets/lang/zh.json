@@ -1,5 +1,7 @@
 {
   "string": {
+    "OrderOwnerTakeover": "超级管理员接手",
+    "OrderFormerAssignee": "原负责人：{person}",
     "TodayTasks": "今日任务",
     "MyDepartmentTasks": "我的部门",
     "TaskEmpty": "今天没有任务 🎉",

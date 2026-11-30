@@ -326,6 +326,7 @@
     assign: local(departments.string.OrderAssign),
     step: local(departments.string.OrderCheckStep),
     complete: local(departments.string.OrderCompleteStage),
+    takeover: local(departments.string.OrderOwnerTakeover),
     paid: local(departments.string.OrderPaid),
     unpaid: local(departments.string.OrderUndoPayment),
     escalate: local(departments.string.OrderEscalate),
@@ -807,9 +808,9 @@
           {#each (showAllHistory ? history : history.slice(0, 3)) as a (a._id)}
             <li>
               <span class="hint">{time(a.createdOn ?? a.modifiedOn)}</span>
-              {a.auto === true ? local(departments.string.OrderAutomatic) : name(a.actor)}：{a.kind === 'complete' && a.auto === true ? local(departments.string.OrderPaymentCompletedStage) : a.kind === 'complete' && selected.stages.find((item) => item.id === a.stage)?.approval ? local(departments.string.OrderApprovalSubmitted) : kindText[a.kind]}（{selected.stages.find((s) => s.id === a.stage)?.name ?? ''}{a.kind === 'return'
+              {a.auto === true && a.kind !== 'takeover' ? local(departments.string.OrderAutomatic) : name(a.actor)}：{a.kind === 'complete' && a.auto === true ? local(departments.string.OrderPaymentCompletedStage) : a.kind === 'complete' && selected.stages.find((item) => item.id === a.stage)?.approval ? local(departments.string.OrderApprovalSubmitted) : kindText[a.kind]}（{selected.stages.find((s) => s.id === a.stage)?.name ?? ''}{a.kind === 'return'
                 ? ` → ${selected.stages.find((s) => s.id === a.target)?.name ?? ''}`
-                : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' ? ` → ${a.name ?? ''}` : ''}）{a.reason ? `：${a.reason}` : ''}
+                : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' ? ` → ${a.name ?? ''}` : ''}）{a.kind === 'takeover' ? ' · ' + local(departments.string.OrderFormerAssignee, { person: name(a.previousAssignee) }) : ''}{a.reason ? `：${a.reason}` : ''}
             </li>
           {/each}
           {#if history.length === 0}<li class="hint"><Label label={departments.string.OrderPage26} /></li>{/if}

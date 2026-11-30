@@ -4,7 +4,7 @@
   import { translate } from '@hcengineering/platform'
   import { onMount } from 'svelte'
   import contact, { type Employee, type Person } from '@hcengineering/contact'
-  import core, { getCurrentAccount, type AccountUuid, type Ref, type Status } from '@hcengineering/core'
+  import core, { AccountRole, getCurrentAccount, type AccountUuid, type Ref, type Status } from '@hcengineering/core'
   import departments, {
     approvalTaskTitle, issueTask, managedTaskPeople, orderTask, singaporeClock, taskSection, todoTask,
     type DepartmentAccess, type Order
@@ -19,6 +19,7 @@
 
   export let includeDepartment = false
   const me = getCurrentAccount().uuid
+  const owner = getCurrentAccount().role === AccountRole.Owner
   const hierarchy = getClient().getHierarchy()
   const base = '/workbench/' + encodeURIComponent(getCurrentLocation().path[1])
   let now = Date.now()
@@ -55,7 +56,7 @@
   createQuery().query(core.class.Status, { category: { $in: [task.statusCategory.Won, task.statusCategory.Lost] } },
     (docs) => { closed = new Set(docs.map((doc) => doc._id)) })
 
-  $: managed = managedTaskPeople(teams, me)
+  $: managed = owner ? { manages: true, people: new Set(staff.flatMap((person) => person.personUuid === undefined ? [] : [person.personUuid])) } : managedTaskPeople(teams, me)
   $: relevant = staff.filter((person) => person.personUuid === me ||
     (includeDepartment && person.personUuid !== undefined && managed.people.has(person.personUuid)))
   $: refs = relevant.map((person) => person._id)

@@ -1,5 +1,6 @@
 {
   "string": {
+    "OwnerApprovalOverride": "以超级管理员处理",
     "DepartmentApplications": "部门的申请",
     "DepartmentApplicationsStatus": "状态",
     "DepartmentApplicationsAll": "全部状态",

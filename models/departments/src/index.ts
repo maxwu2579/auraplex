@@ -118,6 +118,7 @@ export class TOrderAction extends TDoc implements OrderAction {
   @Hidden() name?: string
   @Hidden() department?: OrderAction['department']
   @Hidden() auto?: boolean
+  @Hidden() previousAssignee?: OrderAction['previousAssignee']
   @Hidden() paidAmount?: string
   @Hidden() paidNote?: string
   @Prop(TypeString(), departments.string.Note) reason?: string

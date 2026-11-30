@@ -1,11 +1,13 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import { AccountRole, getCurrentAccount } from '@hcengineering/core'
   import { formatName } from '@hcengineering/contact'
   import departments from '@hcengineering/departments'
   import { Label } from '@hcengineering/ui'
   import TaskFeed from './TaskFeed.svelte'
   import TaskRow from './TaskRow.svelte'
 
+  const owner = getCurrentAccount().role === AccountRole.Owner
   const s = departments.string
   const sections = [s.TaskMailOverdue, s.TaskMailDueToday, s.TaskMailActiveOrders, s.TaskMailPendingApproval]
   let showTeam = false
@@ -24,7 +26,7 @@
       {#each reports as report (report.person._id)}
         <details>
           <summary>{formatName(report.person.name)} · <Label label={s.TaskOverdueCount} params={{ count: report.overdue.length }} /></summary>
-          <ul>{#each report.overdue as item (item.source._id)}<TaskRow {item} {now} overdue />{/each}</ul>
+          <ul>{#each report.overdue as item (item.source._id)}<TaskRow {item} {now} overdue actions={owner} />{/each}</ul>
         </details>
       {:else}
         <p><Label label={s.TaskEmpty} /></p>

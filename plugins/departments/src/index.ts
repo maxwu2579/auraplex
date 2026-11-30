@@ -97,7 +97,7 @@ export interface Order extends Doc {
   linkSpaces?: Record<string, Ref<Space>>
 }
 
-export type OrderActionKind = 'assign' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid'
+export type OrderActionKind = 'assign' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid' | 'takeover'
 
 /** A request to move an order; checked by the server, applied by the system, kept as history. */
 export interface OrderAction extends Doc {
@@ -118,6 +118,7 @@ export interface OrderAction extends Doc {
   department?: Ref<Department>
   /** Written by the system for an automatic assignment; only kept in the history. */
   auto?: boolean
+  previousAssignee?: AccountUuid
 }
 
 export const defaultOrderStages: OrderFlowStage[] = [
@@ -207,6 +208,9 @@ export default plugin(departmentsId, {
     OrderTitle: '' as Resource<(client: Client, ref: Ref<Doc>, doc?: Doc) => Promise<string>>
   },
   string: {
+    OrderOwnerTakeover: '' as IntlString,
+    OrderFormerAssignee: '' as IntlString,
+
     OrderBoard: '' as IntlString,
     OrderRules: '' as IntlString,
     TaskMailOverdue: '' as IntlString,

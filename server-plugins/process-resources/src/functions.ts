@@ -600,7 +600,7 @@ export async function ApproveRequestApproved (
 ): Promise<boolean> {
   if (params._id === undefined) return false
   const todo = await control.client.findAll(process.class.ApproveRequest, { group: params._id })
-  return todo.every((t) => t.approved === true)
+  return todo.some((t) => t.ownerTakeover === true && t.approved === true) || todo.every((t) => t.approved === true)
 }
 
 export async function ApproveRequestRejected (

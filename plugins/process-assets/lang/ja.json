@@ -1,5 +1,6 @@
 {
   "string": {
+    "OwnerApprovalOverride": "Handle as workspace owner",
     "Method": "メソッド",
     "Execution": "実行",
     "Process": "プロセス",

@@ -1,7 +1,8 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
   import departments, { singaporeZone, taskDayMs, type ScheduledTask } from '@hcengineering/departments'
-  import core, { getCurrentAccount } from '@hcengineering/core'
+  import { getCurrentEmployee } from '@hcengineering/contact'
+  import core, { AccountRole, getCurrentAccount } from '@hcengineering/core'
   import { departmentModuleLevel, getClient } from '@hcengineering/presentation'
   import processModel from '@hcengineering/process'
   import type { ToDo } from '@hcengineering/time'
@@ -14,6 +15,7 @@
   const s = departments.string
   const client = getClient()
   const me = getCurrentAccount().uuid
+  const owner = getCurrentAccount().role === AccountRole.Owner
   let busy = false
   let failed = false
 
@@ -22,7 +24,14 @@
     busy = true
     failed = false
     try {
-      if (item.kind === 'todo') await client.update(item.source as ToDo, { doneOn: Date.now() })
+      if (item.kind === 'todo') {
+        const todo = item.source as ToDo
+        const ops = client.apply(todo._id, 'today-task-complete')
+        ops.match(todo._class, { _id: todo._id, doneOn: null, user: todo.user })
+        const employee = getCurrentEmployee()
+        await ops.update(todo, { doneOn: Date.now(), ...(owner && employee !== undefined ? { user: employee } : {}) })
+        if (!(await ops.commit()).result) throw new Error('Task already completed')
+      }
       if (item.order !== undefined) {
         const { doc, stage } = item.order
         const ops = client.apply(doc._id, 'today-task-complete')
@@ -53,12 +62,12 @@
   {#if overdue && item.due !== undefined}
     <span><Label label={s.OrderOverdueDays} params={{ count: Math.ceil((now - item.due) / taskDayMs) }} /></span>
   {/if}
-  {#if actions && actionableTodo && item.assignee === me}
+  {#if actions && actionableTodo && (item.assignee === me || owner)}
     <label><input type="checkbox" checked={false} disabled={busy} on:change={(event) => {
       event.currentTarget.checked = false
       void finish()
     }} /> <Label label={s.TaskFinishTodo} /></label>
-  {:else if actions && item.order?.stage.status === 'active' && item.assignee === me && $departmentModuleLevel('orders') !== 'none'}
+  {:else if actions && item.order?.stage.status === 'active' && (item.assignee === me || owner) && $departmentModuleLevel('orders') !== 'none'}
     <button disabled={busy} on:click={finish}><Label label={s.OrderCompleteStage} /></button>
   {/if}
   {#if failed}<span role="alert"><Label label={s.OrderActionDenied} /></span>{/if}

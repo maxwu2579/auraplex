@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import { Card } from '@hcengineering/card'
-  import { Ref } from '@hcengineering/core'
+  import { type OperationDomain, Ref } from '@hcengineering/core'
   import { getClient } from '@hcengineering/presentation'
   import { ApproveRequest } from '@hcengineering/process'
   import { Button, eventToHTMLElement, showPopup } from '@hcengineering/ui'
@@ -22,6 +22,7 @@
   import process from '../plugin'
 
   export let todo: ApproveRequest
+  export let ownerOverride = false
   export let card: Ref<Card>
 
   const client = getClient()
@@ -36,11 +37,20 @@
         return
       }
 
-      await client.update(todo, {
+      if (ownerOverride) {
+        await client.domainRequest('application-owner-approval' as OperationDomain, {
+          id: todo._id, approve: !isRejection, reason: rejectionNote
+        })
+        return
+      }
+      const ops = client.apply('approval-group:' + todo.group, 'approval-decision')
+      ops.match(process.class.ApproveRequest, { _id: todo._id, doneOn: null })
+      await ops.update(todo, {
         doneOn: new Date().getTime(),
         approved: !isRejection,
         reason: isRejection ? rejectionNote : undefined
       })
+      await ops.commit()
     })
   }
 </script>

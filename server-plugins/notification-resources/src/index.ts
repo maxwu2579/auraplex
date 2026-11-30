@@ -2066,6 +2066,14 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
     case 'approve':
     case 'complete': {
       if (index !== order.current || stage.status !== (action.kind === 'approve' ? 'approval' : 'active')) return []
+      if (control.ctx.contextData.account.role === AccountRole.Owner &&
+        control.ctx.contextData.account.uuid === action.actor && stage.assignee !== action.actor) {
+        results.push(control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
+          order: order._id, kind: 'takeover', stage: stage.id, actor: action.actor,
+          previousAssignee: stage.assignee, auto: true
+        }))
+        stage.assignee = action.actor
+      }
       if (action.kind === 'complete' && stage.approval !== undefined) {
         stage.status = 'approval'
         const [department] = stage.department === undefined ? [] :

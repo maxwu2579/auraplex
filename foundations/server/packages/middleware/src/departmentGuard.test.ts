@@ -396,3 +396,41 @@ test('prospect template writes require edit access and cannot hide either identi
   await expect(guard.tx(owner, [tx(true)])).rejects.toThrow()
   await expect(guard.tx(owner, [tx(false)])).resolves.toBeDefined()
 })
+
+test('only workspace owners may decide a pending approval for the group', async () => {
+  const requestClass = 'process:class:ApproveRequest'
+  const executionClass = 'process:class:Execution'
+  const requests = [
+    { _id: 'request', _class: requestClass, space: 'space', card: 'card', execution: 'execution', group: 'group', user: 'a', doneOn: null },
+    { _id: 'sibling', _class: requestClass, space: 'space', card: 'card', execution: 'execution', group: 'group', user: 'b', doneOn: null }
+  ]
+  const tx = jest.fn(async () => ({ success: true }))
+  const findAll = jest.fn(async (_ctx, cls, query) => {
+    if (cls === requestClass) return requests.filter((row) => query._id === undefined || row._id === query._id)
+      .filter((row) => row.doneOn === null)
+    if (cls === executionClass) return [{ _id: 'execution' }]
+    if (cls === 'contact:class:Person') return [{ _id: 'owner-person', name: 'Fake Owner' }]
+    if (cls === 'card:class:Card') return [{ _id: 'card', _class: cls, space: 'space' }]
+    return []
+  })
+  const context = (role: AccountRole): MeasureContext<SessionData> =>
+    ({ contextData: { account: { role, uuid: 'owner', primarySocialId: 'identity' } } }) as unknown as MeasureContext<SessionData>
+  const ctx = context(AccountRole.Owner)
+  const middleware = await DepartmentGuardMiddleware.create(ctx,
+    { hierarchy: { hasClass: () => false, isDerived: () => false } } as unknown as PipelineContext,
+    { findAll, tx } as unknown as Middleware)
+  const domain = 'application-owner-approval' as OperationDomain
+  const args = { id: 'request', approve: true }
+  await expect(middleware.domainRequest(context(AccountRole.Maintainer), domain, args)).rejects.toThrow()
+  expect(tx).not.toHaveBeenCalled()
+  await middleware.domainRequest(ctx, domain, args)
+  expect(tx).toHaveBeenCalledWith(ctx, [expect.objectContaining({
+    scope: 'approval-group:group',
+    txes: [
+      expect.objectContaining({ _class: core.class.TxRemoveDoc, objectId: 'sibling' }),
+      expect.objectContaining({ operations: expect.objectContaining({ user: 'owner-person', approved: true, ownerTakeover: true }) })
+    ]
+  })])
+  requests.length = 0
+  await expect(middleware.domainRequest(ctx, domain, args)).rejects.toThrow()
+})

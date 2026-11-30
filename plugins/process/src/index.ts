@@ -154,6 +154,7 @@ export interface ApproveRequest extends ProcessToDo {
   card: Ref<Card>
 
   approved?: boolean
+  ownerTakeover?: boolean
 
   reason?: string
 
@@ -311,6 +312,8 @@ export default plugin(processId, {
     ApproveRequestRejected: '' as Resource<CheckFunc>
   },
   string: {
+    OwnerApprovalOverride: '' as IntlString,
+
     Method: '' as IntlString,
     Execution: '' as IntlString,
     Process: '' as IntlString,

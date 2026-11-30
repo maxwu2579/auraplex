@@ -13,12 +13,13 @@
 // limitations under the License.
 -->
 <script lang="ts">
+  import { AccountRole, getCurrentAccount } from '@hcengineering/core'
   import { Card } from '@hcengineering/card'
   import { getCurrentEmployee } from '@hcengineering/contact'
   import { getEmbeddedLabel } from '@hcengineering/platform'
   import { createQuery, getClient } from '@hcengineering/presentation'
   import { ApproveRequest, EventButton, Execution, ExecutionStatus, ProcessToDo } from '@hcengineering/process'
-  import { Button } from '@hcengineering/ui'
+  import { Button, Label } from '@hcengineering/ui'
   import process from '../plugin'
   import ApproveRequestButtons from './ApproveRequestButtons.svelte'
 
@@ -66,6 +67,14 @@
     }
   )
 
+  const owner = getCurrentAccount().role === AccountRole.Owner
+  let pending: ApproveRequest[] = []
+  const pendingQuery = createQuery()
+  $: if (owner) pendingQuery.query(process.class.ApproveRequest, { card: card._id, doneOn: null }, (items) => { pending = items })
+  $: myGroups = new Set(todos.filter(isRequest).map((item) => item.group))
+  $: overrides = [...new Map(pending.filter((item) => docs.some((doc) => doc._id === item.execution) && !myGroups.has(item.group) && item.user !== emp)
+    .map((item) => [item.group, item])).values()]
+
   const client = getClient()
 
   async function checkTodo (todo: ProcessToDo) {
@@ -111,6 +120,10 @@
   {:else}
     <Button kind={'primary'} label={getEmbeddedLabel(todo.title)} on:click={() => checkTodo(todo)} />
   {/if}
+{/each}
+ {#each overrides as todo (todo._id)}
+  <Label label={process.string.OwnerApprovalOverride} />
+  <ApproveRequestButtons {todo} card={card._id} ownerOverride />
 {/each}
 {#each actions as action (action._id)}
   <Button kind={'primary'} label={getEmbeddedLabel(action.title)} on:click={() => performAction(action)} />

@@ -1,6 +1,7 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import core, {
   AccountRole,
+  TxFactory,
   TxProcessor,
   canChangeDepartmentModuleException,
   departmentModuleGrantClass,
@@ -387,6 +388,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   override async domainRequest (
     ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams
   ): Promise<DomainResult> {
+    if (domain === 'application-owner-approval') return await this.ownerApproval(ctx, domain, args)
     // Auraplex: blob gateways resolve protected attachment parents using a service account.
     if (domain === 'application-attachment') {
       if (ctx.contextData === undefined || !isSystem(ctx.contextData.account, ctx)) forbidden()
@@ -448,6 +450,50 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const visible = result.value.filter((row: unknown) => !blocked(row))
     if ('total' in result.value) Object.assign(visible, { total: visible.length })
     return { ...result, value: visible }
+  }
+
+  private async ownerApproval (ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams): Promise<DomainResult> {
+    const actor = ctx.contextData?.account
+    if (actor?.role !== AccountRole.Owner || typeof args.id !== 'string' || typeof args.approve !== 'boolean' ||
+      (args.approve === false && (typeof args.reason !== 'string' || !args.reason.trim() || args.reason.length > 4000))) forbidden()
+    const requests = approveRequestClass as Ref<Class<Doc & {
+      card: Ref<Doc>, execution: Ref<Doc>, group: string, user: Ref<Doc>, doneOn: number | null
+    }>>
+    const request = (await this.next?.findAll(ctx, requests, { _id: args.id as Ref<Doc>, doneOn: null }, { limit: 1 }))?.[0]
+    if (request === undefined || typeof request.group !== 'string' || request.group === '') forbidden()
+    const execution = (await this.next?.findAll(ctx, executionClass as Ref<Class<Doc>>, {
+      _id: request.execution, card: request.card, status: 'active'
+    } as any, { limit: 1 }))?.[0]
+    const card = await this.findOne(ctx, cardBaseClass as Ref<Class<Doc>>, request.card)
+    const people = 'contact:class:Person' as Ref<Class<Doc & { name: string, personUuid: string }>>
+    const employee = (await this.next?.findAll(ctx, people, { personUuid: actor.uuid }, { limit: 1 }))?.[0]
+    if (execution === undefined || card === undefined || employee === undefined) forbidden()
+    const siblings = (await this.next?.findAll(ctx, requests, {
+      group: request.group, execution: request.execution, card: request.card, doneOn: null
+    })) ?? []
+    const former = (await this.next?.findAll(ctx, people, { _id: { $in: [...new Set(siblings.map((row) => row.user))] } })) ?? []
+    const factory = new TxFactory(actor.primarySocialId)
+    const txes: TxCUD<Doc>[] = siblings.filter((row) => row._id !== request._id)
+      .map((row) => factory.createTxRemoveDoc(row._class, row.space, row._id))
+    const names = former.map((person) => person.name).join('、')
+    const message = `超级管理员 ${employee.name} 代为处理（原审批人：${names}） / ${employee.name} handled this as workspace owner (original approvers: ${names}).`
+    if (this.context.hierarchy.hasClass('chunter:class:ChatMessage' as Ref<Class<Doc>>)) {
+      txes.push(factory.createTxCreateDoc('chunter:class:ChatMessage' as Ref<Class<Doc>>, card.space, {
+        attachedTo: card._id, attachedToClass: card._class, collection: 'comments',
+        message: JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: message }] }] })
+      } as any))
+    }
+    txes.push(factory.createTxUpdateDoc(request._class, request.space, request._id, {
+      user: employee._id, approved: args.approve, reason: args.approve ? undefined : args.reason.trim(),
+      doneOn: Date.now(), ownerTakeover: true
+    } as any))
+    const batch = factory.createTxApplyIf(request.space, 'approval-group:' + request.group, [
+      { _class: requests, query: { _id: request._id, doneOn: null } },
+      { _class: executionClass as Ref<Class<Doc>>, query: { _id: execution._id, status: 'active' } as any }
+    ], [], txes, 'owner-approval')
+    const result = await this.provideTx(ctx, [batch])
+    this.invalidateApplicationIds(txes)
+    return { domain, value: result }
   }
 
   override async findAll<T extends Doc> (
@@ -765,6 +811,13 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   private async checkApplications (ctx: MeasureContext<SessionData>, tx: TxCUD<Doc>): Promise<void> {
     const account = ctx.contextData.account
     const hierarchy = this.context.hierarchy
+    if (tx.objectClass === approveRequestClass) {
+      const payload = tx._class === core.class.TxUpdateDoc ? (tx as TxUpdateDoc<Doc>).operations
+        : tx._class === core.class.TxCreateDoc ? (tx as TxCreateDoc<Doc>).attributes : undefined
+      if (payload !== undefined && Object.entries(payload).some(([key, value]) =>
+        key.split('.')[0] === 'ownerTakeover' || (key.startsWith('$') && value !== null && typeof value === 'object' &&
+          Object.keys(value).some((field) => field.split('.')[0] === 'ownerTakeover')))) forbidden()
+    }
     if (tx.objectClass === attachmentClass) {
       // Files of an approved application stay as they were approved.
       if (isOwner(account, ctx) || account.role === AccountRole.Maintainer) return
@@ -917,7 +970,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const attributes = create ? ((tx as TxCreateDoc<Doc>).attributes as unknown as Record<string, unknown>) : {}
     if (tx.objectClass === orderActionClass) {
       // The history is never edited, not even by super admins.
-      if (!create || attributes.actor !== actor || attributes.auto !== undefined) forbidden()
+      if (!create || attributes.actor !== actor || attributes.auto !== undefined || attributes.previousAssignee !== undefined) forbidden()
       const order = await this.findOne(ctx, orderClass, attributes.order as Ref<Doc>)
       if (order === undefined) forbidden()
       const live = this.departments.filter((d) => !d.archived)

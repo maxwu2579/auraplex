@@ -1,5 +1,7 @@
 {
   "string": {
+    "OrderOwnerTakeover": "Workspace owner took over",
+    "OrderFormerAssignee": "Previous assignee: {person}",
     "TodayTasks": "Today’s tasks",
     "MyDepartmentTasks": "My departments",
     "TaskEmpty": "No tasks today 🎉",

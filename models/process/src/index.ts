@@ -227,6 +227,7 @@ export class TProcessToDo extends TToDo implements ProcessToDo {
 @Model(process.class.ApproveRequest, process.class.ProcessToDo)
 @UX(process.string.ApproveRequest)
 export class TApproveRequest extends TProcessToDo implements ApproveRequest {
+  ownerTakeover?: boolean
   @Prop(TypeBoolean(), process.string.IsApproved)
     approved?: boolean
 
