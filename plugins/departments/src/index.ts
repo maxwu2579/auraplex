@@ -210,6 +210,8 @@ export default plugin(departmentsId, {
   app: { Dashboard: '' as Ref<Doc>, Departments: '' as Ref<Doc>, Orders: '' as Ref<Doc>, Tracking: '' as Ref<Doc>, TodayTasks: '' as Ref<Doc> },
   component: {
     CustomerActions: '' as AnyComponent,
+    CustomerReplyQueue: '' as AnyComponent,
+    WhatsAppCalls: '' as AnyComponent,
     Dashboard: '' as AnyComponent,
     Directory: '' as AnyComponent,
     Orders: '' as AnyComponent,

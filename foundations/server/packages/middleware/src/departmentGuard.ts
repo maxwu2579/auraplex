@@ -534,6 +534,31 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       return { domain, value: await this.provideTx(ctx, [batch]) }
     }
 
+    if (args.op === 'callList' || args.op === 'queueAccess' || args.op === 'history') {
+      await this.load(ctx)
+    }
+    const teams = () => this.departments.filter((team) => !team.archived).map((team) => ({
+      id: team._id,
+      leads: [...team.members.admin, ...team.members.supervisor],
+      members: departmentRoles.flatMap((role) => team.members[role])
+    }))
+    if (args.op === 'queueAccess') {
+      return { domain, value: owner || teams().some((team) => team.leads.includes(actor.uuid)) }
+    }
+    if (args.op === 'callList') {
+      if (!use('whatsapp')) forbidden()
+      const { people } = dashboardScope(actor.uuid, owner, teams())
+      const selected = typeof args.person === 'string' && args.person !== '' ? args.person : undefined
+      if (selected !== undefined && people !== undefined && !people.has(selected)) forbidden()
+      const employees = (await find('contact:mixin:Employee', { active: true })) as Array<Doc & { personUuid?: string, name: string }>
+      const rows = (await this.next?.findAll(ctx, work, {
+        kind: 'call', ...(!selected ? people === undefined ? {} : { actor: { $in: Array.from(people) } } : { actor: selected })
+      }, { sort: { time: -1 }, limit: 200 })) ?? []
+      return { domain, value: { rows, people: employees
+        .filter(({ personUuid }) => personUuid !== undefined && (people === undefined || people.has(personUuid)))
+        .map(({ personUuid, name }) => ({ id: personUuid, name })) } }
+    }
+
     const contacts = 'contact:class:Contact' as Ref<Class<Doc>>
     if (args.op === 'tagList') {
       if (!use('whatsapp')) forbidden()
@@ -550,9 +575,11 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const [doc] = await this.findAll(ctx, cls, { _id: args.customer as Ref<Doc> }, { limit: 1 })
     if (doc === undefined) forbidden()
     if (args.op === 'history') {
-      const rows = (await this.next?.findAll(ctx, work, { customer: doc._id, kind: { $in: ['call', 'tags'] } })) ?? []
+      const rows = (await this.next?.findAll(ctx, work, { customer: doc._id, kind: { $in: ['call', 'tags', 'assignment'] } })) ?? []
+      const { people } = dashboardScope(actor.uuid, owner, teams())
       return { domain, value: { labels: rows.find((row) => row.kind === 'tags')?.labels ?? [],
-        calls: rows.filter((row) => row.kind === 'call').sort((a, b) => (b.time ?? 0) - (a.time ?? 0)).slice(0, 25) } }
+        assignee: rows.find((row) => row.kind === 'assignment')?.assignee,
+        calls: rows.filter((row) => row.kind === 'call' && (people === undefined || people.has(row.actor ?? ''))).sort((a, b) => (b.time ?? 0) - (a.time ?? 0)).slice(0, 25) } }
     }
     if (args.op === 'tags') {
       if (!Array.isArray(args.labels) || args.labels.length > 12 ||

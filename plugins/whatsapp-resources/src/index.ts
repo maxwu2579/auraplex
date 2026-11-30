@@ -14,6 +14,7 @@
 //
 
 import type { Resources } from '@hcengineering/platform'
+import Workspace from './components/Workspace.svelte'
 import Connect from './components/Connect.svelte'
 import State from './components/State.svelte'
 import Icon from './components/Icon.svelte'
@@ -24,6 +25,6 @@ import WeComNotice from './components/WeComNotice.svelte'
 import { disconnect } from './api'
 
 export default async (): Promise<Resources> => ({
-  component: { WorkspaceAdministration, Connect, State, Icon, Chat, Connections, WeComNotice },
+  component: { Workspace, WorkspaceAdministration, Connect, State, Icon, Chat, Connections, WeComNotice },
   handler: { Disconnect: disconnect }
 })

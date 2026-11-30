@@ -13,7 +13,7 @@
 // limitations under the License.
 //
 
-import { AccountRole, type Domain, IndexKind } from '@hcengineering/core'
+import { AccountRole, type Class, type Doc, type Domain, type Ref, IndexKind } from '@hcengineering/core'
 import { type Builder, Model, Prop, TypeAccountUuid, TypeString, TypeTimestamp, Index, Hidden } from '@hcengineering/model'
 import core, { TAttachedDoc } from '@hcengineering/model-core'
 import setting from '@hcengineering/setting'
@@ -65,6 +65,20 @@ export class TWhatsappMessage extends TAttachedDoc implements WhatsappMessage {
 
 export function createModel (builder: Builder): void {
   builder.createModel(TWhatsappMessage)
+  // Workbench consumes the application even when the standalone WhatsApp model is composed independently.
+  builder.createDoc('workbench:class:Application' as Ref<Class<Doc & {
+    label: typeof whatsapp.string.Whatsapp
+    icon: typeof contact.icon.Whatsapp
+    alias: string
+    hidden: boolean
+    component: typeof whatsapp.component.Workspace
+  }>>, core.space.Model, {
+    label: whatsapp.string.Whatsapp,
+    icon: contact.icon.Whatsapp,
+    alias: 'whatsapp-inbox',
+    hidden: false,
+    component: whatsapp.component.Workspace
+  }, whatsapp.app.Workspace)
   builder.createDoc(setting.class.SettingsCategory, core.space.Model, {
     name: 'whatsapp-connections',
     label: whatsapp.string.Connections,

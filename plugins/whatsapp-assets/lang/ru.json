@@ -1,5 +1,18 @@
 {
   "string": {
+    "WorkspaceChats": "Conversations",
+    "WorkspaceUnassigned": "Unassigned",
+    "WorkspaceCalls": "Call history",
+    "WorkspaceMyNumber": "My number",
+    "WorkspaceBindHint": "You have not linked a WhatsApp number.",
+    "WorkspaceSearch": "Search conversations",
+    "WorkspaceChoose": "Select a conversation",
+    "WorkspaceUnlink": "Unlink my number",
+    "WorkspaceConfirmUnlink": "Unlink this WhatsApp number?",
+    "WorkspaceCompany": "Company",
+    "WorkspaceOwner": "Assigned to",
+    "WorkspaceLoading": "Loading…",
+    "WorkspaceAllSources": "All sources",
     "AuraplexStopRecording": "Stop recording",
     "AuraplexSendRecording": "Send recording",
     "AuraplexDiscardRecording": "Discard recording",

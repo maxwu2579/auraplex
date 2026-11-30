@@ -11,6 +11,8 @@
     customer: string, name: string, company?: string, message: string, at: number, source: 'mail' | 'whatsapp'
   }
   export let showEmpty = false
+  export let source: 'mail' | 'whatsapp' | undefined = undefined
+  $: displayed = source === undefined ? rows : rows.filter((row) => row.source === source)
   const client = getClient()
   const s = departments.string
   const domain = 'customer-work' as OperationDomain
@@ -55,10 +57,10 @@
 {#if visible && (showEmpty || rows.length > 0)}
   <WorkSurface>
   <section class="reply-queue">
-    <h3><Label label={s.CustomerReplies} params={{ count: rows.length }} /></h3>
+    <h3><Label label={s.CustomerReplies} params={{ count: displayed.length }} /></h3>
     <p><Label label={s.CustomerReplyWindow} /></p>
     {#if error}<p role="alert"><Label label={s.DashboardError} /></p>{/if}
-    {#each rows as row (row.customer)}
+    {#each displayed as row (row.customer)}
       <div class="reply work-surface-card">
         <strong>{row.source === 'whatsapp' ? formatName(row.name) : row.name}{row.company ? ' · ' + row.company : ''}</strong>
         <time>{new Date(row.at).toLocaleString()}</time>

@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import contact, { formatName } from '@hcengineering/contact'
   import { onMount } from 'svelte'
   import type { OperationDomain } from '@hcengineering/core'
   import departments from '@hcengineering/departments'
@@ -9,6 +10,7 @@
   export let customer: string
   export let phone = ''
   export let prospect = false
+  export let summary = false
   const client = getClient()
   const domain = 'customer-work' as OperationDomain
   const s = departments.string
@@ -24,13 +26,18 @@
   let note = ''
   let next = ''
   let labels = ''
+  let assignee = ''
   let calls: Array<{ _id: string, time: number, outcome: string, note: string, next?: number }> = []
   $: digits = phone.replace(/[^0-9]/g, '')
   async function load (): Promise<void> {
     try {
-      const { value } = await client.domainRequest<{ labels: string[], calls: typeof calls }>(domain, { op: 'history', customer, prospect })
+      const { value } = await client.domainRequest<{ labels: string[], calls: typeof calls, assignee?: string }>(domain, { op: 'history', customer, prospect })
       labels = value.labels.join(', ')
       calls = value.calls
+      if (summary && value.assignee !== undefined) {
+        const employee = await client.findOne(contact.mixin.Employee, { personUuid: value.assignee as import('@hcengineering/core').AccountUuid })
+        assignee = employee === undefined ? '' : formatName(employee.name)
+      }
       loaded = true
     } catch { loaded = false }
   }
@@ -51,6 +58,10 @@
 </script>
 
 <div class="customer-actions">
+  {#if summary && loaded}
+    <p><Label label={s.FlowAssignee} /> · {assignee || "—"}</p>
+    <p><Label label={s.CustomerLabels} /> · {labels || "—"}</p>
+  {/if}
   {#if /^\d{5,20}$/.test(digits) && !phone.includes('@')}
     <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer"><Label label={s.CustomerCallWhatsApp} /></a>
   {/if}
@@ -68,12 +79,14 @@
       <label><Label label={s.CustomerLabels} /><input bind:value={labels} /></label>
       <button type="button" disabled={busy} on:click={() => save('tags')}><Label label={s.DashboardSave} /></button>
       {#if error}<p role="alert"><Label label={s.DashboardError} /></p>{/if}
-      {#each calls as call (call._id)}
+    </div>
+  {/if}
+  {#if loaded && (open || summary)}
+      {#each (open ? calls : calls.slice(0, 3)) as call (call._id)}
         <p><Label label={options.find((option) => option.id === call.outcome)?.label ?? s.CustomerRecordCall} />
           · {new Date(call.time).toLocaleString()} {call.note}
           {#if call.next} · <Label label={s.CustomerNextDate} /> {new Date(call.next).toLocaleDateString()}{/if}</p>
       {/each}
-    </div>
   {/if}
 </div>
 

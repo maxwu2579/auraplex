@@ -1,17 +1,20 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
   import whatsapp from '@hcengineering/whatsapp'
+  import { onMount } from 'svelte'
   import { Label } from '@hcengineering/ui'
   import WahaAttachment from './WahaAttachment.svelte'
   import { request, sendWahaAttachment } from '../api'
 
   export let supervisor = false
+  export let standalone = false
   let employees: Array<{ id: string, name: string }> = []
   let groups: Array<{ id: string, name: string }> = []
   let messages: Array<{ id: string, timestamp: number, fromMe: boolean, sender: string, body: string, hasMedia: boolean }> = []
   let group = ''
   let employee = ''
-  let open = false
+  let open = standalone
+  onMount(() => { if (standalone) void loadGroups() })
   let busy = false
   let error = false
   let text = ''
@@ -51,7 +54,7 @@
 </script>
 
 <section class="groups">
-  <button aria-expanded={open} on:click={() => { open = !open; if (open) void loadGroups() }}><Label label={s.AuraplexGroups} /></button>
+  {#if !standalone}<button aria-expanded={open} on:click={() => { open = !open; if (open) void loadGroups() }}><Label label={s.AuraplexGroups} /></button>{/if}
   {#if open}
     {#if employees.length > 0}
       <select bind:value={employee} on:change={loadGroups}>

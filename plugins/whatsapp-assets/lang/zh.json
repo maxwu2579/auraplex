@@ -1,5 +1,18 @@
 {
   "string": {
+    "WorkspaceChats": "对话",
+    "WorkspaceUnassigned": "没人负责",
+    "WorkspaceCalls": "通话记录",
+    "WorkspaceMyNumber": "我的号",
+    "WorkspaceBindHint": "还没绑 WhatsApp 号。",
+    "WorkspaceSearch": "搜索会话",
+    "WorkspaceChoose": "选择一条会话",
+    "WorkspaceUnlink": "解绑我的号",
+    "WorkspaceConfirmUnlink": "确定解绑这个 WhatsApp 号码？",
+    "WorkspaceCompany": "公司",
+    "WorkspaceOwner": "负责人",
+    "WorkspaceLoading": "正在加载…",
+    "WorkspaceAllSources": "全部来源",
     "AuraplexStopRecording": "停止录音",
     "AuraplexSendRecording": "发送语音",
     "AuraplexDiscardRecording": "丢弃录音",

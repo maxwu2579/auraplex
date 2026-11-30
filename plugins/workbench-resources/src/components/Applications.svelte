@@ -131,6 +131,12 @@
     midApps = apps
       .filter((it) => it.position !== 'top' && it.position !== 'bottom' && isApplicationVisibleInSidebar(it))
       .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity))
+    const whatsappIndex = midApps.findIndex(({ alias }) => alias === 'whatsapp-inbox')
+    const chatIndex = midApps.findIndex(({ alias }) => alias === 'chunter')
+    if (whatsappIndex !== -1 && chatIndex !== -1 && whatsappIndex !== chatIndex + 1) {
+      const [whatsapp] = midApps.splice(whatsappIndex, 1)
+      midApps.splice(whatsappIndex < chatIndex ? chatIndex : chatIndex + 1, 0, whatsapp)
+    }
     bottomApps = apps.filter((it) => it.position === 'bottom' && isApplicationVisibleInSidebar(it))
   }
 
