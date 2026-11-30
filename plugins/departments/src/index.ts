@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import type { DashboardTile } from '@hcengineering/core'
 import type { MasterTag } from '@hcengineering/card'
 import type { CompanyModuleDefaults, AccountUuid, Class, Client, Doc, Mixin, ModuleAccess, ModuleExtra, Ref, Space } from '@hcengineering/core'
 import type { Department } from '@hcengineering/hr'
@@ -171,6 +172,8 @@ export interface DepartmentAutoMembers extends Space {
   departmentAdded: AccountUuid[]
 }
 
+export interface DashboardLayout extends Doc { tiles: DashboardTile[] }
+
 export const departmentsId = 'departments' as Plugin
 export default plugin(departmentsId, {
   mixin: {
@@ -178,6 +181,7 @@ export default plugin(departmentsId, {
     DepartmentAutoMembers: '' as Ref<Mixin<DepartmentAutoMembers>>
   },
   class: {
+    DashboardLayout: '' as Ref<Class<DashboardLayout>>,
     ModuleSettings: '' as Ref<Class<ModuleSettings>>,
     ModuleGrant: '' as Ref<Class<ModuleGrant>>,
     Order: '' as Ref<Class<Order>>,
@@ -189,8 +193,9 @@ export default plugin(departmentsId, {
     RuleRun: '' as Ref<Class<RuleRun>>
   },
   ids: { ModuleSettings: '' as Ref<ModuleSettings>, OrderFlow: '' as Ref<OrderFlow>, TrackingSettings: '' as Ref<TrackingSettings> },
-  app: { Departments: '' as Ref<Doc>, Orders: '' as Ref<Doc>, Tracking: '' as Ref<Doc>, TodayTasks: '' as Ref<Doc> },
+  app: { Dashboard: '' as Ref<Doc>, Departments: '' as Ref<Doc>, Orders: '' as Ref<Doc>, Tracking: '' as Ref<Doc>, TodayTasks: '' as Ref<Doc> },
   component: {
+    Dashboard: '' as AnyComponent,
     Directory: '' as AnyComponent,
     Orders: '' as AnyComponent,
     OrderFlowSettings: '' as AnyComponent,
@@ -208,6 +213,63 @@ export default plugin(departmentsId, {
     OrderTitle: '' as Resource<(client: Client, ref: Ref<Doc>, doc?: Doc) => Promise<string>>
   },
   string: {
+    Dashboard: '' as IntlString,
+    DashboardToday: '' as IntlString,
+    DashboardYesterday: '' as IntlString,
+    DashboardThisWeek: '' as IntlString,
+    DashboardLastWeek: '' as IntlString,
+    DashboardThisMonth: '' as IntlString,
+    DashboardLastMonth: '' as IntlString,
+    DashboardSeven: '' as IntlString,
+    DashboardThirty: '' as IntlString,
+    DashboardNinety: '' as IntlString,
+    DashboardThisQuarter: '' as IntlString,
+    DashboardThisYear: '' as IntlString,
+    DashboardAll: '' as IntlString,
+    DashboardEmployee: '' as IntlString,
+    DashboardDepartment: '' as IntlString,
+    DashboardEveryone: '' as IntlString,
+    DashboardFrom: '' as IntlString,
+    DashboardTo: '' as IntlString,
+    DashboardNumber: '' as IntlString,
+    DashboardChart: '' as IntlString,
+    DashboardRefresh: '' as IntlString,
+    DashboardEdit: '' as IntlString,
+    DashboardCancel: '' as IntlString,
+    DashboardAdd: '' as IntlString,
+    DashboardRemove: '' as IntlString,
+    DashboardSave: '' as IntlString,
+    DashboardSaved: '' as IntlString,
+    DashboardReset: '' as IntlString,
+    DashboardWide: '' as IntlString,
+    DashboardSmall: '' as IntlString,
+    DashboardBack: '' as IntlString,
+    DashboardEmpty: '' as IntlString,
+    DashboardError: '' as IntlString,
+    DashboardDefaultCards: '' as IntlString,
+    DashboardChange: '' as IntlString,
+    DashboardAverage: '' as IntlString,
+    DashboardBest: '' as IntlString,
+    DashboardTop: '' as IntlString,
+    Dashboard_mineApproval: '' as IntlString,
+    Dashboard_pendingApproval: '' as IntlString,
+    Dashboard_approved: '' as IntlString,
+    Dashboard_rejected: '' as IntlString,
+    Dashboard_approvalTime: '' as IntlString,
+    Dashboard_orderNew: '' as IntlString,
+    Dashboard_orderStages: '' as IntlString,
+    Dashboard_orderLate: '' as IntlString,
+    Dashboard_orderPaid: '' as IntlString,
+    Dashboard_orderMine: '' as IntlString,
+    Dashboard_customerNew: '' as IntlString,
+    Dashboard_mailSent: '' as IntlString,
+    Dashboard_mailReceived: '' as IntlString,
+    Dashboard_cardReview: '' as IntlString,
+    Dashboard_todoDone: '' as IntlString,
+    Dashboard_todoLate: '' as IntlString,
+    Dashboard_whatsapp: '' as IntlString,
+    Dashboard_employeeRank: '' as IntlString,
+
     OrderOwnerTakeover: '' as IntlString,
     OrderFormerAssignee: '' as IntlString,
 

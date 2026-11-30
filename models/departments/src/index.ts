@@ -29,6 +29,7 @@ import departments, {
   type OrderAction,
   type TrackingSettings,
   type OrderActionKind,
+  type DashboardLayout,
   type OrderFlow,
   type OrderRule,
   type RuleRun
@@ -190,8 +191,13 @@ class TDepartmentAutoMembers extends TSpace implements DepartmentAutoMembers {
   @Hidden() departmentAdded!: DepartmentAutoMembers['departmentAdded']
 }
 
+@Model(departments.class.DashboardLayout, core.class.Doc, 'dashboard' as Domain)
+export class TDashboardLayout extends TDoc implements DashboardLayout {
+  @Hidden() tiles!: DashboardLayout['tiles']
+}
+
 export function createModel (builder: Builder): void {
-  builder.createModel(TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
+  builder.createModel(TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
   // Inbox: show orders by number and title, and open them on the orders page.
   // Mixin ids are written out so this model does not need the view model package.
   builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectTitle' as any, {
@@ -203,6 +209,15 @@ export function createModel (builder: Builder): void {
   builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectPanel' as any, {
     component: departments.component.OrderPanel
   })
+  builder.createDoc(workbench.class.Application, core.space.Model, {
+    label: departments.string.Dashboard,
+    icon: icon('tracker:icon:TimeReport'),
+    alias: 'dashboard',
+    hidden: false,
+    position: 'top',
+    order: -101,
+    component: departments.component.Dashboard
+  }, departments.app.Dashboard)
   builder.createDoc(workbench.class.Application, core.space.Model, {
     label: departments.string.TodayTasks,
     icon: icon('view:icon:TodoList'),

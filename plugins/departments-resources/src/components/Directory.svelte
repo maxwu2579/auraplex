@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import DashboardDefaults from './DashboardDefaults.svelte'
   import chunter from '@hcengineering/chunter'
   import { getResource, translate, translateCB, type Asset, type IntlString } from '@hcengineering/platform'
   import contact, { formatName, type Channel, type Employee } from '@hcengineering/contact'
@@ -692,6 +693,7 @@
           </tbody>
         </table>
       </div>
+      {#if owner}<DashboardDefaults department="company" />{/if}
       {#if owner}<button type="button" disabled={busy || companyDraft === undefined} on:click={saveCompanyDefaults}><Label label={departments.string.DirectorySaveDefaults} /></button>{/if}
       {#if companySaved}<p role="status"><Label label={departments.string.DirectoryDefaultsSaved} /></p>{/if}
     </details>
@@ -849,6 +851,9 @@
               </section>
             {/each}
           </div>
+        {/if}
+        {#if owner && tab === 'settings'}
+          {#key selected?._id}{#if selected !== undefined}<DashboardDefaults department={selected._id} />{/if}{/key}
         {/if}
         {#if tab === 'settings'}
           <section class="application-assignments">

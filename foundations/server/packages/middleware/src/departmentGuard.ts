@@ -2,6 +2,8 @@
 import core, {
   AccountRole,
   TxFactory,
+  dashboardCards, dashboardLayout, dashboardScope,
+  type DashboardCardId, type DashboardTile,
   TxProcessor,
   canChangeDepartmentModuleException,
   departmentModuleGrantClass,
@@ -50,6 +52,8 @@ import {
   type PipelineContext,
   type TxMiddlewareResult
 } from '@hcengineering/server-core'
+import { dashboardData } from './dashboardData'
+import { dashboardTotal } from './dashboardTotals'
 import { classifyDepartmentAction } from './departmentAction'
 import {
   canChangeDepartment,
@@ -99,6 +103,8 @@ const policyFields = {
 }
 
 export interface DepartmentRecord {
+  name?: string
+  createdOn?: number
   _id: Ref<Doc>
   members: DepartmentMembers
   policy: DepartmentPolicy
@@ -132,6 +138,8 @@ export function readDepartment (doc: Doc): DepartmentRecord | undefined {
   const spaces = spaceFields.map((field) => access[field]).filter((it): it is Ref<Space> => typeof it === 'string')
   return {
     _id: doc._id,
+    name: (doc as Doc & { name?: string }).name,
+    createdOn: doc.createdOn,
     members,
     policy,
     spaces,
@@ -388,6 +396,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   override async domainRequest (
     ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams
   ): Promise<DomainResult> {
+    if (domain === 'dashboard') return await this.dashboard(ctx, domain, args)
     if (domain === 'planner-board') return await this.plannerBoard(ctx, domain, args)
     if (domain === 'application-owner-approval') return await this.ownerApproval(ctx, domain, args)
     // Auraplex: blob gateways resolve protected attachment parents using a service account.
@@ -451,6 +460,91 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const visible = result.value.filter((row: unknown) => !blocked(row))
     if ('total' in result.value) Object.assign(visible, { total: visible.length })
     return { ...result, value: visible }
+  }
+
+  private async dashboard (ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams): Promise<DomainResult> {
+    const actor = ctx.contextData?.account
+    if (actor === undefined || ![AccountRole.Owner, AccountRole.Maintainer, AccountRole.User].includes(actor.role)) forbidden()
+    const owner = actor.role === AccountRole.Owner
+    await this.load(ctx)
+    const teams = this.departments.filter((row) => !row.archived).map((row) => ({
+      id: row._id, name: row.name ?? row._id, createdOn: row.createdOn,
+      leads: [...row.members.admin, ...row.members.supervisor],
+      members: [...new Set(departmentRoles.flatMap((role) => row.members[role]))]
+    }))
+    const access = await this.moduleAccess(ctx)
+    const allowed = dashboardCards.filter(([, module]) => access === undefined || access(module) !== 'none').map(([id]) => id)
+    const layouts = 'departments:class:DashboardLayout' as Ref<Class<Doc & { tiles: DashboardTile[] }>>
+    const scope = dashboardScope(actor.uuid, owner, teams)
+    const personalId = ('dashboard:person:' + actor.uuid) as Ref<Doc>
+    const defaultId = (department: string): Ref<Doc> => ('dashboard:default:' + department) as Ref<Doc>
+    const builtIn = dashboardCards.slice(0, 8).map(([id]) => id)
+    const readLayout = async (id: Ref<Doc>): Promise<DashboardTile[] | undefined> => {
+      return (await this.next?.findAll(ctx, layouts, { _id: id }, { limit: 1 }))?.[0]?.tiles
+    }
+    const defaultTile = (id: DashboardCardId): DashboardTile => ({ id, size: 'small' })
+    const filter = (tiles: DashboardTile[]): DashboardTile[] => tiles.filter(({ id }) => allowed.includes(id))
+    if (args.op === 'save' || args.op === 'setDefault') {
+      const forDept = args.op === 'setDefault'
+      if (forDept && (!owner || !teams.some((team) => team.id === args.department) && args.department !== 'company')) forbidden()
+      const tiles = dashboardLayout(args.tiles, allowed)
+      if (tiles === undefined) forbidden()
+      const id = forDept ? defaultId(args.department) : personalId
+      const factory = new TxFactory(actor.primarySocialId)
+      const before = (await this.next?.findAll(ctx, layouts, { _id: id }, { limit: 1 }))?.[0]
+      const where = { _class: layouts, query: { _id: id } }
+      const change = before === undefined
+        ? factory.createTxCreateDoc(layouts, core.space.Workspace, { tiles }, id)
+        : factory.createTxUpdateDoc(layouts, before.space, before._id, { tiles })
+      const batch = factory.createTxApplyIf(core.space.Workspace, id,
+        before === undefined ? [] : [{ _class: layouts, query: { _id: id, modifiedOn: before.modifiedOn } }],
+        before === undefined ? [where] : [], [change], 'dashboard-layout')
+      return { domain, value: await this.provideTx(ctx, [batch]) }
+    }
+
+    const defaultLayout = await readLayout(defaultId(scope.primary ?? 'company')) ?? builtIn.map(defaultTile)
+    if (args.op === 'defaults') {
+      if (!owner || (args.department !== 'company' && !teams.some((team) => team.id === args.department))) forbidden()
+      return { domain, value: { tiles: filter(await readLayout(defaultId(args.department)) ?? builtIn.map(defaultTile)), allowed } }
+    }
+    const broad = dashboardScope(actor.uuid, owner, teams)
+    const limited = dashboardScope(actor.uuid, owner, teams,
+      typeof args.employee === 'string' && args.employee !== '' ? args.employee : undefined,
+      typeof args.department === 'string' && args.department !== '' ? args.department : undefined)
+    const persons = 'contact:mixin:Employee' as Ref<Class<Doc & { name: string, personUuid?: string }>>
+    const people = (await this.next?.findAll(ctx, persons, {
+      ...(broad.people === undefined ? {} : { personUuid: { $in: [...broad.people] } })
+    }, { projection: { name: 1, personUuid: 1 } })) ?? []
+    const names = new Map(people.flatMap((record) => record.personUuid === undefined ? [] : [[record.personUuid, record.name] as const]))
+    const byEmployee = new Map(people.flatMap((record) => record.personUuid === undefined ? [] : [[record._id as string, record.personUuid] as const]))
+    const tiles = await readLayout(personalId) ?? defaultLayout
+    if (args.op !== 'report' && args.op !== 'detail') forbidden()
+    const start = args.from
+    const end = args.to
+    if (typeof start !== 'number' || typeof end !== 'number' || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+      start < 0 || end <= start || end > Date.now() + 370 * 86400000) forbidden()
+    const selected = new Set<DashboardCardId>(args.op === 'detail' ? allowed.filter((id) => id === args.metric) : allowed)
+    // Only aggregate scoped records. The response does not include workspace-wide source records.
+    const find = async (cls: string, query: Record<string, unknown> = {}, applications = false): Promise<Doc[]> => {
+      const ref = cls as Ref<Class<Doc>>
+      if (!this.context.hierarchy.hasClass(ref)) return []
+      return applications ? await this.findAll(ctx, ref, query)
+        : (await this.next?.findAll(ctx, ref, query)) ?? []
+    }
+    const rows = await dashboardData({
+      find, allowed: selected, actor: actor.uuid, people: limited.people, byEmployee, now: Date.now(),
+      earliest: Math.max(0, start - (end - start))
+    })
+    if (args.op === 'detail') {
+      return { domain, value: [...rows.values()].flat().filter((row) => row.at >= start && row.at < end)
+        .sort((a, b) => b.at - a.at).slice(0, 200) }
+    }
+    return { domain, value: {
+      allowed, tiles: filter(tiles), defaults: filter(defaultLayout),
+      people: [...names].map(([id, name]) => ({ id, name })),
+      departments: teams.filter((team) => scope.departments.has(team.id)).map(({ id, name }) => ({ id, name })),
+      totals: Object.fromEntries([...selected].map((id) => [id, dashboardTotal(id, rows.get(id) ?? [], start, end, names)]))
+    } }
   }
 
   private async plannerBoard (ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams): Promise<DomainResult> {
@@ -549,6 +643,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   ): Promise<FindResult<T>> {
     // Internal loads (e.g. space security init) run without a user context.
     if (ctx.contextData === undefined || isSystem(ctx.contextData.account, ctx)) return await this.provideFindAll(ctx, _class, query, options)
+    if (_class === 'departments:class:DashboardLayout') return toFindResult([])
     const allowed = await this.moduleAccess(ctx)
     const canSeeAll = isOwner(ctx.contextData.account, ctx) || ctx.contextData.account.role === AccountRole.Maintainer
     const joins = options?.lookup !== undefined || options?.associations !== undefined
@@ -762,6 +857,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       await this.checkRule(ctx, cud)
       return
     }
+    if (cud.objectClass === 'departments:class:DashboardLayout') forbidden()
     if (cud.objectClass === 'prospects:class:MailAutomation') forbidden()
     if (cud.objectClass === 'prospects:class:ProspectMail') {
       if (cud._class !== core.class.TxUpdateDoc) forbidden()
