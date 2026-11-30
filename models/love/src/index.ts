@@ -227,6 +227,14 @@ export class TMeetingMinutes extends TAttachedDoc implements MeetingMinutes, Tod
   @ReadOnly()
     meetingEnd?: Timestamp
 
+  @Prop(TypeDate(DateRangeMode.DATETIME), love.string.MeetingStart)
+  @Hidden()
+    summaryRequestedOn?: Timestamp
+
+  @Prop(TypeAny(undefined, love.string.MeetingMinutes), love.string.MeetingMinutes)
+  @Hidden()
+    meetingSummary?: MeetingMinutes['meetingSummary']
+
   @Prop(Collection(time.class.ToDo), getEmbeddedLabel('Action Items'))
     todos?: CollectionSize<ToDo>
 }

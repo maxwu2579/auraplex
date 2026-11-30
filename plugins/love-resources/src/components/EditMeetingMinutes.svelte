@@ -19,6 +19,7 @@
   import { createEventDispatcher, onMount } from 'svelte'
 
   import love from '../plugin'
+  import MeetingSummaryPanel from './MeetingSummaryPanel.svelte'
 
   export let object: MeetingMinutes
   export let readonly: boolean = false
@@ -54,6 +55,7 @@
         focusIndex={1}
       />
     </div>
+    <MeetingSummaryPanel meeting={object} {readonly} />
   </div>
 </div>
 

@@ -30,6 +30,8 @@ interface Config {
   OpenAIKey: string
   OpenAIModel: OpenAI.ChatModel
   OpenAIBaseUrl: string
+  MeetingSummaryModel: string
+  MeetingAiAllowedOrigins: string
   OpenAITranslateModel: OpenAI.ChatModel
   OpenAISummaryModel: OpenAI.ChatModel
   MaxContentTokens: number
@@ -64,6 +66,8 @@ const config: Config = (() => {
     OpenAITranslateModel: (process.env.OPENAI_TRANSLATE_MODEL ?? 'gpt-4o-mini') as OpenAI.ChatModel,
     OpenAISummaryModel: (process.env.OPENAI_SUMMARY_MODEL ?? 'gpt-4o-mini') as OpenAI.ChatModel,
     OpenAIBaseUrl: process.env.OPENAI_BASE_URL ?? '',
+    MeetingSummaryModel: process.env.OPENAI_SUMMARY_MODEL ?? '',
+    MeetingAiAllowedOrigins: process.env.MEETING_AI_ALLOWED_ORIGINS ?? '',
     MaxContentTokens: parseNumber(process.env.MAX_CONTENT_TOKENS) ?? 128 * 100,
     MaxHistoryRecords: parseNumber(process.env.MAX_HISTORY_RECORDS) ?? 500,
     Port: parseNumber(process.env.PORT) ?? 4010,

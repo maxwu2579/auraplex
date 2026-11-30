@@ -1,5 +1,16 @@
 {
   "string": {
+    "AIMeetingSummary": "AI 会议纪要",
+    "MeetingPoints": "要点",
+    "MeetingDecisions": "决定",
+    "MeetingActions": "待办",
+    "MeetingTodoCreated": "已创建待办",
+    "MeetingTodoForMe": "建成我的待办",
+    "MeetingCreateTodo": "创建待办",
+    "MeetingTodoError": "暂时无法创建待办。",
+    "MeetingSummaryUnavailable": "本地 AI 暂时未能生成可用纪要，仍可查看文字记录。",
+    "MeetingSummaryEmpty": "没有可以总结的会议文字。",
+    "MeetingSummaryPending": "会议结束后会生成纪要。",
     "Captions": "字幕",
     "CaptionSpeaker": "说话人",
     "Office": "办公室",

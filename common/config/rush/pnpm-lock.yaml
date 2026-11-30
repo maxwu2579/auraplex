@@ -23760,6 +23760,15 @@ importers:
 
   ../../plugins/love-resources:
     dependencies:
+      '@hcengineering/task':
+        specifier: workspace:^0.7.0
+        version: link:../task
+      '@hcengineering/text-core':
+        specifier: workspace:^0.7.19
+        version: link:../../foundations/core/packages/text-core
+      '@hcengineering/time':
+        specifier: workspace:^0.7.0
+        version: link:../time
       '@hcengineering/account-client':
         specifier: workspace:^0.7.25
         version: link:../../foundations/core/packages/account-client

@@ -1,5 +1,16 @@
 {
   "string": {
+    "AIMeetingSummary": "AI meeting minutes",
+    "MeetingPoints": "Key points",
+    "MeetingDecisions": "Decisions",
+    "MeetingActions": "Action items",
+    "MeetingTodoCreated": "To-do created",
+    "MeetingTodoForMe": "Create to-do for me",
+    "MeetingCreateTodo": "Create to-do",
+    "MeetingTodoError": "Could not create the to-do.",
+    "MeetingSummaryUnavailable": "The local AI service did not return usable minutes. The transcript is still available.",
+    "MeetingSummaryEmpty": "There is no transcribed speech to summarize.",
+    "MeetingSummaryPending": "Minutes will be prepared after the meeting ends.",
     "Captions": "Captions",
     "CaptionSpeaker": "Speaker",
     "Office": "Офис",

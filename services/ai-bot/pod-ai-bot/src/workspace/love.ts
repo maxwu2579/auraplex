@@ -14,7 +14,7 @@
 //
 import { ConnectMeetingRequest } from '@hcengineering/ai-bot'
 import chunter from '@hcengineering/chunter'
-import contact, { Person } from '@hcengineering/contact'
+import contact, { getName, Person, type SocialIdentityRef } from '@hcengineering/contact'
 import core, {
   concatLink,
   Doc,
@@ -36,6 +36,7 @@ import love, {
   getFreeRoomPlace,
   MeetingMinutes,
   MeetingStatus,
+  type MeetingSummary,
   ParticipantInfo,
   Room,
   RoomLanguage,
@@ -43,7 +44,10 @@ import love, {
 } from '@hcengineering/love'
 import { jsonToMarkup, MarkupNodeType } from '@hcengineering/text'
 
+import { markupToMarkdown } from '@hcengineering/text-markdown'
+import { markupToJSON } from '@hcengineering/text'
 import config from '../config'
+import { summarizeMeeting } from '../utils/meetingSummary'
 
 export class LoveController {
   private readonly connectedRooms = new Set<Ref<Room>>()
@@ -52,6 +56,8 @@ export class LoveController {
   private rooms: Room[] = []
   private readonly socialIdByPerson = new Map<Ref<Person>, PersonId>()
   private meetingMinutes: MeetingMinutes[] = []
+  private readonly poll: ReturnType<typeof setInterval>
+  private summarizing = false
 
   constructor (
     private readonly workspace: WorkspaceUuid,
@@ -61,9 +67,14 @@ export class LoveController {
     private readonly currentPerson: Person
   ) {
     void this.initData()
-    setInterval(() => {
-      void this.checkConnection()
+    this.poll = setInterval(() => {
+      void this.checkConnection().catch(() => this.ctx.error('Meeting connection check failed'))
+      void this.checkSummaries().catch(() => this.ctx.error('Meeting summary check failed'))
     }, 10 * 1000)
+  }
+
+  close (): void {
+    clearInterval(this.poll)
   }
 
   getIdentity (): { identity: Ref<Person>, name: string } {
@@ -155,7 +166,12 @@ export class LoveController {
 
   async requestTranscription (room: Room, language: RoomLanguage): Promise<void> {
     const roomTokenName = getTokenRoomName(this.workspace, room.name, room._id)
-    await startTranscription(this.token, roomTokenName, room.name, language)
+    if (await startTranscription(this.token, roomTokenName, room.name, language)) {
+      const meeting = await this.getMeetingMinutes(room)
+      if (meeting !== undefined && meeting.summaryRequestedOn === undefined) {
+        await this.client.update(meeting, { summaryRequestedOn: Date.now() })
+      }
+    }
   }
 
   async disconnect (roomId: Ref<Room>): Promise<void> {
@@ -233,11 +249,67 @@ export class LoveController {
       timestamp,
       socialId
     )
+    if (doc.summaryRequestedOn === undefined) await op.update(doc, { summaryRequestedOn: Date.now() })
     await op.commit()
   }
 
+  private async checkSummaries (): Promise<void> {
+    if (this.summarizing) return
+    this.summarizing = true
+    try {
+      const now = Date.now()
+      const meetings = await this.client.findAll(love.class.MeetingMinutes, {
+        status: MeetingStatus.Finished,
+        summaryRequestedOn: { $gt: 0 },
+        meetingEnd: { $gt: now - 24 * 60 * 60 * 1000, $lte: now - 60 * 1000 }
+      })
+      for (const meeting of meetings) {
+        const transcriptCount = meeting.transcription ?? 0
+        const previous = meeting.meetingSummary
+        if (previous?.transcriptCount === transcriptCount) continue
+        if (transcriptCount === 0 && (meeting.meetingEnd ?? now) > now - 6 * 60 * 1000) continue
+        const summary = await this.buildSummary(meeting, transcriptCount)
+        await this.client.update(meeting, { meetingSummary: summary })
+      }
+    } finally {
+      this.summarizing = false
+    }
+  }
+
+  private async buildSummary (meeting: MeetingMinutes, transcriptCount: number): Promise<MeetingSummary> {
+    if (transcriptCount === 0) return { state: 'empty', transcriptCount }
+    const messages = await this.client.findAll(chunter.class.ChatMessage, {
+      attachedTo: meeting._id,
+      collection: 'transcription'
+    }, { sort: { createdOn: SortingOrder.Ascending, _id: SortingOrder.Ascending } })
+    const authors = [...new Set(messages.map((message) => (message.createdBy ?? message.modifiedBy) as SocialIdentityRef))]
+    const identities = await this.client.findAll(contact.class.SocialIdentity, { _id: { $in: authors } })
+    const people = await this.client.findAll(contact.class.Person, { _id: { $in: identities.map((item) => item.attachedTo) } })
+    const peopleById = new Map(people.map((person) => [person._id, getName(this.client.getHierarchy(), person)]))
+    const speakers = new Map(identities.map((item) => [item._id as PersonId, peopleById.get(item.attachedTo)]))
+    const lines = messages.flatMap((message) => {
+      const text = markupToMarkdown(markupToJSON(message.message)).trim()
+      if (text === '' || text === '（这段没识别出来）' || text === '(This segment could not be transcribed)') return []
+      return [{ speaker: speakers.get(message.createdBy ?? message.modifiedBy) ?? 'Speaker', text }]
+    })
+    if (lines.length === 0) return { state: 'empty', transcriptCount }
+    try {
+      const date = new Date((meeting.createdOn ?? Date.now()) + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      const content = await summarizeMeeting(lines, date, {
+        url: config.OpenAIBaseUrl,
+        allowedOrigins: config.MeetingAiAllowedOrigins,
+        key: config.OpenAIKey,
+        model: config.MeetingSummaryModel
+      })
+      return { state: 'ready', transcriptCount, content }
+    } catch {
+      this.ctx.error('Local meeting summary service returned no valid minutes')
+      return { state: 'unavailable', transcriptCount }
+    }
+  }
+
   hasActiveConnections (): boolean {
-    return this.connectedRooms.size > 0
+    return this.connectedRooms.size > 0 || this.summarizing
   }
 
   async getRoom (ref: Ref<Room>): Promise<Room | undefined> {

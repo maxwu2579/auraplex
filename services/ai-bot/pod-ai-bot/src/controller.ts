@@ -37,7 +37,7 @@ import core, {
   type WorkspaceIds,
   type WorkspaceUuid
 } from '@hcengineering/core'
-import { Room } from '@hcengineering/love'
+import love, { Room } from '@hcengineering/love'
 import { WorkspaceInfoRecord } from '@hcengineering/server-ai-bot'
 import { getAccountClient } from '@hcengineering/server-client'
 import { generateToken } from '@hcengineering/server-token'
@@ -248,13 +248,13 @@ export class AIControl {
     if (client === undefined) return
 
     const target = await client.findOne(req.targetClass, { _id: req.target })
-    if (target === undefined) return
+    if (target === undefined || client.getHierarchy().isDerived(target._class, love.class.MeetingMinutes)) return
 
     const messages = await client.findAll(
       chunter.class.ChatMessage,
       {
         attachedTo: target._id,
-        collection: { $in: ['messages', 'transcription'] }
+        collection: 'messages'
       },
       {
         sort: { createdOn: SortingOrder.Ascending },
@@ -291,7 +291,7 @@ export class AIControl {
 
       const lastPiece = messagesToSummarize[messagesToSummarize.length - 1]
       if (lastPiece?.personRef === contact._id) {
-        lastPiece.text += (m.collection === 'transcription' ? ' ' : '\n') + text
+        lastPiece.text += '\n' + text
       } else {
         messagesToSummarize.push({
           personRef: contact._id,

@@ -139,7 +139,28 @@ export enum MeetingStatus {
   Finished
 }
 
+export interface MeetingActionItem {
+  key: string
+  title: string
+  owner: string
+  dueDate?: string
+}
+
+export interface MeetingSummaryContent {
+  points: string[]
+  decisions: string[]
+  actions: MeetingActionItem[]
+}
+
+export interface MeetingSummary {
+  transcriptCount: number
+  content?: MeetingSummaryContent
+  state: 'ready' | 'unavailable' | 'empty'
+}
+
 export interface MeetingMinutes extends AttachedDoc {
+  summaryRequestedOn?: Timestamp
+  meetingSummary?: MeetingSummary
   title: string
   description: MarkupBlobRef | null
 

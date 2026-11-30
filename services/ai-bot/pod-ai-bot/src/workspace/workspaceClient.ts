@@ -395,6 +395,7 @@ export class WorkspaceClient {
   }
 
   async close (): Promise<void> {
+    this.love?.close()
     if (this.client !== undefined) {
       await this.client.close()
     }
