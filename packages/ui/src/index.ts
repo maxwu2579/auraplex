@@ -351,3 +351,5 @@ export const deviceOptionsStore = writable<DeviceOptions>({
 })
 
 export default uis
+
+export { default as WorkCard } from './components/WorkCard.svelte'

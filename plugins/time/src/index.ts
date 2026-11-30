@@ -51,7 +51,11 @@ export interface WorkSlot extends Event {
 /**
  * @public
  */
+export type PlannerStatus = 'backlog' | 'todo' | 'inProgress' | 'blocked' | 'done' | 'cancelled'
+
 export interface ToDo extends AttachedDoc {
+  auraplexStatus?: PlannerStatus
+  auraplexBlockedReason?: string
   attachedTo: Ref<Doc>
   attachedToClass: Ref<Class<Doc>>
   workslots: number
@@ -152,6 +156,27 @@ export default plugin(timeId, {
     All: '' as Asset
   },
   string: {
+    PlannerCalendar: '' as IntlString,
+    PlannerBoard: '' as IntlString,
+    PlannerBacklog: '' as IntlString,
+    PlannerTodo: '' as IntlString,
+    PlannerInProgress: '' as IntlString,
+    PlannerBlocked: '' as IntlString,
+    PlannerDone: '' as IntlString,
+    PlannerCancelled: '' as IntlString,
+    PlannerOrder: '' as IntlString,
+    PlannerApplication: '' as IntlString,
+    PlannerProspect: '' as IntlString,
+    PlannerManual: '' as IntlString,
+    PlannerMember: '' as IntlString,
+    PlannerEveryone: '' as IntlString,
+    PlannerOnlyMine: '' as IntlString,
+    PlannerSearch: '' as IntlString,
+    PlannerBlockedReason: '' as IntlString,
+    PlannerSave: '' as IntlString,
+    PlannerCancel: '' as IntlString,
+    PlannerUpdateFailed: '' as IntlString,
+
     Planner: '' as IntlString,
     Calendar: '' as IntlString,
     Agenda: '' as IntlString,

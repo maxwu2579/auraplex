@@ -388,6 +388,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   override async domainRequest (
     ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams
   ): Promise<DomainResult> {
+    if (domain === 'planner-board') return await this.plannerBoard(ctx, domain, args)
     if (domain === 'application-owner-approval') return await this.ownerApproval(ctx, domain, args)
     // Auraplex: blob gateways resolve protected attachment parents using a service account.
     if (domain === 'application-attachment') {
@@ -450,6 +451,50 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const visible = result.value.filter((row: unknown) => !blocked(row))
     if ('total' in result.value) Object.assign(visible, { total: visible.length })
     return { ...result, value: visible }
+  }
+
+  private async plannerBoard (ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams): Promise<DomainResult> {
+    const actor = ctx.contextData?.account
+    if (actor === undefined || ![AccountRole.Owner, AccountRole.Maintainer, AccountRole.User].includes(actor.role)) forbidden()
+    const owner = actor.role === AccountRole.Owner
+    await this.load(ctx)
+    const users = new Set([actor.uuid])
+    for (const department of this.departments) {
+      if (department.archived || !department.members.admin.includes(actor.uuid)) continue
+      for (const role of departmentRoles) for (const user of department.members[role]) users.add(user as typeof actor.uuid)
+    }
+    const personClass = 'contact:mixin:Employee' as Ref<Class<Doc & { personUuid: string, name: string, active: boolean }>>
+    const people = (await this.next?.findAll(ctx, personClass, {
+      active: true, ...(owner ? {} : { personUuid: { $in: [...users] } })
+    })) ?? []
+    const mine = people.find((person) => person.personUuid === actor.uuid)?._id
+    const todoClass = 'time:class:ToDo' as Ref<Class<Doc & {
+      user: Ref<Doc>, doneOn: number | null, auraplexStatus?: string, auraplexBlockedReason?: string
+    }>>
+    if (args.op === 'list') {
+      const todos = people.length === 0 ? [] : await this.next?.findAll(ctx, todoClass, {
+        user: { $in: people.map((person) => person._id) }
+      }, { projection: { title: 1, user: 1, doneOn: 1, dueDate: 1, auraplexStatus: 1, auraplexBlockedReason: 1,
+        attachedTo: 1, attachedToClass: 1 } })
+      return { domain, value: { todos: todos ?? [], people, mine } }
+    }
+    const statuses = ['backlog', 'todo', 'inProgress', 'blocked', 'done', 'cancelled']
+    if (args.op !== 'move' || typeof args.id !== 'string' || !statuses.includes(args.status) ||
+      (args.reason !== undefined && (typeof args.reason !== 'string' || args.reason.length > 500))) forbidden()
+    const todo = (await this.next?.findAll(ctx, todoClass, { _id: args.id }, { limit: 1 }))?.[0]
+    if (todo === undefined || (!owner && todo.user !== mine)) forbidden()
+    const processTodo = 'process:class:ProcessToDo' as Ref<Class<Doc>>
+    const hierarchy = this.context.hierarchy
+    if (hierarchy.hasClass(processTodo) && hierarchy.isDerived(todo._class, processTodo) &&
+      (todo.doneOn != null || args.status === 'done' || args.status === 'cancelled')) forbidden()
+    const factory = new TxFactory(actor.primarySocialId)
+    const batch = factory.createTxApplyIf(todo.space, todo._id, [
+      { _class: todoClass, query: { _id: todo._id, user: todo.user, modifiedOn: todo.modifiedOn } }
+    ], [], [factory.createTxUpdateDoc(todo._class, todo.space, todo._id, {
+      auraplexStatus: args.status, auraplexBlockedReason: args.status === 'blocked' ? (args.reason ?? '').trim() : '',
+      doneOn: args.status === 'done' ? todo.doneOn ?? Date.now() : null
+    })], 'planner-board')
+    return { domain, value: await this.provideTx(ctx, [batch]) }
   }
 
   private async ownerApproval (ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams): Promise<DomainResult> {

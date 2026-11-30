@@ -27,6 +27,7 @@
   import { ToDosMode } from '..'
   import time from '../plugin'
 
+  export let board = false
   export let mode: ToDosMode
   export let tag: Ref<TagElementType> | undefined
   export let currentDate: Date
@@ -150,6 +151,10 @@
       {/if}
     </div>
 
+    <div class="planner-tabs">
+      <button aria-pressed={!board} on:click={() => { board = false }}><Label label={time.string.PlannerCalendar} /></button>
+      <button aria-pressed={board} on:click={() => { board = true }}><Label label={time.string.PlannerBoard} /></button>
+    </div>
     <Scroller shrink>
       {#each modes as _mode}
         {@const counter = counters[_mode.value] ?? 0}
@@ -257,6 +262,9 @@
 </div>
 
 <style lang="scss">
+  .planner-tabs { display: flex; gap: .35rem; margin: 0 .65rem .4rem; }
+  .planner-tabs button { padding: .45rem; color: var(--theme-caption-color); border-radius: .3rem; }
+  .planner-tabs button[aria-pressed='true'] { color: var(--theme-link-color); background: var(--theme-bg-accent-color); }
   .calendar-slot-row {
     display: flex;
     align-items: center;

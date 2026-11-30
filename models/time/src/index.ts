@@ -100,6 +100,8 @@ export class TTypeToDoPriority extends TType {}
 @Model(time.class.ToDo, core.class.AttachedDoc, DOMAIN_TIME)
 @UX(time.string.ToDo, time.icon.Planned)
 export class TToDo extends TAttachedDoc implements ToDo {
+  auraplexStatus?: ToDo['auraplexStatus']
+  auraplexBlockedReason?: string
   @Prop(TypeDate(DateRangeMode.DATE), task.string.DueDate)
     dueDate?: number | null | undefined
 

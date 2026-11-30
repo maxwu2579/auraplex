@@ -10,7 +10,7 @@
   } from '@hcengineering/departments'
   import hr, { type Department } from '@hcengineering/hr'
   import { createQuery, getClient } from '@hcengineering/presentation'
-  import { getCurrentLocation, languageStore, showPanel } from '@hcengineering/ui'
+  import { getCurrentLocation, languageStore, showPanel, WorkCard } from '@hcengineering/ui'
 
   const me = getCurrentAccount().uuid
   const owner = isOwnerOrMaintainer()
@@ -91,18 +91,19 @@
         <h2>{titles[column]} <span class="count">{items.length}</span></h2>
         {#each items as { order, place } (order._id)}
           {@const stage = place.stage}
-          <a class="card" href={panelLink(base, 'departments:component:OrderPanel', order)} on:click|preventDefault={() => { open(order) }}>
-            <b>{order.number} {order.title}</b>
-            <span>{order.customer}</span>
+          <WorkCard href={panelLink(base, 'departments:component:OrderPanel', order)}
+            title={order.title} code={order.number} subtitle={order.customer} label={L('订单', 'Order')}
+            assignee={name(stage?.assignee)} late={column === 'overdue'}
+            due={stage?.startedOn !== undefined && stage.limitDays !== undefined ? new Date(stage.startedOn + stage.limitDays * 86400000).toLocaleDateString($languageStore) : ''}
+            on:click={(event) => { event.preventDefault(); open(order) }}>
             <span>{stage?.name ?? '—'} · {deptName(stage?.department)}</span>
-            <span>{L('负责人', 'In charge')}：{name(stage?.assignee)}</span>
             <span>
               {#if place.days !== undefined}{L('已用', 'Used')} {place.days} {L('天', 'd')}{/if}{#if stage?.limitDays !== undefined} / {L('限时', 'limit')} {stage.limitDays} {L('天', 'd')}{/if}
             </span>
             {#if place.blockedBy === 'payment'}<span class="tag">{L('等付款', 'Awaiting payment')}</span>{/if}
             {#if place.blockedBy === 'approval'}<span class="tag">{L('等审批', 'Awaiting approval')}</span>{/if}
             {#if order.state === 'pending'}<span class="tag">{L('还没开始', 'Not started')}</span>{/if}
-          </a>
+          </WorkCard>
         {:else}
           <p class="empty">{L('没有', 'None')}</p>
         {/each}
@@ -122,11 +123,7 @@
   section { background: var(--theme-bg-accent-color, rgba(127, 127, 127, 0.06)); border-radius: 0.5rem; padding: 0.6rem; min-width: 14rem; }
   h2 { font-size: 1rem; margin: 0 0 0.6rem; display: flex; gap: 0.4rem; align-items: center; }
   .count { border: 1px solid var(--theme-divider-color); border-radius: 1rem; padding: 0 0.5rem; font-size: 0.85rem; }
-  .overdue h2, .overdue .card b { color: var(--theme-error-color); }
-  .card { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.6rem; margin-bottom: 0.5rem; border-radius: 0.4rem;
-    border: 1px solid var(--theme-divider-color); background: var(--theme-popup-color); color: var(--theme-content-color); text-decoration: none; }
-  .card:hover { border-color: var(--theme-link-color); }
-  .card b { overflow-wrap: anywhere; }
+  .overdue h2 { color: var(--theme-error-color); }
   .tag { align-self: flex-start; border: 1px solid var(--theme-divider-color); border-radius: 0.4rem; padding: 0 0.4rem; font-size: 0.85rem; }
   .empty { opacity: 0.5; margin: 0.4rem; }
   /* Phones: one column under the other instead of four narrow ones side by side. */

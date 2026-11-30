@@ -20,10 +20,11 @@
   import { Ref, getCurrentAccount } from '@hcengineering/core'
   import { getClient } from '@hcengineering/presentation'
   import { TagElement } from '@hcengineering/tags'
-  import { Separator, defineSeparators, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
+  import { Label, Separator, defineSeparators, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
   import { ToDosMode } from '..'
   import PlanningCalendar from './PlanningCalendar.svelte'
   import ToDosNavigator from './ToDosNavigator.svelte'
+  import PlannerBoard from './PlannerBoard.svelte'
   import ToDos from './ToDos.svelte'
   import { findPrimaryCalendar, timeSeparators } from '../utils'
   import { dragging } from '../dragging'
@@ -36,6 +37,12 @@
   const defaultDuration = 30 * 60 * 1000
   let mainPanel: HTMLElement
   let replacedPanel: HTMLElement
+
+  let board = false
+  try { board = localStorage.getItem('auraplex.planner.view') === 'board' } catch {}
+  $: {
+    try { localStorage.setItem('auraplex.planner.view', board ? 'board' : 'calendar') } catch {}
+  }
 
   let currentDate: Date = new Date()
 
@@ -82,7 +89,7 @@
 </script>
 
 {#if $deviceInfo.navigator.visible}
-  <ToDosNavigator bind:mode bind:tag bind:currentDate />
+  <ToDosNavigator bind:mode bind:tag bind:currentDate bind:board />
   <Separator name={'time'} float={$deviceInfo.navigator.float} index={0} color={'var(--theme-divider-color)'} />
 {/if}
 <div
@@ -91,9 +98,15 @@
   class:right-divider={!visibleCalendar}
   bind:this={mainPanel}
 >
-  <ToDos {mode} {tag} bind:currentDate />
+  {#if !$deviceInfo.navigator.visible}
+    <div class="flex gap-2 p-2">
+      <button aria-pressed={!board} on:click={() => { board = false }}><Label label={time.string.PlannerCalendar} /></button>
+      <button aria-pressed={board} on:click={() => { board = true }}><Label label={time.string.PlannerBoard} /></button>
+    </div>
+  {/if}
+  {#if board}<PlannerBoard />{:else}<ToDos {mode} {tag} bind:currentDate />{/if}
 </div>
-{#if visibleCalendar}
+{#if visibleCalendar && !board}
   <Separator name={'time'} index={1} color={'transparent'} separatorSize={0} short />
   <PlanningCalendar
     {dragItem}
