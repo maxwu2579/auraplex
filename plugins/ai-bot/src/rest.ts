@@ -72,6 +72,7 @@ export interface DisconnectMeetingRequest {
 
 export interface PostTranscriptRequest {
   transcript: string
+  timestamp?: number
   participant: Ref<Person>
   roomName: string
 }

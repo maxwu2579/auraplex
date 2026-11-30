@@ -12,6 +12,7 @@
   ],
   "type": "module",
   "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --experimental-transform-types --test test/localStt.test.ts",
     "build": "node esbuild.config.js",
     "docker:build": "node ../../../common/scripts/bash.js ../../../common/scripts/docker_build.sh hardcoreeng/love-agent",
     "docker:push": "node ../../../common/scripts/bash.js ../../../common/scripts/docker_tag.sh hardcoreeng/love-agent",

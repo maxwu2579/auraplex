@@ -126,7 +126,14 @@ export function createServer (controller: AIControl, ctx: MeasureContext): Expre
         throw new ApiError(401)
       }
 
-      await controller.processLoveTranscript(req.body as PostTranscriptRequest)
+      const request = req.body as PostTranscriptRequest
+      if (typeof request.roomName !== 'string' || typeof request.participant !== 'string' ||
+        typeof request.transcript !== 'string' || request.transcript.length > 20000 ||
+        (request.timestamp !== undefined && (!Number.isSafeInteger(request.timestamp) ||
+          request.timestamp > Date.now() + 10000 || request.timestamp < Date.now() - 15 * 60 * 1000))) {
+        throw new ApiError(400)
+      }
+      await controller.processLoveTranscript(request)
 
       res.status(200)
       res.json({})

@@ -17,6 +17,7 @@
     "experimentalDecorators": true,
     "incremental": true,
     "isolatedModules": true,
+    "rewriteRelativeImportExtensions": true,
 
     "rootDir": "./src",
     "outDir": "./lib",

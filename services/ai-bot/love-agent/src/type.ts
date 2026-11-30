@@ -26,7 +26,7 @@ export interface Metadata {
   language?: string
 }
 
-export type SttProvider = 'openai' | 'deepgram'
+export type SttProvider = 'openai' | 'deepgram' | 'local'
 
 export interface Stt {
   stop: () => void
@@ -34,5 +34,5 @@ export interface Stt {
   subscribe: (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => void
   unsubscribe: (track: RemoteTrack | undefined, publication: RemoteTrackPublication, participant: RemoteParticipant) => void
   updateLanguage: (language: string) => void
-  close: () => void
+  close: () => void | Promise<void>
 }

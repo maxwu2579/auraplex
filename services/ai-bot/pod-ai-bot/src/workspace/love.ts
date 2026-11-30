@@ -27,6 +27,7 @@ import core, {
   TxOperations,
   TxProcessor,
   TxUpdateDoc,
+  SortingOrder,
   WorkspaceUuid,
   pickPrimarySocialId,
   AccountUuid
@@ -198,18 +199,23 @@ export class LoveController {
     return socialId
   }
 
-  async processTranscript (text: string, person: Ref<Person>, roomId: Ref<Room>): Promise<void> {
+  async processTranscript (text: string, person: Ref<Person>, roomId: Ref<Room>, timestamp?: number): Promise<void> {
     const room = await this.getRoom(roomId)
-    const participant = await this.getRoomParticipant(roomId, person)
-
-    if (room === undefined || participant === undefined) {
+    if (room === undefined || (timestamp === undefined && (await this.getRoomParticipant(roomId, person)) === undefined)) {
       return
     }
 
     const socialId = await this.getSocialId(person)
     if (socialId === undefined) return
 
-    const doc = await this.getMeetingMinutes(room)
+    // The authenticated worker can finish a buffered segment after its speaker leaves.
+    const doc = timestamp === undefined
+      ? await this.getMeetingMinutes(room)
+      : (await this.client.findAll(love.class.MeetingMinutes, {
+        attachedTo: roomId,
+        createdOn: { $lte: timestamp },
+        $or: [{ status: MeetingStatus.Active }, { meetingEnd: { $gte: timestamp } }]
+      }, { sort: { createdOn: SortingOrder.Descending }, limit: 1 }))[0]
     if (doc === undefined) return
 
     const op = this.client.apply(undefined, undefined, true)
@@ -224,7 +230,7 @@ export class LoveController {
         message: this.transcriptToMarkup(text)
       },
       undefined,
-      undefined,
+      timestamp,
       socialId
     )
     await op.commit()

@@ -144,7 +144,7 @@ export default defineAgent({
     )
 
     ctx.addShutdownCallback(async () => {
-      stt.close()
+      await stt.close()
     })
   }
 })

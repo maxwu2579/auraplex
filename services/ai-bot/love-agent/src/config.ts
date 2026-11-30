@@ -25,6 +25,11 @@ interface Config {
   PlatformToken: string
   PlatformUrl: string
   SttProvider: SttProvider
+  LocalSttUrl: string
+  LocalSttAllowedOrigins: string
+  LocalSttModel: string
+  LocalSttLanguage: string
+  LocalSttApiKey: string
   VadSilenceDurationMs: number
   VadPrefixPaddingMs: number
   VadThreshold: number
@@ -50,6 +55,11 @@ const config: Config = (() => {
     PlatformToken: process.env.PLATFORM_TOKEN,
     PlatformUrl: process.env.PLATFORM_URL,
     SttProvider: (process.env.STT_PROVIDER as SttProvider) ?? 'deepgram',
+    LocalSttUrl: process.env.LOCAL_STT_URL ?? '',
+    LocalSttAllowedOrigins: process.env.LOCAL_STT_ALLOWED_ORIGINS ?? '',
+    LocalSttModel: process.env.LOCAL_STT_MODEL ?? 'whisper-large-v3',
+    LocalSttLanguage: process.env.LOCAL_STT_LANGUAGE ?? '',
+    LocalSttApiKey: process.env.LOCAL_STT_API_KEY ?? '',
     VadSilenceDurationMs: parseInt(process.env.SILENCE_DURATION_MS ?? '1000'),
     VadPrefixPaddingMs: parseInt(process.env.PREFIX_PADDING_MS ?? '1000'),
     VadThreshold: parseFloat(process.env.VAD_THRESHOLD ?? '0.5'),
