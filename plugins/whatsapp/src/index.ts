@@ -116,6 +116,16 @@ export default plugin(whatsappId, {
   },
   handler: { Disconnect: '' as Handler },
   string: {
+    AuraplexStopRecording: '' as IntlString,
+    AuraplexSendRecording: '' as IntlString,
+    AuraplexDiscardRecording: '' as IntlString,
+    AuraplexRecord: '' as IntlString,
+    AuraplexMicError: '' as IntlString,
+    AuraplexGroups: '' as IntlString,
+    AuraplexMyGroups: '' as IntlString,
+    AuraplexChooseGroup: '' as IntlString,
+    AuraplexRefreshGroup: '' as IntlString,
+
     SecretUnset: '' as IntlString,
     RetryHistory: '' as IntlString,
 

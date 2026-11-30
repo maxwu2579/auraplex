@@ -1,5 +1,14 @@
 {
   "string": {
+    "AuraplexStopRecording": "Stop recording",
+    "AuraplexSendRecording": "Send recording",
+    "AuraplexDiscardRecording": "Discard recording",
+    "AuraplexRecord": "Record voice",
+    "AuraplexMicError": "Microphone unavailable",
+    "AuraplexGroups": "WhatsApp groups",
+    "AuraplexMyGroups": "My groups",
+    "AuraplexChooseGroup": "Select a group",
+    "AuraplexRefreshGroup": "Refresh messages",
     "SecretUnset": "Not set",
     "RetryHistory": "Retry history import",
     "RecognizerService": "Business card AI",

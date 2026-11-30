@@ -1,0 +1,87 @@
+<!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import type { OperationDomain } from '@hcengineering/core'
+  import departments from '@hcengineering/departments'
+  import { getClient } from '@hcengineering/presentation'
+  import { Label } from '@hcengineering/ui'
+
+  export let customer: string
+  export let phone = ''
+  export let prospect = false
+  const client = getClient()
+  const domain = 'customer-work' as OperationDomain
+  const s = departments.string
+  const options = [
+    { id: 'connected', label: s.CustomerConnected }, { id: 'missed', label: s.CustomerMissed },
+    { id: 'voicemail', label: s.CustomerVoicemail }, { id: 'wrong', label: s.CustomerWrongNumber }
+  ]
+  let open = false
+  let loaded = false
+  let error = false
+  let busy = false
+  let outcome = options[0].id
+  let note = ''
+  let next = ''
+  let labels = ''
+  let calls: Array<{ _id: string, time: number, outcome: string, note: string, next?: number }> = []
+  $: digits = phone.replace(/[^0-9]/g, '')
+  async function load (): Promise<void> {
+    try {
+      const { value } = await client.domainRequest(domain, { op: 'history', customer, prospect })
+      labels = value.labels.join(', ')
+      calls = value.calls
+      loaded = true
+    } catch { loaded = false }
+  }
+  async function save (op: 'call' | 'tags'): Promise<void> {
+    if (busy) return
+    busy = true
+    error = false
+    try {
+      const { value } = await client.domainRequest(domain, { customer, prospect, op, outcome, note,
+        next: next ? Date.parse(next + 'T00:00:00+08:00') : undefined,
+        labels: labels.split(/[,，]/).map((item) => item.trim()).filter(Boolean) })
+      if (value?.success === false) throw new Error('Customer changed')
+      if (op === 'call') { note = ''; next = '' }
+      await load()
+    } catch { error = true } finally { busy = false }
+  }
+  onMount(() => { void load() })
+</script>
+
+<div class="customer-actions">
+  {#if /^\d{5,20}$/.test(digits) && !phone.includes('@')}
+    <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer"><Label label={s.CustomerCallWhatsApp} /></a>
+  {/if}
+  {#if loaded}
+    <button type="button" on:click={() => { open = !open }}><Label label={s.CustomerRecordCall} /></button>
+  {/if}
+  {#if open && loaded}
+    <div class="form">
+      <label><Label label={s.CustomerCallOutcome} /><select bind:value={outcome}>
+        {#each options as option (option.id)}<option value={option.id}><Label label={option.label} /></option>{/each}
+      </select></label>
+      <label><Label label={s.CustomerCallNote} /><textarea bind:value={note} maxlength="2000" /></label>
+      <label><Label label={s.CustomerNextDate} /><input type="date" bind:value={next} /></label>
+      <button type="button" disabled={busy} on:click={() => save('call')}><Label label={s.DashboardSave} /></button>
+      <label><Label label={s.CustomerLabels} /><input bind:value={labels} /></label>
+      <button type="button" disabled={busy} on:click={() => save('tags')}><Label label={s.DashboardSave} /></button>
+      {#if error}<p role="alert"><Label label={s.DashboardError} /></p>{/if}
+      {#each calls as call (call._id)}
+        <p><Label label={options.find((option) => option.id === call.outcome)?.label ?? s.CustomerRecordCall} />
+          · {new Date(call.time).toLocaleString()} {call.note}
+          {#if call.next} · <Label label={s.CustomerNextDate} /> {new Date(call.next).toLocaleDateString()}{/if}</p>
+      {/each}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .customer-actions { margin-block: .5rem; color: var(--theme-caption-color); }
+  a { color: var(--theme-link-color); margin-inline-end: .5rem; }
+  button, input, select, textarea { color: var(--theme-caption-color); background: var(--theme-button-default);
+    border: 1px solid var(--theme-divider-color); border-radius: .35rem; padding: .4rem; }
+  .form, label { display: grid; gap: .4rem; }
+  .form { margin-top: .5rem; }
+</style>

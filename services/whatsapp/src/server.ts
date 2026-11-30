@@ -366,6 +366,65 @@ export function createApp (
     })().catch(() => res.sendStatus(503))
   })
 
+  // Scoped WAHA keys and explicit session ownership apply to groups as well as direct chats.
+  const groupSession = async (res: Response, employee: unknown, write = false): Promise<Awaited<ReturnType<typeof store.get>>> => {
+    const workspace = res.locals.workspace as WorkspaceUuid
+    if (receiver === undefined || waha === undefined) return undefined
+    if (employee === undefined || employee === res.locals.actor) {
+      const entry = await store.get(workspace, res.locals.socialId)
+      return entry?.data?.wahaStatus === 'WORKING' && await receiver.ownsIntegration(entry, res.locals.actor) ? entry : undefined
+    }
+    if (write || typeof employee !== 'string' || !await supervisorAllowed(res)) return undefined
+    for (const entry of await store.list()) {
+      if (entry.workspaceUuid === workspace && entry.data?.wahaStatus === 'WORKING' &&
+        await receiver.ownsIntegration(entry, employee)) return entry
+    }
+  }
+  app.post('/api/groups', (req, res) => {
+    void (async () => {
+      const { group, employee, text } = req.body ?? {}
+      const write = text !== undefined
+      const entry = await groupSession(res, employee, write)
+      const workspace = res.locals.workspace as WorkspaceUuid
+      if (entry == null || entry.data?.wahaSession !== sessionName(workspace, entry.socialId)) { res.sendStatus(403); return }
+      const settings = await workspaceConfig(workspace)
+      const session = entry.data.wahaSession
+      {
+        const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
+        const client = await createClient(endpoint, res.locals.token, undefined, 5000)
+        try {
+          if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: !write })).value !== true) {
+            res.sendStatus(403)
+            return
+          }
+        } finally {
+          await client.close()
+        }
+      }
+      const value = await store.wahaRequest(entry, settings, request, async (scoped) => {
+        const api = new WahaClient(scoped, request)
+        const groups = await api.groups(session)
+        if (group === undefined && !write) return { groups }
+        if (typeof group !== 'string' || !groups.some((item) => item.id === group)) return undefined
+        if (!write) {
+          const messages = await api.historyMessages(session, group, 1, Math.floor(Date.now() / 1000), 0, 50)
+          if (employee !== undefined && employee !== res.locals.actor) await receiver?.auditAccess(workspace, res.locals.actor, 'WhatsApp group supervision', group)
+          return { messages: messages.map((message) => ({
+            id: message.id, timestamp: Number(message.timestamp), fromMe: message.fromMe === true,
+            sender: String(message.pushName ?? message.participant ?? message.author ?? message.from ?? '').slice(0, 160),
+            body: typeof message.body === 'string' ? message.body.slice(0, 4000) : ''
+          })) }
+        }
+        if (typeof text === 'string' && text.trim().length > 0 && text.length <= 4096) {
+          return { id: await api.send(session, group, text.trim()) }
+        }
+        return undefined
+      })
+      if (value === undefined) { res.sendStatus(400); return }
+      res.json(value)
+    })().catch(() => res.sendStatus(503))
+  })
+
   const wahaState = async (res: Response, withQr = false): Promise<unknown> => {
     const integration = await store.get(res.locals.workspace, res.locals.socialId)
     const session = integration?.data?.wahaSession
@@ -448,7 +507,8 @@ export function createApp (
       if (req.body.length > (settings.mediaLimitMb ?? 20) * 1024 * 1024) { res.sendStatus(413); return }
       const channel = req.get('X-WA-Channel')
       if (channel === undefined || channel.length > 512) { res.sendStatus(400); return }
-      const phone = await receiver.attachmentRecipient(workspace, channel as Ref<Channel>)
+      const group = /^[0-9-]{5,40}@g\.us$/.test(channel)
+      const phone = group ? channel : await receiver.attachmentRecipient(workspace, channel as Ref<Channel>)
       if (phone === undefined || phone === ownPhone) { res.sendStatus(400); return }
       const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
       const user = await createClient(endpoint, res.locals.token, undefined, 5000)
@@ -463,7 +523,13 @@ export function createApp (
       const filename = decodeURIComponent(req.get('X-WA-Name') ?? 'attachment').slice(0, 160)
       const caption = decodeURIComponent(req.get('X-WA-Caption') ?? '').slice(0, 4096)
       const id = await store.wahaRequest(integration, settings, request,
-        async (scoped) => await new WahaClient(scoped, request).sendMedia(session, phone, req.body, mime, filename, caption))
+        async (scoped) => {
+          const api = new WahaClient(scoped, request)
+          if (group && !(await api.groups(session)).some((entry) => entry.id === phone)) return undefined
+          return await api.sendMedia(session, phone, req.body, mime, filename, caption)
+        })
+      if (id === undefined) { res.sendStatus(403); return }
+      if (group) { res.json({ sent: true }); return }
       const stored = await media.write(session, id, req.body, { mimetype: mime, filename }).then(() => true).catch(() => false)
       await receiver.receive(await receiver.getClient(workspace), integration, {
         session, outgoing: true, phoneNumberId: ownPhone, phone, wamid: id, name: phone,

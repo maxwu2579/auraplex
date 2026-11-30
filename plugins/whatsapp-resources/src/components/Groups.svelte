@@ -1,0 +1,86 @@
+<!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
+<script lang="ts">
+  import whatsapp from '@hcengineering/whatsapp'
+  import { Label } from '@hcengineering/ui'
+  import { request, sendWahaAttachment } from '../api'
+
+  export let employees: Array<{ id: string, name: string }> = []
+  let groups: Array<{ id: string, name: string }> = []
+  let messages: Array<{ id: string, timestamp: number, fromMe: boolean, sender: string, body: string }> = []
+  let group = ''
+  let employee = ''
+  let open = false
+  let busy = false
+  let error = false
+  let text = ''
+  const s = whatsapp.string
+  const scope = (): { employee?: string } => employee === '' ? {} : { employee }
+  async function loadGroups (): Promise<void> {
+    groups = []
+    messages = []
+    group = ''
+    error = false
+    try {
+      groups = (await request<{ groups: typeof groups }>('groups', 'POST', scope())).groups
+    } catch { error = true }
+  }
+  async function loadMessages (): Promise<void> {
+    messages = []
+    if (group === '') return
+    try {
+      messages = (await request<{ messages: typeof messages }>('groups', 'POST', { group, ...scope() })).messages
+    } catch { error = true }
+  }
+  async function send (file?: File): Promise<void> {
+    if (busy || group === '' || employee !== '') return
+    busy = true
+    error = false
+    try {
+      if (file !== undefined) await sendWahaAttachment(group, file, text)
+      else {
+        if (text.trim() === '') return
+        await request('groups', 'POST', { group, text })
+      }
+      text = ''
+      await loadMessages()
+    } catch { error = true } finally { busy = false }
+  }
+</script>
+
+<section class="groups">
+  <button aria-expanded={open} on:click={() => { open = !open; if (open) void loadGroups() }}><Label label={s.AuraplexGroups} /></button>
+  {#if open}
+    {#if employees.length > 0}
+      <select bind:value={employee} on:change={loadGroups}>
+        <option value=""><Label label={s.AuraplexMyGroups} /></option>
+        {#each employees as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+      </select>
+    {/if}
+    <select bind:value={group} on:change={loadMessages}>
+      <option value=""><Label label={s.AuraplexChooseGroup} /></option>
+      {#each groups as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+    </select>
+    <button on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
+    {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
+    <ol>{#each messages as message (message.id)}
+      <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<p>{message.body}</p></li>
+    {/each}</ol>
+    {#if group && employee === ''}
+      <form on:submit|preventDefault={() => send()}>
+        <label><Label label={s.Reply} /><textarea bind:value={text} maxlength="4096" /></label>
+        <label><Label label={s.AddWahaAttachment} /><input type="file" on:change={(event) => {
+          const file = event.currentTarget.files?.[0]
+          if (file) void send(file)
+        }} /></label>
+        <button disabled={busy}><Label label={s.Send} /></button>
+      </form>
+    {/if}
+  {/if}
+</section>
+<style>
+  .groups { padding: .6rem 1.4rem; color: var(--theme-caption-color); }
+  ol { max-height: 24rem; overflow: auto; }
+  form, label { display: grid; gap: .4rem; }
+  button, select, textarea { color: var(--theme-caption-color); background: var(--theme-button-default);
+    border: 1px solid var(--theme-divider-color); border-radius: .35rem; padding: .4rem; }
+</style>

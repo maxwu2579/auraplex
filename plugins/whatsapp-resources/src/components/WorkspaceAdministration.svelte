@@ -6,6 +6,7 @@
   import { Button, Label, ModernCheckbox, SearchInput } from '@hcengineering/ui'
   import whatsapp from '@hcengineering/whatsapp'
   import { onMount } from 'svelte'
+  import Groups from './Groups.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import { request } from '../api'
 
@@ -209,6 +210,8 @@
   $: term = search?.trim().toLocaleLowerCase() ?? ''
   $: matches = conversations.filter((row) => row.name.toLocaleLowerCase().includes(term) || row.phone.includes(term))
 </script>
+
+<Groups employees={allowed ? employees : []} />
 
 {#if owner || allowed}
   <section class="administration">

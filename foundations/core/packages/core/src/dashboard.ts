@@ -4,7 +4,8 @@ export const dashboardCards = [
   ['rejected', 'applications'], ['approvalTime', 'applications'],
   ['orderNew', 'orders'], ['orderStages', 'orders'], ['orderLate', 'orders'], ['orderPaid', 'orders'], ['orderMine', 'orders'],
   ['customerNew', 'prospects'], ['mailSent', 'prospects'], ['mailReceived', 'prospects'], ['cardReview', 'prospects'],
-  ['todoDone', 'time'], ['todoLate', 'time'], ['whatsapp', 'whatsapp'], ['employeeRank', 'time']
+  ['todoDone', 'time'], ['todoLate', 'time'], ['whatsapp', 'whatsapp'], ['employeeRank', 'time'],
+  ['customerCalls', 'whatsapp'], ['inboxUnowned', 'whatsapp']
 ] as const
 
 export type DashboardCardId = typeof dashboardCards[number][0]

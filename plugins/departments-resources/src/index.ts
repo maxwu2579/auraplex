@@ -1,5 +1,6 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import type { Resources } from '@hcengineering/platform'
+import CustomerActions from './components/CustomerActions.svelte'
 import Dashboard from './components/Dashboard.svelte'
 import Directory from './components/Directory.svelte'
 import Orders from './components/Orders.svelte'
@@ -23,6 +24,6 @@ async function orderTitle (client: Client, ref: Ref<Doc>, doc?: Doc): Promise<st
 }
 
 export default async (): Promise<Resources> => ({
-  component: { Dashboard, Directory, Orders, OrderFlowSettings, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderRules },
+  component: { Dashboard, CustomerActions, Directory, Orders, OrderFlowSettings, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderRules },
   function: { OrderTitle: orderTitle }
 })

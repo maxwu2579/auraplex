@@ -109,6 +109,11 @@ export async function dashboardData (options: Options): Promise<Map<DashboardCar
       }
     })(),
     (async () => {
+      if (allowed.has('customerCalls')) {
+        for (const call of await find('departments:class:CustomerWork', { kind: 'call', time: { $gte: earliest } })) {
+          push('customerCalls', { id: call._id, title: call.title ?? '', at: call.time, person: call.actor, group: call.outcome })
+        }
+      }
       if (!allowed.has('whatsapp')) return
       for (const item of await find('whatsapp:class:Message', { sendOn: { $gte: earliest }, ...(people === undefined ? {} : { owner: { $in: [...people] } }) })) {
         push('whatsapp', { id: item._id, title: item.direction, at: item.sendOn, person: item.owner, group: item.direction })

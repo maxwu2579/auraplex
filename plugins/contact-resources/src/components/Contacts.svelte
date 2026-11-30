@@ -14,8 +14,9 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { Doc, DocumentQuery } from '@hcengineering/core'
-  import { ActionContext } from '@hcengineering/presentation'
+  import { Doc, DocumentQuery, type OperationDomain, type Ref } from '@hcengineering/core'
+  import { onMount } from 'svelte'
+  import { ActionContext, getClient } from '@hcengineering/presentation'
   import { Button, Label, Loading, SearchEdit, showPopup } from '@hcengineering/ui'
   import view, { Viewlet, ViewletPreference, ViewOptions } from '@hcengineering/view'
   import {
@@ -33,9 +34,18 @@
   let searchQuery: DocumentQuery<Doc> = {}
   let resultQuery: DocumentQuery<Doc> = searchQuery
 
-  function updateResultQuery (search: string): void {
-    searchQuery = search === '' ? {} : { $search: search }
+  let tags: Array<{ customer: Ref<Doc>, labels: string[] }> = []
+  let label = ''
+  $: labelOptions = [...new Set(tags.flatMap((row) => row.labels))].sort()
+  $: searchQuery = {
+    ...(search === '' ? {} : { $search: search }),
+    ...(label === '' ? {} : { _id: { $in: tags.filter((row) => row.labels.includes(label)).map((row) => row.customer) } })
   }
+  onMount(() => {
+    void getClient().domainRequest('customer-work' as OperationDomain, { op: 'tagList' }).then(({ value }) => {
+      tags = value
+    }).catch(() => {})
+  })
 
   let viewlet: Viewlet | undefined
   let viewOptions: ViewOptions | undefined
@@ -72,13 +82,19 @@
     <div class="ac-header-full small-gap">
       <SearchEdit
         bind:value={search}
-        on:change={() => {
-          updateResultQuery(search)
-        }}
+
       />
       <!-- <ActionIcon icon={IconMoreH} size={'small'} /> -->
       <div class="buttons-divider" />
       <FilterButton _class={contact.class.Contact} />
+      {#if labelOptions.length > 0}
+        <label><Label label={contact.string.CustomerLabelFilter} />
+          <select bind:value={label}>
+            <option value=""><Label label={contact.string.AllCustomerLabels} /></option>
+            {#each labelOptions as option (option)}<option value={option}>{option}</option>{/each}
+          </select>
+        </label>
+      {/if}
     </div>
     <div class="ac-header-full medium-gap">
       <ViewletSelector

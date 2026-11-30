@@ -4,6 +4,7 @@
   import { formatName } from '@hcengineering/contact'
   import departments from '@hcengineering/departments'
   import { Label } from '@hcengineering/ui'
+  import CustomerReplyQueue from './CustomerReplyQueue.svelte'
   import TaskFeed from './TaskFeed.svelte'
   import TaskRow from './TaskRow.svelte'
 
@@ -15,6 +16,7 @@
 
 <section class="today">
   <h2><Label label={s.TodayTasks} /></h2>
+  <CustomerReplyQueue />
   <TaskFeed includeDepartment let:mine let:reports let:manages let:now>
     {#if manages}
       <nav>

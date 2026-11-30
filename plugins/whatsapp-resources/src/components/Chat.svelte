@@ -32,6 +32,7 @@
     type WhatsappTemplate
   } from '@hcengineering/whatsapp'
 
+  import VoiceInput from './VoiceInput.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import { sendWahaAttachment, getConnection, getTemplates, ConnectionError, type ConnectionState } from '../api'
   import type { IntlString } from '@hcengineering/platform'
@@ -227,7 +228,10 @@
             <WahaAttachment mediaId={message.wamid} deferred={message.mediaDeferred ?? false} />
           {/if}
           {#if message.direction === 'outgoing'}
-            <div class="status" aria-live="polite"><Label label={statusLabels[message.status]} /></div>
+            <div class="status" class:read={message.status === 'read'} aria-live="polite">
+              {#if message.status === 'sent'}✓{:else if message.status === 'delivered' || message.status === 'read'}✓✓{/if}
+              <Label label={statusLabels[message.status]} />
+            </div>
             {#if message.errorMessage}
               <div class="error">
                 {message.errorMessage}{message.errorCode !== undefined && message.errorCode !== ''
@@ -249,6 +253,7 @@
     {#if connection?.provider === 'waha' && connection.connected}
       <input type="file" hidden bind:this={fileInput} on:change={(event) => upload(event.currentTarget.files?.[0])} />
       <Button label={whatsapp.string.AddWahaAttachment} disabled={busy} on:click={() => fileInput?.click()} />
+      <VoiceInput disabled={busy} on:file={(event) => upload(event.detail)} />
     {/if}
     {#if attachmentTooLarge}<p class="error" role="alert">
       <Label label={whatsapp.string.WahaLimitError} params={{ limit: connection?.mediaLimitMb ?? 20 }} />
@@ -358,6 +363,7 @@
     padding: 2rem;
     color: var(--theme-caption-color);
   }
+  .status.read { color: var(--theme-link-color); }
   .status {
     font-size: 0.8rem;
     margin-bottom: 0.3rem;

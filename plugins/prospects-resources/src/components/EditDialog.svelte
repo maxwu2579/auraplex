@@ -1,5 +1,8 @@
 <!-- Copyright © 2026 Auraplex. Licensed under EPL-2.0. -->
 <script lang="ts">
+  import { Component, type AnyComponent } from '@hcengineering/ui'
+  import { hasResource as hasCustomerActions } from '@hcengineering/presentation'
+  const customerActions = 'departments:component:CustomerActions' as AnyComponent
   import { t } from '../trStore'
   import { translate, translateCB, type IntlString } from '@hcengineering/platform'
   import { languageStore } from '@hcengineering/ui'
@@ -394,6 +397,7 @@
       <ProspectLeadAction {value} {templateFields} canEdit={moduleCanEdit} disabled={busy}
         on:converted={() => { status = 'converted' }}
         on:opened={() => dispatch('close')} />
+{#if hasCustomerActions(customerActions)}<Component is={customerActions} props={{ customer: value._id, phone: value.mobile || value.phone, prospect: true }} />{/if}
       <MailPanel {value} />
     {/if}
   </section>

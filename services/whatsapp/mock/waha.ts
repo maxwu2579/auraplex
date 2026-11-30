@@ -72,6 +72,14 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     if (stored === undefined || (scoped !== undefined && stored.session !== scoped.session)) { json(res, 404, {}); return }
     res.writeHead(200, { 'Content-Type': stored.type }).end(stored.bytes); return
   }
+  if (parts[1] === 'api' && parts[3] === 'groups' && method === 'GET') {
+    const session = parts[2]
+    if (!sessions.has(session) || (scoped !== undefined && scoped.session !== session)) { json(res, 403, {}); return }
+    const ids = new Set(['155501234567@g.us', ...(history.get(session) ?? []).map((row) => row.chatId)
+      .filter((id) => typeof id === 'string' && id.endsWith('@g.us'))])
+    json(res, 200, [...ids].map((id) => ({ id, name: 'Mock group ' + id.split('@')[0] })))
+    return
+  }
   if (parts[1] === 'api' && (parts[3] === 'lids' || parts[3] === 'chats') && method === 'GET') {
     const session = parts[2]
     if (!sessions.has(session) || (scoped !== undefined && scoped.session !== session)) { json(res, 403, {}); return }

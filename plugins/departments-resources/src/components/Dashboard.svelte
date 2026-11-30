@@ -6,6 +6,7 @@
   import departments, { singaporeClock, taskDayMs } from '@hcengineering/departments'
   import { getClient } from '@hcengineering/presentation'
   import { Label, showPanel } from '@hcengineering/ui'
+  import CustomerReplyQueue from './CustomerReplyQueue.svelte'
   import DashboardMetric from './DashboardMetric.svelte'
 
   const s = departments.string
@@ -196,7 +197,7 @@
               <button on:click={() => { tiles = tiles.filter((item) => item.id !== tile.id) }}><Label label={s.DashboardRemove} /></button>
             </div>
           {/if}
-          {#if value}<DashboardMetric metric={tile.id} {value} charts={chart} on:click={() => look(tile.id)} />{/if}
+          {#if tile.id === 'inboxUnowned'}<CustomerReplyQueue showEmpty />{:else if value}<DashboardMetric metric={tile.id} {value} charts={chart} on:click={() => look(tile.id)} />{/if}
         </article>
       {/each}
     </div>

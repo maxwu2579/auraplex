@@ -14,6 +14,9 @@
 // limitations under the License.
 -->
 <script lang="ts">
+  import { Component as CustomerComponent, type AnyComponent } from '@hcengineering/ui'
+  import { hasResource as hasCustomerActions } from '@hcengineering/presentation'
+  const customerActions = 'departments:component:CustomerActions' as AnyComponent
   import { Channel, Person, combineName, getFirstName, getLastName } from '@hcengineering/contact'
   import { Ref, getCurrentAccount, type AccountUuid } from '@hcengineering/core'
   import { AttributeEditor, createQuery, getClient, hasResource } from '@hcengineering/presentation'
@@ -188,6 +191,11 @@
   {/if}
 {/if}
 
+
+{#if hasCustomerActions(customerActions)}
+  <CustomerComponent is={customerActions} props={{ customer: object._id,
+    phone: channels?.find((item) => item.provider === contact.channelProvider.Whatsapp || item.provider === contact.channelProvider.Phone)?.value ?? '' }} />
+{/if}
 <style lang="scss">
   .name {
     font-weight: 500;

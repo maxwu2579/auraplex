@@ -87,7 +87,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
       webjs: { ...webjs, tagsEventsOn: true },
       webhooks: [{
         url: this.config.wahaWebhookUrl ?? this.config.publicUrl + '/webhook/waha',
-        events: ['message.any', 'message.ack', 'session.status'],
+        events: ['message.any', 'message.ack', 'session.status', 'call.received'],
         retries: { policy: 'linear', delaySeconds: 2, attempts: 12 },
         hmac: { key: this.config.wahaWebhookSecret }
       }]
@@ -163,7 +163,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     const method = mime === 'image/jpeg' ? 'sendImage' : mime.startsWith('video/') ? 'sendVideo'
       : mime.startsWith('audio/') ? 'sendVoice' : 'sendFile'
     const response = await this.call('/api/' + method, 'POST', {
-      session, chatId: phone + '@c.us', caption,
+      session, chatId: phone.endsWith('@g.us') ? phone : phone + '@c.us', caption,
       file: { data: bytes.toString('base64'), mimetype: mime, filename },
       ...(method === 'sendVideo' || method === 'sendVoice' ? { convert: true } : {})
     })
@@ -171,6 +171,17 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     const { id } = await response.json() as { id?: string }
     if (typeof id !== 'string' || id === '') throw new SendError('WAHA_SEND', '附件发送状态未确认。')
     return id
+  }
+
+  async groups (session: string): Promise<Array<{ id: string, name: string }>> {
+    const result = await this.call('/api/' + session + '/groups?' + new URLSearchParams({ limit: '100', exclude: 'participants' }))
+    if (!result.ok) throw new Error('WAHA groups unavailable')
+    const response = await result.json() as Array<{ id?: unknown, name?: string, subject?: string }> | Record<string, { id?: unknown, name?: string, subject?: string }>
+    return Object.values(response).flatMap((group) => {
+      const id = typeof group.id === 'string' ? group.id : (group.id as { _serialized?: string } | undefined)?._serialized
+      if (id === undefined || !/^[0-9-]{5,40}@g\.us$/.test(id)) return []
+      return [{ id, name: String(group.name ?? group.subject ?? id).slice(0, 160) }]
+    })
   }
 
   async historyChats (session: string, offset: number, limit: number): Promise<Array<{ id: string }>> {
@@ -197,7 +208,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   }
 
   async send (session: string, phone: string, text: string): Promise<string> {
-    const res = await this.call('/api/sendText', 'POST', { session, chatId: phone + '@c.us', text })
+    const res = await this.call('/api/sendText', 'POST', { session, chatId: phone.endsWith('@g.us') ? phone : phone + '@c.us', text })
     if (!res.ok) throw new SendError('WAHA_SEND', '发送失败，请检查号码或重新扫码连接。')
     const { id } = await res.json() as { id?: string }
     if (typeof id !== 'string' || id === '') throw new SendError('WAHA_SEND', '发送状态未确认，请检查手机。')
@@ -220,6 +231,14 @@ export function parseWahaEvent (
     }
     const status = names[String(payload.ackName)] ?? ({ 1: 'sent', 2: 'delivered', 3: 'read', 4: 'read' } as const)[Number(payload.ack) as 1 | 2 | 3 | 4]
     if (outgoing && status !== undefined) result.statuses.push({ session, phoneNumberId: ownPhone, wamid: payload.id, status })
+    return result
+  }
+  if (event === 'call.received' && !outgoing && payload.isGroup !== true) {
+    const timestamp = Number(payload.timestamp) * 1000
+    if (Number.isFinite(timestamp) && timestamp > 0) {
+      result.messages.push({ session, outgoing: false, phoneNumberId: ownPhone, wamid: 'call:' + payload.id, phone,
+        name: phone, content: '[WhatsApp 来电 / Incoming call]', timestamp })
+    }
     return result
   }
   if (event !== 'message' && event !== 'message.any') return result

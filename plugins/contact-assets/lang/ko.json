@@ -1,5 +1,7 @@
 {
     "string": {
+    "CustomerLabelFilter": "WhatsApp label",
+    "AllCustomerLabels": "All labels",
         "Apply": "적용",
         "Contacts": "연락처",
         "Persons": "개인",

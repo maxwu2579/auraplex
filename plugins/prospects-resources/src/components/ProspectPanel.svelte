@@ -1,5 +1,8 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import { Component, type AnyComponent } from '@hcengineering/ui'
+  import { hasResource as hasCustomerActions } from '@hcengineering/presentation'
+  const customerActions = 'departments:component:CustomerActions' as AnyComponent
   import type { Ref } from '@hcengineering/core'
   import { createQuery } from '@hcengineering/presentation'
   import prospects, { type Prospect } from '@hcengineering/prospects'
@@ -15,6 +18,7 @@
   <div class="prospect-panel">
     <h2>{prospect.name}</h2>
     <p>{prospect.company}</p>
+{#if hasCustomerActions(customerActions)}<Component is={customerActions} props={{ customer: prospect._id, phone: prospect.mobile || prospect.phone, prospect: true }} />{/if}
     {#key prospect._id}<MailPanel value={prospect} />{/key}
   </div>
 {/if}

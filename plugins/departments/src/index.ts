@@ -172,6 +172,19 @@ export interface DepartmentAutoMembers extends Space {
   departmentAdded: AccountUuid[]
 }
 
+export interface CustomerWork extends Doc {
+  kind: 'call' | 'tags' | 'assignment'
+  customer: string
+  assignee?: string
+  actor?: string
+  title?: string
+  outcome?: string
+  note?: string
+  next?: number
+  time?: number
+  labels?: string[]
+}
+
 export interface DashboardLayout extends Doc { tiles: DashboardTile[] }
 
 export const departmentsId = 'departments' as Plugin
@@ -181,6 +194,7 @@ export default plugin(departmentsId, {
     DepartmentAutoMembers: '' as Ref<Mixin<DepartmentAutoMembers>>
   },
   class: {
+    CustomerWork: '' as Ref<Class<CustomerWork>>,
     DashboardLayout: '' as Ref<Class<DashboardLayout>>,
     ModuleSettings: '' as Ref<Class<ModuleSettings>>,
     ModuleGrant: '' as Ref<Class<ModuleGrant>>,
@@ -195,6 +209,7 @@ export default plugin(departmentsId, {
   ids: { ModuleSettings: '' as Ref<ModuleSettings>, OrderFlow: '' as Ref<OrderFlow>, TrackingSettings: '' as Ref<TrackingSettings> },
   app: { Dashboard: '' as Ref<Doc>, Departments: '' as Ref<Doc>, Orders: '' as Ref<Doc>, Tracking: '' as Ref<Doc>, TodayTasks: '' as Ref<Doc> },
   component: {
+    CustomerActions: '' as AnyComponent,
     Dashboard: '' as AnyComponent,
     Directory: '' as AnyComponent,
     Orders: '' as AnyComponent,
@@ -213,6 +228,24 @@ export default plugin(departmentsId, {
     OrderTitle: '' as Resource<(client: Client, ref: Ref<Doc>, doc?: Doc) => Promise<string>>
   },
   string: {
+    CustomerReplies: '' as IntlString,
+    CustomerReplyWindow: '' as IntlString,
+    CustomerClaim: '' as IntlString,
+    CustomerAssign: '' as IntlString,
+    CustomerCallWhatsApp: '' as IntlString,
+    CustomerRecordCall: '' as IntlString,
+    CustomerCallOutcome: '' as IntlString,
+    CustomerConnected: '' as IntlString,
+    CustomerMissed: '' as IntlString,
+    CustomerVoicemail: '' as IntlString,
+    CustomerWrongNumber: '' as IntlString,
+    CustomerNextDate: '' as IntlString,
+    CustomerCallNote: '' as IntlString,
+    CustomerLabels: '' as IntlString,
+    Dashboard_customerCalls: '' as IntlString,
+    Dashboard_inboxUnowned: '' as IntlString,
+    CustomerConnectionRate: '' as IntlString,
+
     Dashboard: '' as IntlString,
     DashboardToday: '' as IntlString,
     DashboardYesterday: '' as IntlString,

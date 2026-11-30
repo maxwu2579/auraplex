@@ -361,6 +361,9 @@ export const contactPlugin = plugin(contactId, {
     LastNameFirst: '' as Metadata<boolean>
   },
   string: {
+    CustomerLabelFilter: '' as IntlString,
+    AllCustomerLabels: '' as IntlString,
+
     PersonAlreadyExists: '' as IntlString,
     Person: '' as IntlString,
     Employee: '' as IntlString,

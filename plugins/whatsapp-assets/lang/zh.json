@@ -1,5 +1,14 @@
 {
   "string": {
+    "AuraplexStopRecording": "停止录音",
+    "AuraplexSendRecording": "发送语音",
+    "AuraplexDiscardRecording": "丢弃录音",
+    "AuraplexRecord": "录音",
+    "AuraplexMicError": "无法使用麦克风",
+    "AuraplexGroups": "WhatsApp 群聊",
+    "AuraplexMyGroups": "我的群",
+    "AuraplexChooseGroup": "选择群聊",
+    "AuraplexRefreshGroup": "刷新消息",
     "SecretUnset": "未设置",
     "RetryHistory": "重试历史导入",
     "RecognizerService": "名片 AI",

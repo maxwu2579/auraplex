@@ -1,5 +1,7 @@
 {
   "string": {
+    "CustomerLabelFilter": "WhatsApp label",
+    "AllCustomerLabels": "All labels",
     "Apply": "Anwenden",
     "Contacts": "Kontakte",
     "Persons": "Personen",

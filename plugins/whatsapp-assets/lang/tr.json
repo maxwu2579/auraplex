@@ -1,5 +1,14 @@
 {
   "string": {
+    "AuraplexStopRecording": "Stop recording",
+    "AuraplexSendRecording": "Send recording",
+    "AuraplexDiscardRecording": "Discard recording",
+    "AuraplexRecord": "Record voice",
+    "AuraplexMicError": "Microphone unavailable",
+    "AuraplexGroups": "WhatsApp groups",
+    "AuraplexMyGroups": "My groups",
+    "AuraplexChooseGroup": "Select a group",
+    "AuraplexRefreshGroup": "Refresh messages",
     "Whatsapp": "WhatsApp Business",
     "Description": "Connect your business number to receive and reply to customer messages.",
     "Connect": "Connect",

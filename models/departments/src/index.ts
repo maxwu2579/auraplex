@@ -30,6 +30,7 @@ import departments, {
   type TrackingSettings,
   type OrderActionKind,
   type DashboardLayout,
+  type CustomerWork,
   type OrderFlow,
   type OrderRule,
   type RuleRun
@@ -196,8 +197,21 @@ export class TDashboardLayout extends TDoc implements DashboardLayout {
   @Hidden() tiles!: DashboardLayout['tiles']
 }
 
+@Model(departments.class.CustomerWork, core.class.Doc, 'dashboard' as Domain)
+export class TCustomerWork extends TDoc implements CustomerWork {
+  @Hidden() kind!: CustomerWork['kind']
+  @Hidden() customer!: string
+  @Hidden() assignee?: string
+  @Hidden() actor?: string
+  @Hidden() title?: string
+  @Hidden() outcome?: string
+  @Hidden() note?: string
+  @Hidden() next?: number
+  @Hidden() time?: number
+  @Hidden() labels?: string[]
+}
 export function createModel (builder: Builder): void {
-  builder.createModel(TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
+  builder.createModel(TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
   // Inbox: show orders by number and title, and open them on the orders page.
   // Mixin ids are written out so this model does not need the view model package.
   builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectTitle' as any, {

@@ -32,6 +32,10 @@
   <button class="headline" on:click>
     <strong><Label label={s[`Dashboard_${metric}`]} /></strong>
     <span>{format.format(value.value)}</span>
+    {#if metric === 'customerCalls'}
+      <Label label={s.CustomerConnectionRate} params={{ value: format.format(100 *
+        (value.breakdown.find((bucket) => bucket.name === 'connected')?.value ?? 0) / Math.max(1, value.value)) }} />
+    {/if}
   </button>
   {#if delta !== undefined}
     <p class:gain={delta > 0} class:loss={delta < 0}>

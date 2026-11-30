@@ -52,6 +52,7 @@ import {
   type PipelineContext,
   type TxMiddlewareResult
 } from '@hcengineering/server-core'
+import { replyDue, unownedReplies } from './customerReplies'
 import { dashboardData } from './dashboardData'
 import { dashboardTotal } from './dashboardTotals'
 import { classifyDepartmentAction } from './departmentAction'
@@ -396,6 +397,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   override async domainRequest (
     ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams
   ): Promise<DomainResult> {
+    if (domain === 'customer-work') return await this.customerWork(ctx, domain, args)
     if (domain === 'dashboard') return await this.dashboard(ctx, domain, args)
     if (domain === 'planner-board') return await this.plannerBoard(ctx, domain, args)
     if (domain === 'application-owner-approval') return await this.ownerApproval(ctx, domain, args)
@@ -421,7 +423,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (domain === 'whatsapp-media') {
       if (ctx.contextData === undefined) forbidden()
       const access = await this.moduleAccess(ctx)
-      return { domain, value: access === undefined || access('whatsapp') === 'edit' }
+      return { domain, value: access === undefined || (args.read === true ? access('whatsapp') !== 'none' : access('whatsapp') === 'edit') }
     }
     if (domain !== 'communication' || ctx.contextData === undefined) {
       return await this.provideDomainRequest(ctx, domain, args)
@@ -462,6 +464,125 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     return { ...result, value: visible }
   }
 
+  private async customerWork (ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams): Promise<DomainResult> {
+    const actor = ctx.contextData?.account
+    if (actor === undefined || ![AccountRole.Owner, AccountRole.Maintainer, AccountRole.User].includes(actor.role)) forbidden()
+    const owner = actor.role === AccountRole.Owner
+    const access = await this.moduleAccess(ctx)
+    const find = async (id: string, query: Record<string, unknown> = {}): Promise<Doc[]> => {
+      const cls = id as Ref<Class<Doc>>
+      return this.context.hierarchy.hasClass(cls) ? (await this.next?.findAll(ctx, cls, query)) ?? [] : []
+    }
+    const work = 'departments:class:CustomerWork' as Ref<Class<Doc & {
+      kind: string, customer: string, assignee?: string, actor?: string, title?: string, outcome?: string, note?: string,
+      next?: number, time?: number, labels?: string[]
+    }>>
+    const use = (alias: string, write = false): boolean => access === undefined || (write ? access(alias) === 'edit' : access(alias) !== 'none')
+    const factory = new TxFactory(actor.primarySocialId)
+    const createComment = (doc: Doc, body: string): TxCUD<Doc> | undefined => {
+      const cls = 'chunter:class:ChatMessage' as Ref<Class<import('@hcengineering/core').AttachedDoc>>
+      if (!this.context.hierarchy.hasClass(cls)) return undefined
+      return factory.createTxCollectionCUD(doc._class, doc._id, doc.space, 'comments',
+        factory.createTxCreateDoc(cls, doc.space, { message: JSON.stringify({ type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: body }] }] }) } as any))
+    }
+    if (args.op === 'queue' || args.op === 'claim') {
+      await this.load(ctx)
+      const teams = this.departments.filter((team) => !team.archived).map((team) => ({
+        members: new Set(departmentRoles.flatMap((role) => team.members[role])),
+        managers: [...team.members.admin, ...team.members.supervisor],
+        prospects: Array.isArray(team.modules) && team.modules.includes('prospects')
+      }))
+      const relevant = teams.filter((team) => team.managers.includes(actor.uuid))
+      if (!owner && relevant.length === 0) return { domain, value: { rows: [], people: [], visible: false } }
+      const employees = (await find('contact:mixin:Employee', { active: true })) as Array<Doc & { personUuid?: string, name: string }>
+      const active = new Set(employees.flatMap((person) => person.personUuid === undefined ? [] : [person.personUuid]))
+      const people = employees.filter((person) => person.personUuid !== undefined &&
+        (owner || relevant.some((team) => team.members.has(person.personUuid as string))))
+      const rows = await unownedReplies({ find, actor: actor.uuid, owner, teams, employees: active, mail: use('prospects'), whatsapp: use('whatsapp') })
+      if (args.op === 'queue') return { domain, value: { visible: true, rows: rows.slice(0, 100),
+        people: people.map((person) => ({ id: person.personUuid, name: person.name })) } }
+      const row = rows.find(({ customer }) => customer === args.customer)
+      const chosen = typeof args.assignee === 'string' ? args.assignee : actor.uuid
+      const employee = people.find((person) => person.personUuid === chosen)
+      if (row === undefined || employee === undefined || !use(row.source === 'mail' ? 'prospects' : 'whatsapp', true)) forbidden()
+      const customer = (await find(row.source === 'mail' ? 'prospects:class:Prospect' : 'contact:class:Contact', { _id: row.customer }))[0]
+      if (customer === undefined) forbidden()
+      const id = ('customer-work:assignment:' + customer._id) as Ref<Doc>
+      const existing = (await this.next?.findAll(ctx, work, { _id: id }, { limit: 1 }))?.[0]
+      if (existing?.assignee !== undefined && active.has(existing.assignee) && teams.some((team) => team.members.has(existing.assignee as string))) forbidden()
+      const now = Date.now()
+      const txes: TxCUD<Doc>[] = [
+        existing === undefined ? factory.createTxCreateDoc(work, core.space.Workspace, {
+          kind: 'assignment', customer: row.customer, assignee: chosen, actor: actor.uuid, title: row.name, time: now
+        }, id) : factory.createTxUpdateDoc(work, existing.space, existing._id, { assignee: chosen, time: now, actor: actor.uuid })
+      ]
+      if (row.source === 'mail') txes.push(factory.createTxUpdateDoc(customer._class, customer.space, customer._id, { owner: chosen } as any))
+      const todo = 'time:class:ToDo' as Ref<Class<import('@hcengineering/core').AttachedDoc>>
+      txes.push(factory.createTxCollectionCUD(customer._class, customer._id, customer.space, 'replyFollowUps',
+        factory.createTxCreateDoc(todo, 'time:space:ToDos' as Ref<Space>, {
+          user: employee._id, title: '回复客户 / Reply to ' + row.name, description: '', dueDate: replyDue(now), doneOn: null,
+          workslots: 0, priority: 3, visibility: 'private', rank: '0|hzzzzz:'
+        } as any)))
+      const comment = createComment(customer, '客户回复由 ' + employee.name + ' 认领 / Customer reply assigned to ' + employee.name)
+      if (comment !== undefined) txes.push(comment)
+      const batch = factory.createTxApplyIf(core.space.Workspace, id,
+        [{ _class: customer._class, query: { _id: customer._id, modifiedOn: customer.modifiedOn } },
+          ...(existing === undefined ? [] : [{ _class: work, query: { _id: id, modifiedOn: existing.modifiedOn } }])],
+        existing === undefined ? [{ _class: work, query: { _id: id } }] : [], txes, 'customer-reply-claim')
+      return { domain, value: await this.provideTx(ctx, [batch]) }
+    }
+
+    const contacts = 'contact:class:Contact' as Ref<Class<Doc>>
+    if (args.op === 'tagList') {
+      if (!use('whatsapp')) forbidden()
+      const rows = (await this.next?.findAll(ctx, work, { kind: 'tags' })) ?? []
+      const visible = new Set((await this.findAll(ctx, contacts, { _id: { $in: rows.map((row) => row.customer as Ref<Doc>) } })).map((doc) => doc._id))
+      return { domain, value: rows.filter((row) => visible.has(row.customer as Ref<Doc>))
+        .map((row) => ({ customer: row.customer, labels: row.labels ?? [] })) }
+    }
+    if (typeof args.customer !== 'string') forbidden()
+    const isProspect = args.prospect === true
+    const cls = isProspect ? 'prospects:class:Prospect' as Ref<Class<Doc>> : contacts
+    const write = args.op !== 'history'
+    if (!use(isProspect ? 'prospects' : 'whatsapp', write)) forbidden()
+    const [doc] = await this.findAll(ctx, cls, { _id: args.customer as Ref<Doc> }, { limit: 1 })
+    if (doc === undefined) forbidden()
+    if (args.op === 'history') {
+      const rows = (await this.next?.findAll(ctx, work, { customer: doc._id, kind: { $in: ['call', 'tags'] } })) ?? []
+      return { domain, value: { labels: rows.find((row) => row.kind === 'tags')?.labels ?? [],
+        calls: rows.filter((row) => row.kind === 'call').sort((a, b) => (b.time ?? 0) - (a.time ?? 0)).slice(0, 25) } }
+    }
+    if (args.op === 'tags') {
+      if (!Array.isArray(args.labels) || args.labels.length > 12 ||
+        args.labels.some((label: unknown) => typeof label !== 'string' || label.length > 48 || label.trim().length === 0)) forbidden()
+      const labels = [...new Set<string>(args.labels as string[])].map((label) => label.trim())
+      const id = ('customer-work:tags:' + doc._id) as Ref<Doc>
+      const old = (await this.next?.findAll(ctx, work, { _id: id }, { limit: 1 }))?.[0]
+      const tx = old === undefined
+        ? factory.createTxCreateDoc(work, core.space.Workspace, { kind: 'tags', customer: doc._id, labels }, id)
+        : factory.createTxUpdateDoc(work, old.space, old._id, { labels })
+      const batch = factory.createTxApplyIf(core.space.Workspace, id,
+        old === undefined ? [] : [{ _class: work, query: { _id: id, modifiedOn: old.modifiedOn } }],
+        old === undefined ? [{ _class: work, query: { _id: id } }] : [], [tx], 'customer-tags')
+      return { domain, value: await this.provideTx(ctx, [batch]) }
+    }
+    if (args.op !== 'call' || !['connected', 'missed', 'voicemail', 'wrong'].includes(args.outcome) ||
+      typeof args.note !== 'string' || args.note.length > 2000 ||
+      (args.next !== undefined && (typeof args.next !== 'number' || !Number.isSafeInteger(args.next) || args.next <= 0))) forbidden()
+    const now = Date.now()
+    const title = (doc as Doc & { name?: string }).name
+    const txes: TxCUD<Doc>[] = [factory.createTxCreateDoc(work, core.space.Workspace, {
+      kind: 'call', customer: doc._id, title, actor: actor.uuid, outcome: args.outcome, note: args.note.trim(), next: args.next, time: now
+    })]
+    const outcomes: Record<string, string> = { connected: '接通 / Connected', missed: '没接 / Missed',
+      voicemail: '留言 / Voicemail', wrong: '号码错 / Wrong number' }
+    const note = '通话记录 / Call: ' + outcomes[args.outcome] + (args.note.trim() ? ' · ' + args.note.trim() : '')
+    const comment = createComment(doc, note)
+    if (comment !== undefined) txes.push(comment)
+    return { domain, value: await this.provideTx(ctx, txes) }
+  }
+
   private async dashboard (ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams): Promise<DomainResult> {
     const actor = ctx.contextData?.account
     if (actor === undefined || ![AccountRole.Owner, AccountRole.Maintainer, AccountRole.User].includes(actor.role)) forbidden()
@@ -473,7 +594,8 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       members: [...new Set(departmentRoles.flatMap((role) => row.members[role]))]
     }))
     const access = await this.moduleAccess(ctx)
-    const allowed = dashboardCards.filter(([, module]) => access === undefined || access(module) !== 'none').map(([id]) => id)
+    const allowed = dashboardCards.filter(([id, module]) => (access === undefined || access(module) !== 'none') &&
+      (id !== 'inboxUnowned' || owner || teams.some((team) => team.leads.includes(actor.uuid)))).map(([id]) => id)
     const layouts = 'departments:class:DashboardLayout' as Ref<Class<Doc & { tiles: DashboardTile[] }>>
     const scope = dashboardScope(actor.uuid, owner, teams)
     const personalId = ('dashboard:person:' + actor.uuid) as Ref<Doc>
@@ -643,7 +765,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   ): Promise<FindResult<T>> {
     // Internal loads (e.g. space security init) run without a user context.
     if (ctx.contextData === undefined || isSystem(ctx.contextData.account, ctx)) return await this.provideFindAll(ctx, _class, query, options)
-    if (_class === 'departments:class:DashboardLayout') return toFindResult([])
+    if (_class === 'departments:class:DashboardLayout' || _class === 'departments:class:CustomerWork') return toFindResult([])
     const allowed = await this.moduleAccess(ctx)
     const canSeeAll = isOwner(ctx.contextData.account, ctx) || ctx.contextData.account.role === AccountRole.Maintainer
     const joins = options?.lookup !== undefined || options?.associations !== undefined
@@ -857,7 +979,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       await this.checkRule(ctx, cud)
       return
     }
-    if (cud.objectClass === 'departments:class:DashboardLayout') forbidden()
+    if (cud.objectClass === 'departments:class:DashboardLayout' || cud.objectClass === 'departments:class:CustomerWork') forbidden()
     if (cud.objectClass === 'prospects:class:MailAutomation') forbidden()
     if (cud.objectClass === 'prospects:class:ProspectMail') {
       if (cud._class !== core.class.TxUpdateDoc) forbidden()
