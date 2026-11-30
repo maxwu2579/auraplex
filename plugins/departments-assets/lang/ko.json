@@ -1,5 +1,6 @@
 {
   "string": {
+    "CustomerCallPending": "Awaiting confirmation",
     "CustomerReplies": "Unassigned customer replies ({count})",
     "CustomerReplyWindow": "The assignee gets a to-do due in two workdays.",
     "CustomerClaim": "Take it",

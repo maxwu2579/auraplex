@@ -434,3 +434,38 @@ test('only workspace owners may decide a pending approval for the group', async 
   requests.length = 0
   await expect(middleware.domainRequest(ctx, domain, args)).rejects.toThrow()
 })
+
+test('only the number owner can confirm an incoming call, and a missed call creates a single callback', async () => {
+  const call = { _id: 'fake-call', _class: 'whatsapp:class:Message', owner: 'employee', space: 'private',
+    attachedTo: 'channel', phone: '15550100002', sendOn: Date.parse('2026-11-27T10:00:00+08:00') }
+  let finished = false
+  const findAll = jest.fn(async (_ctx, cls, query) => {
+    if (cls === 'contact:mixin:Employee') return [{ _id: 'person' }]
+    if (cls === call._class) return query.owner === call.owner ? [call] : []
+    if (cls === 'departments:class:CustomerWork' && finished) return [{ _id: 'wa-call-confirmation:fake-call' }]
+    return []
+  })
+  const tx = jest.fn(async () => ({ success: true }))
+  const context = (uuid: string, role: AccountRole): MeasureContext<SessionData> =>
+    ({ contextData: { account: { role, uuid, primarySocialId: 'identity' } } }) as unknown as MeasureContext<SessionData>
+  const ctx = context('employee', AccountRole.User)
+  const middleware = await DepartmentGuardMiddleware.create(ctx,
+    { hierarchy: { hasClass: () => false } } as unknown as PipelineContext, { findAll, tx } as unknown as Middleware)
+  const domain = 'customer-work' as OperationDomain
+  const args = { op: 'callConfirm', call: call._id, note: '', outcome: 'missed' }
+  await expect(middleware.domainRequest(context('owner', AccountRole.Owner), domain, args)).rejects.toThrow()
+  expect(tx).not.toHaveBeenCalled()
+  await middleware.domainRequest(ctx, domain, args)
+  expect(tx).toHaveBeenCalledWith(ctx, [expect.objectContaining({
+    scope: 'wa-call-confirmation:fake-call',
+    notMatch: [expect.objectContaining({ query: { _id: 'wa-call-confirmation:fake-call' } })],
+    txes: [
+      expect.objectContaining({ attributes: expect.objectContaining({ actor: 'employee', outcome: 'missed' }) }),
+      expect.objectContaining({ objectId: 'wa-call-callback:fake-call',
+        attributes: expect.objectContaining({ user: 'person', dueDate: expect.any(Number) }) })
+    ]
+  })])
+  finished = true
+  await expect(middleware.domainRequest(ctx, domain, args)).rejects.toThrow()
+  expect(tx).toHaveBeenCalledTimes(1)
+})

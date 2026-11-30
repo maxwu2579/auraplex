@@ -58,12 +58,12 @@ export async function unownedReplies (options: Options): Promise<CustomerReply[]
   return [...latest.values()]
 }
 
-export function replyDue (now: number): number {
+export function replyDue (now: number, days = 2): number {
   const day = 86400000
   const offset = 8 * 3600000
   let midnight = Math.floor((now + offset) / day) * day
   let workdays = 0
-  while (workdays < 2) {
+  while (workdays < days) {
     midnight += day
     const weekday = new Date(midnight).getUTCDay()
     if (weekday > 0 && weekday < 6) workdays++

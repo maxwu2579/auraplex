@@ -238,6 +238,7 @@ export default plugin(departmentsId, {
     CustomerRecordCall: '' as IntlString,
     CustomerCallOutcome: '' as IntlString,
     CustomerConnected: '' as IntlString,
+    CustomerCallPending: '' as IntlString,
     CustomerMissed: '' as IntlString,
     CustomerVoicemail: '' as IntlString,
     CustomerWrongNumber: '' as IntlString,

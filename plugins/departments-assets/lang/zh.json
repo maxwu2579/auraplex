@@ -1,5 +1,6 @@
 {
   "string": {
+    "CustomerCallPending": "待确认",
     "CustomerReplies": "客户回复了，还没人负责（{count}）",
     "CustomerReplyWindow": "谁接手，谁就有一个 2 个工作日内回复的待办",
     "CustomerClaim": "我来",

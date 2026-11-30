@@ -1,6 +1,8 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
-  import { AccountRole, getCurrentAccount } from '@hcengineering/core'
+  import { onMount } from 'svelte'
+  import { getClient } from '@hcengineering/presentation'
+  import { AccountRole, getCurrentAccount, type OperationDomain } from '@hcengineering/core'
   import { formatName } from '@hcengineering/contact'
   import departments from '@hcengineering/departments'
   import { Label, WorkSurface } from '@hcengineering/ui'
@@ -13,6 +15,14 @@
   const sections = [s.TaskMailOverdue, s.TaskMailDueToday, s.TaskMailActiveOrders, s.TaskMailPendingApproval]
   let showTeam = false
   let sectionFilter: number | undefined
+  onMount(() => {
+    const check = (): void => {
+      void getClient().domainRequest('customer-work' as OperationDomain, { op: 'callReminders' }).catch(() => {})
+    }
+    check()
+    const timer = setInterval(check, 5 * 60_000)
+    return () => { clearInterval(timer) }
+  })
 </script>
 
 <WorkSurface>

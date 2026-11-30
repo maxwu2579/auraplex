@@ -6,17 +6,41 @@
   import departments from '@hcengineering/departments'
   import { getClient } from '@hcengineering/presentation'
   import { Label, WorkSurface } from '@hcengineering/ui'
+  import CallDetailsFields from './CallDetailsFields.svelte'
 
-  interface Call { _id: string, title?: string, actor?: string, time: number, outcome: string, note?: string }
+  interface Call { _id: string, title?: string, actor?: string, time: number, outcome: string, note?: string, incoming?: boolean, canConfirm?: boolean }
   interface Person { id: string, name: string }
   const s = departments.string
   const labels: Record<string, typeof s.CustomerConnected> = {
-    connected: s.CustomerConnected, missed: s.CustomerMissed, voicemail: s.CustomerVoicemail, wrong: s.CustomerWrongNumber
+    pending: s.CustomerCallPending, connected: s.CustomerConnected, missed: s.CustomerMissed, voicemail: s.CustomerVoicemail, wrong: s.CustomerWrongNumber
   }
   let person = ''
   let rows: Call[] = []
   let people: Person[] = []
   let error = false
+  let editing: string | undefined
+  let note = ''
+  let next = ''
+  let busy = false
+
+  async function confirm (call: Call, outcome: 'connected' | 'missed'): Promise<void> {
+    if (busy) return
+    busy = true
+    try {
+      const { value } = await getClient().domainRequest<{ success?: boolean }>(
+        'customer-work' as OperationDomain, {
+          op: 'callConfirm', call: call._id, outcome, note: outcome === 'connected' ? note : '',
+          next: outcome === 'connected' && next ? Date.parse(next + 'T00:00:00+08:00') : undefined
+        })
+      if (value?.success === false) throw new Error('Call already confirmed')
+      editing = undefined
+      await load()
+    } catch {
+      error = true
+    } finally {
+      busy = false
+    }
+  }
   let generation = 0
 
   async function load (): Promise<void> {
@@ -29,7 +53,7 @@
       people = value.people
       error = false
     } catch {
-      if (generation === current) error = true
+      if (generation === current) { rows = []; error = true }
     }
   }
   onMount(() => {
@@ -52,6 +76,18 @@
       · <time>{new Date(call.time).toLocaleString()}</time>
       · <Label label={labels[call.outcome] ?? s.CustomerRecordCall} />
       {#if call.note}<p>{call.note}</p>{/if}
+      {#if call.canConfirm}
+        {#if editing === call._id}
+          <form on:submit|preventDefault={() => confirm(call, 'connected')}>
+            <CallDetailsFields bind:note bind:next />
+            <button class="work-surface-button work-surface-primary" disabled={busy}><Label label={s.DashboardSave} /></button>
+            <button type="button" class="work-surface-button" on:click={() => { editing = undefined }}><Label label={s.DashboardCancel} /></button>
+          </form>
+        {:else}
+          <button class="work-surface-button" disabled={busy} on:click={() => { note = ''; next = ''; editing = call._id }}><Label label={s.CustomerConnected} /></button>
+          <button class="work-surface-button" disabled={busy} on:click={() => confirm(call, 'missed')}><Label label={s.CustomerMissed} /></button>
+        {/if}
+      {/if}
     </article>
   {:else}
     {#if !error}<p><Label label={s.DashboardEmpty} /></p>{/if}

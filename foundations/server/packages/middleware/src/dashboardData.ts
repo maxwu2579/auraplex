@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import { callConfirmationId, incomingCallQuery } from './whatsappCalls'
 import type { DashboardCardId, DashboardRow } from '@hcengineering/core'
 
 interface Options {
@@ -113,9 +114,20 @@ export async function dashboardData (options: Options): Promise<Map<DashboardCar
         for (const call of await find('departments:class:CustomerWork', { kind: 'call', time: { $gte: earliest } })) {
           push('customerCalls', { id: call._id, title: call.title ?? '', at: call.time, person: call.actor, group: call.outcome })
         }
+        const incoming = await find('whatsapp:class:Message', { ...incomingCallQuery, sendOn: { $gte: earliest },
+          ...(people === undefined ? {} : { owner: { $in: [...people] } }) })
+        if (incoming.length > 0) {
+          const confirmations = new Map((await find('departments:class:CustomerWork', { kind: 'incoming-call',
+            _id: { $in: incoming.map((call) => callConfirmationId(call._id)) } })).map((row) => [row._id, row.outcome]))
+          for (const call of incoming) {
+            push('customerCalls', { id: call._id, title: call.phone, at: call.sendOn, person: call.owner,
+              group: confirmations.get(callConfirmationId(call._id)) ?? 'pending' })
+          }
+        }
       }
       if (!allowed.has('whatsapp')) return
       for (const item of await find('whatsapp:class:Message', { sendOn: { $gte: earliest }, ...(people === undefined ? {} : { owner: { $in: [...people] } }) })) {
+        if (typeof item.wamid === 'string' && item.wamid.startsWith('call:')) continue
         push('whatsapp', { id: item._id, title: item.direction, at: item.sendOn, person: item.owner, group: item.direction })
       }
     })()

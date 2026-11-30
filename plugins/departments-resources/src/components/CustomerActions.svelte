@@ -6,6 +6,7 @@
   import departments from '@hcengineering/departments'
   import { getClient } from '@hcengineering/presentation'
   import { Label } from '@hcengineering/ui'
+  import CallDetailsFields from './CallDetailsFields.svelte'
 
   export let customer: string
   export let phone = ''
@@ -73,8 +74,7 @@
       <label><Label label={s.CustomerCallOutcome} /><select bind:value={outcome}>
         {#each options as option (option.id)}<option value={option.id}><Label label={option.label} /></option>{/each}
       </select></label>
-      <label><Label label={s.CustomerCallNote} /><textarea bind:value={note} maxlength="2000" /></label>
-      <label><Label label={s.CustomerNextDate} /><input type="date" bind:value={next} /></label>
+      <CallDetailsFields bind:note bind:next />
       <button type="button" disabled={busy} on:click={() => save('call')}><Label label={s.DashboardSave} /></button>
       <label><Label label={s.CustomerLabels} /><input bind:value={labels} /></label>
       <button type="button" disabled={busy} on:click={() => save('tags')}><Label label={s.DashboardSave} /></button>

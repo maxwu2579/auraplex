@@ -53,6 +53,7 @@ import {
   type TxMiddlewareResult
 } from '@hcengineering/server-core'
 import { replyDue, unownedReplies } from './customerReplies'
+import { callConfirmationId, incomingCallQuery, whatsappMessage, type IncomingWhatsappCall } from './whatsappCalls'
 import { dashboardData } from './dashboardData'
 import { dashboardTotal } from './dashboardTotals'
 import { classifyDepartmentAction } from './departmentAction'
@@ -545,16 +546,91 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (args.op === 'queueAccess') {
       return { domain, value: owner || teams().some((team) => team.leads.includes(actor.uuid)) }
     }
+    const todo = 'time:class:ToDo' as Ref<Class<import('@hcengineering/core').AttachedDoc & { doneOn?: number | null }>>
+    const channelClass = 'contact:class:Channel' as Ref<Class<import('@hcengineering/core').AttachedDoc>>
+    type CallTask = import('@hcengineering/core').AttachedDoc & { doneOn?: number | null }
+    const callTaskId = (type: 'reminder' | 'callback', id: string): Ref<CallTask> =>
+      ('wa-call-' + type + ':' + id) as Ref<CallTask>
+    const employeeClass = 'contact:mixin:Employee' as Ref<Class<Doc & { personUuid?: string, name: string }>>
+    const createCallTask = (incoming: IncomingWhatsappCall, employee: Ref<Doc>, type: 'reminder' | 'callback', dueDate: number): TxCUD<Doc> => {
+      const title = type === 'reminder'
+        ? '确认 WhatsApp 来电 / Confirm WhatsApp call'
+        : 'WhatsApp 回电 / Return WhatsApp call'
+      return factory.createTxCollectionCUD(
+        channelClass, incoming.attachedTo as Ref<import('@hcengineering/core').AttachedDoc>, incoming.space, 'callFollowUps',
+        factory.createTxCreateDoc(todo, 'time:space:ToDos' as Ref<Space>, {
+          user: employee, title: title + ' · ' + incoming.phone, description: '', dueDate, doneOn: null,
+          workslots: 0, priority: 3, visibility: 'private', rank: '0|hzzzzz:'
+        } as any, callTaskId(type, incoming._id))
+      )
+    }
+    if (args.op === 'callConfirm' || args.op === 'callReminders') {
+      if (!use('whatsapp', true)) forbidden()
+      const employee = (await this.next?.findAll(ctx, employeeClass, { personUuid: actor.uuid, active: true } as any, { limit: 1 }))?.[0]
+      if (employee === undefined) return { domain, value: [] }
+      const now = Date.now()
+      const confirming = args.op === 'callConfirm'
+      if (confirming && (typeof args.call !== 'string' || !['connected', 'missed'].includes(args.outcome) ||
+        typeof args.note !== 'string' || args.note.length > 2000 ||
+        (args.next !== undefined && (typeof args.next !== 'number' || !Number.isSafeInteger(args.next) || args.next <= 0)))) forbidden()
+      const query: DocumentQuery<IncomingWhatsappCall> = { ...incomingCallQuery, owner: actor.uuid,
+        ...(confirming ? { _id: args.call as Ref<IncomingWhatsappCall> } : { sendOn: { $lte: now - 86_400_000 } }) }
+      const incoming = (await this.next?.findAll(ctx, whatsappMessage, query, { sort: { sendOn: -1 }, ...(confirming ? { limit: 1 } : {}) })) ?? []
+      if (confirming && incoming.length !== 1) forbidden()
+      const due = confirming ? incoming : incoming.filter((call) => replyDue(call.sendOn, 1) < now)
+      if (due.length === 0) return { domain, value: [] }
+      const confirmations = (await this.next?.findAll(ctx, work, { _id: { $in: due.map((call) => callConfirmationId<WorkRecord>(call._id)) } })) ?? []
+      const reminders = (await this.next?.findAll(ctx, todo, { _id: { $in: due.map((call) => callTaskId('reminder', call._id)) } })) ?? []
+      const confirmed = new Set(confirmations.map(({ _id }) => _id))
+      const byId = new Map(reminders.map((reminder) => [reminder._id, reminder]))
+      const txes: Tx[] = []
+      for (const call of due) {
+        const id = callConfirmationId<WorkRecord>(call._id)
+        const reminderId = callTaskId('reminder', call._id)
+        const reminder = byId.get(reminderId)
+        if (confirmed.has(id)) {
+          if (confirming) forbidden()
+          continue
+        }
+        if (!confirming) {
+          if (reminder !== undefined) continue
+          txes.push(factory.createTxApplyIf(core.space.Workspace, id, [], [
+            { _class: work, query: { _id: id } }, { _class: todo, query: { _id: reminderId } }
+          ], [createCallTask(call, employee._id, 'reminder', replyDue(call.sendOn, 1))], 'whatsapp-call-reminder'))
+          if (txes.length === 50) break
+          continue
+        }
+        const changes: TxCUD<Doc>[] = [factory.createTxCreateDoc(work, core.space.Workspace, {
+          kind: 'incoming-call', customer: call.attachedTo, actor: actor.uuid, title: call.phone,
+          time: call.sendOn, outcome: args.outcome, note: args.note.trim(), next: args.next
+        }, id)]
+        if (args.outcome === 'missed') changes.push(createCallTask(call, employee._id, 'callback', replyDue(now, 1)))
+        if (reminder?.doneOn === null) changes.push(factory.createTxUpdateDoc(todo, reminder.space, reminder._id, { doneOn: now }))
+        txes.push(factory.createTxApplyIf(core.space.Workspace, id, [], [{ _class: work, query: { _id: id } }],
+          changes, 'whatsapp-call-confirm'))
+      }
+      return { domain, value: txes.length === 0 ? [] : await this.provideTx(ctx, txes) }
+    }
     if (args.op === 'callList') {
       if (!use('whatsapp')) forbidden()
       const { people } = dashboardScope(actor.uuid, owner, teams())
       const selected = typeof args.person === 'string' && args.person !== '' ? args.person : undefined
       if (selected !== undefined && people !== undefined && !people.has(selected)) forbidden()
       const employees = (await find('contact:mixin:Employee', { active: true })) as Array<Doc & { personUuid?: string, name: string }>
+      const scope = selected !== undefined ? { owner: selected } : people === undefined ? {} : { owner: { $in: Array.from(people) } }
+      const incoming = (await this.next?.findAll(ctx, whatsappMessage, { ...incomingCallQuery, ...scope },
+        { sort: { sendOn: -1 }, limit: 200 })) ?? []
+      const confirmed = (await this.next?.findAll(ctx, work, { _id: { $in: incoming.map((call) => callConfirmationId<WorkRecord>(call._id)) } })) ?? []
+      const byMessage = new Map(confirmed.map((row) => [row._id, row]))
       const rows = (await this.next?.findAll(ctx, work, {
         kind: 'call', ...(!selected ? people === undefined ? {} : { actor: { $in: Array.from(people) } } : { actor: selected })
       }, { sort: { time: -1 }, limit: 200 })) ?? []
-      return { domain, value: { rows, people: employees
+      const combined = [...rows, ...incoming.map((call) => {
+        const confirmed = byMessage.get(callConfirmationId<WorkRecord>(call._id))
+        return { _id: call._id, actor: call.owner, title: call.phone, time: call.sendOn, outcome: confirmed?.outcome ?? 'pending',
+          note: confirmed?.note, incoming: true, canConfirm: confirmed === undefined && call.owner === actor.uuid && use('whatsapp', true) }
+      })].sort((a, b) => (b.time ?? 0) - (a.time ?? 0)).slice(0, 200)
+      return { domain, value: { rows: combined, people: employees
         .filter(({ personUuid }) => personUuid !== undefined && (people === undefined || people.has(personUuid)))
         .map(({ personUuid, name }) => ({ id: personUuid, name })) } }
     }
