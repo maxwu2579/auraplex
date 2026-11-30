@@ -2,9 +2,9 @@
   import { chinese, t } from '../trStore'
   import { translate, translateCB, type IntlString } from '@hcengineering/platform'
   import { languageStore } from '@hcengineering/ui'
-  import { Label } from '@hcengineering/ui'
+  import { getCurrentLocation, Label, location, navigate } from '@hcengineering/ui'
 
-  import { departmentModuleLevel } from '@hcengineering/presentation'
+  import { clearDashboardListFilter, dashboardListFilter, departmentModuleLevel } from '@hcengineering/presentation'
   $: moduleCanEdit = $departmentModuleLevel('prospects') === 'edit'
   import { isOwnerOrMaintainer } from '@hcengineering/core'
   import time, { type ToDo } from '@hcengineering/time'
@@ -12,7 +12,7 @@
   import { createQuery, getClient } from '@hcengineering/presentation'
   import { createWorkbook, datedFilename, downloadWorkbook, prospectTemplateColumns } from '../xlsx'
   import { recordExport } from '../audit'
-  import { prospectFilter } from '../filter'
+  import { matchesProspectFilter, readProspectFilter } from '../filter'
   import ProspectLeadAction from './ProspectLeadAction.svelte'
   import EditDialog from './EditDialog.svelte'
   import ImportDialog from './ImportDialog.svelte'
@@ -21,6 +21,14 @@
   import { onMount } from 'svelte'
   const query = createQuery()
   const client = getClient()
+  const dashboardList = dashboardListFilter('prospects', 'directory')
+  $: statsFilter = $location.path[2] === 'prospects' && $location.path[3] === 'directory'
+    ? readProspectFilter($location.query) : undefined
+  function clearStats (): void {
+    const loc = getCurrentLocation()
+    const { statsField, statsValue, ...query } = loc.query ?? {}
+    navigate({ ...loc, query }, true)
+  }
   let all: Prospect[] = []
   let automation: MailAutomation | undefined
   let outgoing: ProspectMail[] = []
@@ -88,18 +96,11 @@
     bounced: local(prospects.string.PageBounced),
     converted: local(prospects.string.PageConverted)
   }
+  $: statsValueLabel = statsFilter?.field === 'status'
+    ? statuses[statsFilter.value as ProspectStatus] ?? statsFilter.value : statsFilter?.value
   query.query(prospects.class.Prospect, {}, (items) => {
     all = items
   })
-  $: if ($prospectFilter.field !== undefined) {
-    const filter = $prospectFilter
-    status = filter.field === 'status' ? (filter.value ?? '') : ''
-    source = filter.field === 'source' ? (filter.value ?? '') : ''
-    country = filter.field === 'country' ? (filter.value ?? '') : ''
-    industry = filter.field === 'industry' ? (filter.value ?? '') : ''
-    period = filter.field === 'period' ? (filter.value ?? '') : ''
-    prospectFilter.set({})
-  }
   $: sources = Array.from(new Set(all.map((p) => p.source).filter(Boolean))).sort()
   $: countries = Array.from(new Set(all.map((p) => p.country).filter(Boolean))).sort()
   $: industries = Array.from(new Set(all.map((p) => p.industry).filter(Boolean))).sort()
@@ -116,6 +117,8 @@
   $: visible = all
     .filter(
       (p) =>
+        (!$dashboardList.active || $dashboardList.ids?.has(p._id) === true) &&
+        matchesProspectFilter(p, statsFilter, new Date()) &&
         searchColumns.map((column) => column.read(p))
           .join(' ').toLowerCase().includes(search.trim().toLowerCase()) &&
         (status === 'reply-pending' ? replyPending.has(p._id) : matches(p.status, status)) &&
@@ -261,6 +264,14 @@
 <div class="page">
   <header>
     <h1><Label label={prospects.string.PageLibrary} /></h1>
+    {#if $dashboardList.active}
+      <button on:click={clearDashboardListFilter}>{$chinese ? '来自仪表板的筛选' : 'Dashboard filters'} ×</button>
+      {#if $dashboardList.failed}<span role="alert">{$chinese ? '筛选加载失败' : 'Could not load filters'}</span>{/if}
+    {/if}
+    {#if statsFilter}
+      <button on:click={clearStats}>{$chinese ? '来自名片统计的筛选' : 'Card statistics filter'}
+        {statsFilter.field === 'period' ? '' : ' · ' + statsValueLabel} ×</button>
+    {/if}
     {#if moduleCanEdit}<button
       on:click={() => {
         edit()

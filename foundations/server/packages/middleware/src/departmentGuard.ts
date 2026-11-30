@@ -2,7 +2,7 @@
 import core, {
   AccountRole,
   TxFactory,
-  dashboardCards, dashboardLayout, dashboardScope,
+  dashboardCards, dashboardLayout, dashboardListDestinations, dashboardScope,
   type DashboardCardId, type DashboardTile,
   TxProcessor,
   canChangeDepartmentModuleException,
@@ -745,12 +745,14 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const names = new Map(people.flatMap((record) => record.personUuid === undefined ? [] : [[record.personUuid, record.name] as const]))
     const byEmployee = new Map(people.flatMap((record) => record.personUuid === undefined ? [] : [[record._id as string, record.personUuid] as const]))
     const tiles = await readLayout(personalId) ?? defaultLayout
-    if (args.op !== 'report' && args.op !== 'detail') forbidden()
+    if (args.op !== 'report' && args.op !== 'detail' && args.op !== 'list') forbidden()
+    if (args.op === 'list' && (!Object.prototype.hasOwnProperty.call(dashboardListDestinations, args.metric) ||
+      !allowed.includes(args.metric))) forbidden()
     const start = args.from
     const end = args.to
     if (typeof start !== 'number' || typeof end !== 'number' || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
       start < 0 || end <= start || end > Date.now() + 370 * 86400000) forbidden()
-    const selected = new Set<DashboardCardId>(args.op === 'detail' ? allowed.filter((id) => id === args.metric) : allowed)
+    const selected = new Set<DashboardCardId>(args.op === 'report' ? allowed : allowed.filter((id) => id === args.metric))
     // Only aggregate scoped records. The response does not include workspace-wide source records.
     const find = async (cls: string, query: Record<string, unknown> = {}, applications = false): Promise<Doc[]> => {
       const ref = cls as Ref<Class<Doc>>
@@ -762,6 +764,10 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       find, allowed: selected, actor: actor.uuid, people: limited.people, byEmployee, now: Date.now(),
       earliest: Math.max(0, start - (end - start))
     })
+    if (args.op === 'list') {
+      return { domain, value: Array.from(new Set([...rows.values()].flat()
+        .filter((row) => row.at >= start && row.at < end).map((row) => row.id))) }
+    }
     if (args.op === 'detail') {
       return { domain, value: [...rows.values()].flat().filter((row) => row.at >= start && row.at < end)
         .sort((a, b) => b.at - a.at).slice(0, 200) }

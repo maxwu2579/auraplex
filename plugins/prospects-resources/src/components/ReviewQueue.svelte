@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { Ref } from '@hcengineering/core'
   import { translate, translateCB, type IntlString } from '@hcengineering/platform'
-  import { createQuery, departmentModuleLevel, getClient } from '@hcengineering/presentation'
+  import { clearDashboardListFilter, createQuery, dashboardListFilter, departmentModuleLevel, getClient } from '@hcengineering/presentation'
   import prospects, { duplicatePairs, type DuplicateWhy, type Prospect, type ProspectTemplate } from '@hcengineering/prospects'
   import { languageStore } from '@hcengineering/ui'
   import { prospectTemplateColumns } from '../xlsx'
@@ -15,6 +15,7 @@
 
   $: canEdit = $departmentModuleLevel('prospects') === 'edit'
   const client = getClient()
+  const dashboardList = dashboardListFilter('prospects', 'review')
   let all: Prospect[] = []
   createQuery().query(prospects.class.Prospect, {}, (docs) => { all = docs })
   let template: ProspectTemplate | undefined
@@ -37,9 +38,10 @@
   $: labelOf = new Map(columns.map((column) => [column.field.key, column.label]))
   $: byId = new Map(all.map((card) => [card._id, card]))
 
-  $: waiting = all.filter((card) => (card.review?.length ?? 0) > 0)
+  $: waiting = all.filter((card) => (card.review?.length ?? 0) > 0 &&
+    (!$dashboardList.active || $dashboardList.ids?.has(card._id) === true))
     .sort((a, b) => (b.createdOn ?? b.modifiedOn) - (a.createdOn ?? a.modifiedOn))
-  $: pairs = duplicatePairs(all)
+  $: pairs = $dashboardList.active ? [] : duplicatePairs(all)
 
   $: reasonText = (reason: string): string => {
     if (reason.startsWith('field:')) {
@@ -83,6 +85,10 @@
 
 <div class="page">
   <h1>{$chinese ? '待核对' : 'To review'} <span class="count">{waiting.length}</span></h1>
+  {#if $dashboardList.active}
+    <button on:click={clearDashboardListFilter}>{$chinese ? '来自仪表板的筛选' : 'Dashboard filters'} ×</button>
+    {#if $dashboardList.failed}<p role="alert">{$chinese ? '筛选加载失败' : 'Could not load filters'}</p>{/if}
+  {/if}
   <p class="hint">{$chinese
     ? '批量自动存入时，AI 拿不准、电话或邮箱和别的名片撞了、或只读到公司总机的名片，会先存进来放在这里。点"打开核对"看原图改资料，保存后就不在这里了；没问题直接点"确认无误"。'
     : 'Cards saved automatically that need a look. Open one to check it against the photo; saving or "Looks right" removes it from this list.'}</p>

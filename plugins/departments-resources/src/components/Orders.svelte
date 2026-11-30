@@ -1,7 +1,7 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
   import { Breadcrumb, Button, Component, DropdownLabels, EditBox, Header, Label, Toggle, languageStore, type AnyComponent } from '@hcengineering/ui'
-  import { departmentModuleLevel } from '@hcengineering/presentation'
+  import { clearDashboardListFilter, dashboardListFilter, departmentModuleLevel } from '@hcengineering/presentation'
   $: moduleCanEdit = $departmentModuleLevel('orders') === 'edit'
   import chunter from '@hcengineering/chunter'
   import contact, { formatName, type Channel, type Employee } from '@hcengineering/contact'
@@ -42,6 +42,7 @@
   /** Orders: one per customer order, moving 销售 → 设计 → 生产 → 工程 → 培训. The server checks every button. */
   const client = getClient()
   const hierarchy = client.getHierarchy()
+  const dashboardList = dashboardListFilter('orders', 'orders')
   const me = getCurrentAccount()
   const owner = me.role === AccountRole.Owner
   // QR codes: an order's code opens it here; company admins, department admins and super admins may scan.
@@ -216,6 +217,7 @@
   } catch {}
   function setFilter (value: OrderFilter): void {
     filter = value
+    if ($dashboardList.active) clearDashboardListFilter()
     try { localStorage.setItem(filterKey, value) } catch {}
   }
   let title = ''
@@ -304,7 +306,8 @@
   $: isLate = (it: Order): boolean => it.state === 'active' && countdown(it.stages[it.current])?.late === true
   $: todoCount = orders.filter(waitingOnMe).length
   $: shown = focusId !== undefined ? orders.filter((it) => it._id === focusId) : orders.filter((it) =>
-    filter === 'all' ? true : filter === 'todo' ? waitingOnMe(it) : filter === 'late' ? isLate(it) && (owner || related(it)) : related(it))
+    $dashboardList.active ? $dashboardList.ids?.has(it._id) === true
+      : filter === 'all' ? true : filter === 'todo' ? waitingOnMe(it) : filter === 'late' ? isLate(it) && (owner || related(it)) : related(it))
 
   $: days = (from: number | undefined): string =>
     from === undefined ? '' : local(departments.string.OrderDays, { count: Math.max(0, Math.floor((Date.now() - from) / 86400000)) })
@@ -534,6 +537,10 @@
       <Button selected={filter === 'all'} kind="regular" label={departments.string.OrderPage4} on:click={() => setFilter('all')} />
       {#if canScan}<button class="scan-btn" on:click={() => { scanning = true }}>📷 {L('扫码', 'Scan')}</button>{/if}
     </div>{/if}
+    {#if focusId === undefined && $dashboardList.active}
+      <button class="scan-btn" on:click={clearDashboardListFilter}>{L('来自仪表板的筛选', 'Dashboard filters')} ×</button>
+      {#if $dashboardList.failed}<p class="err" role="alert"><Label label={departments.string.DashboardError} /></p>{/if}
+    {/if}
   </div>
 
   {#if moduleCanEdit && focusId === undefined}<div class="create">

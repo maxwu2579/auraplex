@@ -6,7 +6,7 @@
   import prospects, { prospectStats, visibleProspectFields, type Prospect, type ProspectTemplate } from '@hcengineering/prospects'
   import { createQuery } from '@hcengineering/presentation'
   import { getCurrentLocation, navigate } from '@hcengineering/ui'
-  import { prospectFilter, type ProspectFilter } from '../filter'
+  import type { ProspectFilterField } from '../filter'
   import { prospectFieldLabel, watchProspectTemplate } from '../templateFields'
 
   const query = createQuery()
@@ -17,11 +17,10 @@
     records = items
   })
   $: stats = prospectStats(records, new Date())
-  function open (field?: ProspectFilter['field'], value?: string): void {
-    prospectFilter.set(field === undefined ? { field: 'period', value: '' } : { field, value })
+  function open (field?: ProspectFilterField, value?: string): void {
     const loc = getCurrentLocation()
-    loc.path[3] = 'directory'
-    navigate(loc)
+    navigate({ path: [...loc.path.slice(0, 3), 'directory'],
+      query: field !== undefined && value !== undefined ? { statsField: field, statsValue: value } : undefined })
   }
   function localizer (language: string): (id: IntlString) => string {
     return (id) => {

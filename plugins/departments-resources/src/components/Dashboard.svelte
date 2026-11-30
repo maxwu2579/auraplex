@@ -1,11 +1,12 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { dashboardListDestinations } from '@hcengineering/core'
   import type { DashboardCardId, DashboardRow, DashboardTile, DashboardTotal, OperationDomain } from '@hcengineering/core'
   import { formatName } from '@hcengineering/contact'
   import departments, { singaporeClock, taskDayMs } from '@hcengineering/departments'
   import { getClient } from '@hcengineering/presentation'
-  import { Label, WorkSurface, showPanel } from '@hcengineering/ui'
+  import { getCurrentLocation, Label, navigate, WorkSurface, showPanel } from '@hcengineering/ui'
   import CustomerReplyQueue from './CustomerReplyQueue.svelte'
   import DashboardMetric from './DashboardMetric.svelte'
 
@@ -78,6 +79,13 @@
   }
 
   async function look (metric: DashboardCardId): Promise<void> {
+    const destination = dashboardListDestinations[metric]
+    if (destination !== undefined) {
+      const current = getCurrentLocation()
+      navigate({ path: [...current.path.slice(0, 2), ...destination],
+        query: { dashboard: metric, from: String(Math.max(0, start(from))), to: String(start(to) + taskDayMs), employee, department } })
+      return
+    }
     const ticket = ++serial
     try {
       const { value } = await client.domainRequest<DashboardRow[]>(domain, { ...filters('detail'), metric })

@@ -9,6 +9,16 @@ export const dashboardCards = [
 ] as const
 
 export type DashboardCardId = typeof dashboardCards[number][0]
+export const dashboardListDestinations: Partial<Record<DashboardCardId, readonly [string, string]>> = {
+  orderNew: ['orders', 'orders'],
+  orderStages: ['orders', 'orders'],
+  orderLate: ['orders', 'orders'],
+  orderPaid: ['orders', 'orders'],
+  orderMine: ['orders', 'orders'],
+  customerNew: ['prospects', 'directory'],
+  cardReview: ['prospects', 'review']
+}
+
 export interface DashboardTile { id: DashboardCardId, size: 'small' | 'wide' }
 export interface DashboardRow { id: string, title: string, at: number, person?: string, group?: string, value?: number, href?: string }
 export interface DashboardTotal {
