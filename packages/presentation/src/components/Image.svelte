@@ -14,9 +14,9 @@
 -->
 <script lang="ts">
   import type { Blob, Ref } from '@hcengineering/core'
-  import { Blurhash, Image, Loading } from '@hcengineering/ui'
+  import { Blurhash, Loading } from '@hcengineering/ui'
   import { createEventDispatcher } from 'svelte'
-  import { getBlobRef } from '../preview'
+  import { authenticatedImage } from '../authenticatedImage'
 
   export let blob: Ref<Blob>
   export let alt: string | undefined = undefined
@@ -30,11 +30,6 @@
 
   const dispatch = createEventDispatcher()
 
-  let blobSrc: { src: string, srcset: string } | undefined
-
-  $: void getBlobRef(blob, alt, width, height).then((val) => {
-    blobSrc = val
-  })
 
   let loaded = false
 
@@ -43,10 +38,7 @@
     dispatch('load')
   }
 
-  function handleLoadStart (): void {
-    loaded = false
-    dispatch('loadstart')
-  }
+  $: if (blob) { loaded = false; dispatch('loadstart') }
 </script>
 
 <div class="container relative w-full h-full">
@@ -62,17 +54,15 @@
     {/if}
   {/if}
 
-  <Image
-    src={blobSrc?.src}
-    srcset={blobSrc?.srcset}
+  <img
+    use:authenticatedImage={{ file: blob, width, height }}
     {alt}
-    width={responsive ? '100%' : width}
-    height={responsive ? '100%' : height}
+    style:width={responsive ? '100%' : width + 'px'}
+    style:height={responsive ? '100%' : height + 'px'}
+    style:object-fit={fit}
     {loading}
-    {fit}
     on:error
     on:load={handleLoad}
-    on:loadstart={handleLoadStart}
   />
 </div>
 

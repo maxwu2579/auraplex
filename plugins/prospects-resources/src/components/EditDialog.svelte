@@ -12,7 +12,7 @@
   $: moduleCanEdit = $departmentModuleLevel('prospects') === 'edit'
   import attachment, { type Photo } from '@hcengineering/attachment'
   import core, { generateId, getCurrentAccount } from '@hcengineering/core'
-  import { createQuery, getBlobRef, getClient, uploadFile } from '@hcengineering/presentation'
+  import { authenticatedImage, createQuery, getClient, uploadFile } from '@hcengineering/presentation'
   import prospects, {
     findDuplicates,
     normalizeEmail,
@@ -67,6 +67,8 @@
   let recognized = false
   let photoChanged = false
   let preview: string | undefined
+  let savedPhoto: string | undefined
+  function closePreview (): void { preview = undefined; savedPhoto = undefined }
   let frontPreview = initialFront === undefined ? '' : URL.createObjectURL(initialFront)
   let backPreview = initialBack === undefined ? '' : URL.createObjectURL(initialBack)
   function choose (side: 'front' | 'back', file?: File): void {
@@ -335,9 +337,9 @@
         >{/if}{#if backPreview}<button on:click={() => (preview = backPreview)}
           ><img class="thumb" src={backPreview} alt={$t('待核对的背面')} /></button
         >{/if}
-      {#each photos as photo (photo._id)}{#await getBlobRef(photo.file, photo.name) then image}<button
-            on:click={() => (preview = image.src)}>{photo.name === 'front.jpg' ? $t('查看正面') : $t('查看背面')}</button
-          >{/await}{/each}
+      {#each photos as photo (photo._id)}<button
+            on:click={() => { savedPhoto = photo.file }}>{photo.name === 'front.jpg' ? $t('查看正面') : $t('查看背面')}</button
+          >{/each}
     </div>
     <button disabled={busy || !configured || front === undefined} on:click={recognize}><Label label={prospects.string.PageRecognize} /></button
     >{#if statusMessage !== ''}<span>{statusMessage}</span>{/if}
@@ -401,8 +403,10 @@
       <MailPanel {value} />
     {/if}
   </section>
-  {#if preview}<div class="preview" role="presentation" on:click|self={() => (preview = undefined)}>
-      <button on:click={() => (preview = undefined)}><Label label={prospects.string.PageClose} /></button><img src={preview} alt={$t('名片大图')} />
+  {#if preview || savedPhoto}<div class="preview" role="presentation" on:click|self={closePreview}>
+      <button on:click={closePreview}><Label label={prospects.string.PageClose} /></button>
+      {#if savedPhoto}<img use:authenticatedImage={{ file: savedPhoto }} alt={$t('名片大图')} />
+      {:else}<img src={preview} alt={$t('名片大图')} />{/if}
     </div>{/if}
 </div>
 

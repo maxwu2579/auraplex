@@ -19,7 +19,7 @@
   import core, { BlobType, type WithLookup } from '@hcengineering/core'
   import presentation, {
     canPreviewFile,
-    getBlobRef,
+    authenticatedImage,
     getFileUrl,
     previewTypes,
     getJsonOrEmpty,
@@ -181,11 +181,11 @@
           {/if}
         {/await}
       {:else}
-        {#await getBlobRef(value.file, value.name, sizeToWidth('large')) then valueRef}
+        {@const src = getFileUrl(value.file, value.name)}
           <a
             class="no-line no-underline"
             style:flex-shrink={0}
-            href={valueRef.src}
+            href={src}
             download={value.name}
             on:click={clickHandler}
             on:mousedown={middleClickHandler}
@@ -193,9 +193,8 @@
           >
             {#if showPreview && canShowImage}
               <img
-                src={valueRef.src}
+                use:authenticatedImage={{ file: value.file, width: sizeToWidth('large') }}
                 data-id={value.file}
-                srcset={valueRef.srcset}
                 class="flex-center icon image"
                 class:svg={value.type === 'image/svg+xml'}
                 alt={value.name}
@@ -237,7 +236,6 @@
               </span>
             </div>
           </div>
-        {/await}
       {/if}
     {/if}
   </div>
