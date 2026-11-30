@@ -332,6 +332,7 @@
     takeover: local(departments.string.OrderOwnerTakeover),
     paid: local(departments.string.OrderPaid),
     unpaid: local(departments.string.OrderUndoPayment),
+    paymentContinues: local(departments.string.OrderPaymentContinues),
     escalate: local(departments.string.OrderEscalate),
     return: local(departments.string.OrderReturn),
     insert: local(departments.string.OrderInsert),

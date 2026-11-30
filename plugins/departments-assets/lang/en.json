@@ -1,5 +1,6 @@
 {
   "string": {
+    "OrderPaymentContinues": "Payment reversed, work continues, assignee notified",
     "OrderTimeline": "Timeline",
     "Dashboard_orderUrgent": "Urgent orders",
     "CustomerCallPending": "Awaiting confirmation",

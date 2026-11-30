@@ -100,7 +100,7 @@ export interface Order extends Doc {
   linkSpaces?: Record<string, Ref<Space>>
 }
 
-export type OrderActionKind = 'assign' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid' | 'takeover'
+export type OrderActionKind = 'assign' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid' | 'takeover' | 'paymentContinues'
 
 /** A request to move an order; checked by the server, applied by the system, kept as history. */
 export interface OrderAction extends Doc {
@@ -622,6 +622,7 @@ export default plugin(departmentsId, {
     OrderPaid: '' as IntlString,
     OrderUnpaid: '' as IntlString,
     OrderMarkPaid: '' as IntlString,
+    OrderPaymentContinues: '' as IntlString,
     OrderUndoPayment: '' as IntlString,
     OrderPaymentAmount: '' as IntlString,
     OrderPaymentNote: '' as IntlString,

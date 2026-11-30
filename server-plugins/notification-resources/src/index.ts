@@ -2010,11 +2010,29 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       }
       break
     }
-    case 'unpaid':
+    case 'unpaid': {
       if (index !== 0 || order.paidOn === undefined || order.state === 'cancelled' || !action.reason?.trim()) return []
-      return [control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
+      results.push(control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
         $unset: { paidOn: true, paidBy: true, paidAmount: true, paidNote: true }
-      })]
+      }))
+      const next = stages[index + 1]
+      if (order.state !== 'active' || next?.startedOn === undefined || next.assignee === undefined ||
+        (next.status !== 'active' && next.status !== 'approval')) return results
+      const [employee] = await control.findAll(control.ctx, contact.mixin.Employee, { active: true, personUuid: next.assignee }, { limit: 1 })
+      if (employee === undefined) return results
+      const prompt = '付款已撤销，请确认是否继续 / Payment reversed. Please confirm whether to continue'
+      await notifyOrder(control, results, tx, order, [next.assignee], departments.string.OrderPaymentContinues,
+        title + '\n付款已撤销，' + next.name + ' 段继续，请确认是否继续', 'Payment reversed. ' + next.name + ' remains active. Please confirm whether to continue.')
+      results.push(control.txFactory.createTxCreateDoc(orderTodoClass, orderTodoSpace, {
+        attachedTo: order._id, attachedToClass: order._class, attachedSpace: order.space, collection: 'paymentFollowUps',
+        user: employee._id, title: order.number + ' · ' + prompt, description: '', workslots: 0, priority: 3,
+        visibility: 'private', doneOn: null, dueDate: addWorkdays(now, 1), rank: '0|hzzzzz:'
+      } as any, ('payment-reversal:' + tx.objectId) as Ref<Doc>))
+      results.push(control.txFactory.createTxCreateDoc(departments.class.OrderAction, order.space, {
+        order: order._id, kind: 'paymentContinues', stage: next.id, actor: systemAccountUuid, assignee: next.assignee, auto: true
+      }, ('payment-reversal-history:' + tx.objectId) as Ref<OrderAction>))
+      return results
+    }
     case 'start': {
       if (order.state !== 'pending' || index !== 0 ||
         (stage.waitForPayment === true && order.paidOn === undefined)) return []

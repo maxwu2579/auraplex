@@ -1,5 +1,6 @@
 {
   "string": {
+    "OrderPaymentContinues": "付款已撤销，工作继续，已通知负责人",
     "OrderTimeline": "时间线",
     "Dashboard_orderUrgent": "紧急订单数",
     "CustomerCallPending": "待确认",
