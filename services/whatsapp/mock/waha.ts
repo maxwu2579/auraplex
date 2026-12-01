@@ -10,6 +10,7 @@ interface Session {
 }
 const sessions = new Map<string, Session>()
 const keys = new Map<string, { id: string, key: string, session: string }>()
+const groupState = new Map<string, { subject: string, description: string, members: Array<{ id: string, role: string }>, settings: Record<string, boolean>, applicants: string[], invite: string }>()
 const history = new Map<string, Array<Record<string, any>>>()
 const files = new Map<string, { session: string, bytes: Buffer, type: string }>()
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW6kAAAAASUVORK5CYII=', 'base64')
@@ -84,6 +85,42 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
       json(res, 200, {}); return
     }
     if (parts[3] === 'contacts' && method === 'PUT') { await read(req); json(res, 200, {}); return }
+    if (parts[3] === 'groups' && parts[4] === undefined && method === 'POST') {
+      const body = await read(req); const id = String(Date.now()) + '@g.us'
+      groupState.set(pathSession.name + ':' + id, { subject: body.name, description: '', members: [{ id: pathSession.me?.id ?? '', role: 'superadmin' },
+        ...(body.participants ?? []).map((item: { id: string }) => ({ id: item.id, role: 'participant' }))], settings: {}, applicants: ['15550188888@c.us'], invite: randomUUID().replace(/-/g, '') })
+      json(res, 201, { id }); return
+    }
+    if (parts[3] === 'groups' && parts[4] !== undefined) {
+      const id = decodeURIComponent(parts[4]); const key = pathSession.name + ':' + id
+      const group = groupState.get(key) ?? (id === '155501234567@g.us' ? { subject: 'Mock group', description: '',
+        members: [{ id: pathSession.me?.id ?? '', role: process.env.MOCK_WAHA_GROUP_MEMBER === '1' ? 'participant' : 'superadmin' }],
+        settings: {}, applicants: ['15550188888@c.us'], invite: 'MOCKGROUPINVITE' } : undefined)
+      if (!group) { json(res, 404, {}); return }
+      groupState.set(key, group)
+      const op = parts[5]; const suffix = parts.at(-1) ?? ''
+      if (method === 'GET') {
+        if (suffix === 'v2') { json(res, 200, group.members); return }
+        if (suffix === 'join-requests') { json(res, 200, group.applicants.map((requesterId) => ({ requesterId }))); return }
+        if (suffix === 'invite-code') { json(res, 200, { code: group.invite }); return }
+        if (op === 'settings') { json(res, 200, { adminsOnly: group.settings[suffix], newMembersApprovalRequired: group.settings[suffix] }); return }
+        json(res, 200, { subject: group.subject, description: group.description }); return
+      }
+      const body = await read(req)
+      if (op === 'subject') group.subject = body.subject
+      if (op === 'description') group.description = body.description
+      if (op === 'settings') group.settings[suffix] = Boolean(body.adminsOnly ?? body.newMembersApprovalRequired)
+      if (suffix === 'revoke') group.invite = randomUUID().replace(/-/g, '')
+      if (suffix === 'leave') { group.members = []; group.settings.left = true }
+      for (const member of body.participants ?? []) {
+        if (suffix === 'add' && !group.members.some((value) => value.id === member.id)) group.members.push({ id: member.id, role: 'participant' })
+        if (suffix === 'remove') group.members = group.members.filter((value) => value.id !== member.id)
+        if (suffix === 'approve' || suffix === 'reject') group.applicants = group.applicants.filter((value) => value !== member.id)
+        const existing = group.members.find((value) => value.id === member.id)
+        if (existing && (suffix === 'promote' || suffix === 'demote')) existing.role = suffix === 'promote' ? 'admin' : 'participant'
+      }
+      json(res, 200, true); return
+    }
     if (parts[3] === 'presence') { json(res, 200, { presences: [{ lastKnownPresence: 'composing' }] }); return }
     if (parts[3] === 'events' && method === 'POST') {
       const body = await read(req); const id = 'fake-' + randomUUID()
@@ -104,7 +141,9 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     if (!sessions.has(session) || (scoped !== undefined && scoped.session !== session)) { json(res, 403, {}); return }
     const ids = new Set(['155501234567@g.us', ...(history.get(session) ?? []).map((row) => row.chatId)
       .filter((id) => typeof id === 'string' && id.endsWith('@g.us'))])
-    json(res, 200, [...ids].map((id) => ({ id, name: 'Mock group ' + id.split('@')[0] })))
+    for (const id of groupState.keys()) if (id.startsWith(session + ':')) ids.add(id.slice(session.length + 1))
+    json(res, 200, [...ids].filter((id) => !groupState.get(session + ':' + id)?.settings.left)
+      .map((id) => ({ id, name: groupState.get(session + ':' + id)?.subject ?? 'Mock group ' + id.split('@')[0] })))
     return
   }
   if (parts[1] === 'api' && (parts[3] === 'lids' || parts[3] === 'chats') && method === 'GET') {

@@ -2,6 +2,7 @@
 import type { Response } from 'express'
 import type { Doc, WorkspaceUuid } from '@hcengineering/core'
 import type { ConnectionStore } from './integrations'
+import { manageGroup } from './wahaGroups'
 import { avatar } from './wahaAvatar'
 import type { Config } from './config'
 import { WahaClient, sessionName } from './waha'
@@ -74,6 +75,8 @@ export function registerWahaWorkspace (
           return result.numberExists
         }
         if (op === 'checkCard') return await checkCard(field(input.card, 512), check)
+        if (op === 'manageGroup') return { group: await manageGroup(api, session, String(entry.data?.wahaPhone ?? ''), input,
+          addressBook, () => paces.reserve(session + ':outgoing', 1000)) }
         const chatId = await chat(input.channel, input.group)
         const base = '/api/' + session
         const chatPath = base + '/chats/' + encodeURIComponent(chatId)
@@ -191,13 +194,14 @@ export function registerWahaWorkspace (
         }
       })
       // Upstream payloads may contain media URLs. Only allow the fields used by the UI.
-      const result = value as { id?: unknown, presence?: unknown, results?: unknown, image?: string, about?: string, exists?: boolean }
+      const result = value as { id?: unknown, presence?: unknown, results?: unknown, image?: string, about?: string, exists?: boolean, group?: object }
       res.json({
         id: typeof result?.id === 'string' && /^[\w@.:-]{1,300}$/.test(result.id) ? result.id : undefined,
         presence: ['online', 'available', 'typing', 'composing'].includes(String(result?.presence)) ? result.presence : undefined,
         image: result?.image,
         about: result?.about,
         exists: result?.exists,
+        group: result?.group,
         results: Array.isArray(result?.results) ? result.results : undefined
       })
     })().catch((err) => {

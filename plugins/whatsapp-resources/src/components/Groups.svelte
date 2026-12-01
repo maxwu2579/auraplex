@@ -3,6 +3,7 @@
   import whatsapp from '@hcengineering/whatsapp'
   import { onMount } from 'svelte'
   import { Label } from '@hcengineering/ui'
+  import WahaGroupManagement from './WahaGroupManagement.svelte'
   import WahaActions from './WahaActions.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import { request, sendWahaAttachment } from '../api'
@@ -72,6 +73,7 @@
       <option value=""><Label label={s.AuraplexChooseGroup} /></option>
       {#each groups as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
     </select>
+    {#if standalone && employee === ''}<WahaGroupManagement {group} on:change={loadGroups} />{/if}
     <button on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
     {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
     <ol>{#each messages as message (message.id)}
