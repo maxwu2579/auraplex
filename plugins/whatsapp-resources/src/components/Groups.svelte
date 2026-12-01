@@ -1,5 +1,8 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import WahaLinkPreview from './WahaLinkPreview.svelte'
+  import { firstLink, type LinkDraft } from '../linkDraft'
+  import { ConnectionError as FeatureConnectionError } from '../api'
   import WahaControls from './WahaControls.svelte'
   import whatsapp, { type WhatsappMessageDisplay } from '@hcengineering/whatsapp'
   import { onMount, tick } from 'svelte'
@@ -34,6 +37,18 @@
   let error = false
   let messageVersion = 0
   let text = ''
+  let linkEnabled = false
+  let linkUnsupported = false
+  let lastLinkUrl = ''
+  let linkPreview: LinkDraft | undefined
+  $: linkUrl = firstLink(text)
+  $: if (lastLinkUrl !== linkUrl) {
+    lastLinkUrl = linkUrl
+    linkPreview = undefined
+    linkEnabled = false
+  }
+  $: linkReady = !linkEnabled || (linkPreview?.url === linkUrl && linkPreview.title.trim() !== '')
+
   let editingPrevious = ''
   let activeMessage: MessageDraft | undefined
   let composerInput: HTMLTextAreaElement
@@ -41,6 +56,8 @@
 
   async function compose (value: MessageDraft): Promise<void> {
     cancelCompose()
+    linkEnabled = false
+    linkPreview = undefined
     if (value.action === 'edit') {
       editingPrevious = text
       text = value.text
@@ -97,6 +114,21 @@
     error = false
     const target = group
     try {
+      if (linkEnabled && activeMessage === undefined) {
+        if (!linkReady || linkPreview === undefined || file !== undefined) return
+        try {
+          await request('workspace-feature', 'POST', { ...{ group: target }, op: 'customPreview', text, ...linkPreview })
+          text = ''
+          linkEnabled = false
+          linkPreview = undefined
+          await loadMessages()
+        } catch (err) {
+          if (!(err instanceof FeatureConnectionError) || err.code !== 'Unsupported') throw err
+          linkUnsupported = true
+          linkEnabled = false
+        }
+        return
+      }
       if (activeMessage !== undefined) {
         if (file !== undefined || !text.trim()) return
         const { id, action } = activeMessage
@@ -177,6 +209,11 @@
         </div>
       {/if}
         <label for="waha-group-composer"><Label label={s.Reply} /></label>
+      {#if standalone && linkUrl && activeMessage === undefined}
+        {#key linkUrl}
+          <WahaLinkPreview url={linkUrl} {engine} bind:preview={linkPreview} bind:enabled={linkEnabled} bind:unsupported={linkUnsupported} />
+        {/key}
+      {/if}
         <div class="compose-row">
           {#if activeMessage === undefined}
             <input type="file" hidden bind:this={fileInput} on:change={(event) => {
@@ -193,7 +230,7 @@
         </div>
         <div class="group-compose-actions">
           {#if standalone && activeMessage === undefined}<WahaSendMenu scope={{ group }} {engine} on:applied={loadMessages} />{/if}
-          <button class="work-surface-button work-surface-primary" disabled={busy || !text.trim()}><Label label={activeMessage?.action === 'edit' ? s.Save : s.Send} /></button>
+          <button class="work-surface-button work-surface-primary" disabled={busy || !linkReady || !text.trim()}><Label label={activeMessage?.action === 'edit' ? s.Save : s.Send} /></button>
         </div>
       </form>
     {/if}

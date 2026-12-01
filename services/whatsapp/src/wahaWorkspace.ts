@@ -7,6 +7,7 @@ import { manageLabels } from './wahaLabels'
 import { manageGroup } from './wahaGroups'
 import { avatar } from './wahaAvatar'
 import type { WhatsappMessageDisplay } from '@hcengineering/whatsapp'
+import { inspectLink, outboundLink } from './wahaLinkPreview'
 import { applyProfile, readProfile, withWahaKey, type ProfileTemplate } from './wahaProfile'
 import { groupInvite } from './wahaInvite'
 import { quotaStatus, withinNewChatQuota } from './wahaQuota'
@@ -35,7 +36,7 @@ interface Access {
   change: (id: string, content: string, revoke: boolean) => Promise<void>
 }
 
-const reads = new Set(['profile', 'inviteInfo', 'blockState', 'quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
+const reads = new Set(['inspectLink', 'profile', 'inviteInfo', 'blockState', 'quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
 const paces = new Pacing()
 interface Poll { id: string, chatId: string, options: string[], votes: Record<string, { at: number, selected: number[] }> }
 const storedPolls = (value: unknown): Poll[] => Array.isArray(value) ? value : []
@@ -81,7 +82,7 @@ export function registerWahaWorkspace (
         res.json({ blocked, canBlock, available: supports(engine, 'block') })
         return
       }
-      if (op !== 'quota' && !supports(engine, op === 'inviteInfo' ? 'joinInvite' : op === 'applyProfile' ? 'profile' : op)) return unsupported()
+      if (op !== 'quota' && !supports(engine, op === 'inviteInfo' ? 'joinInvite' : op === 'applyProfile' ? 'profile' : op === 'inspectLink' ? 'customPreview' : op)) return unsupported()
 
       const value = await store.wahaRequest(entry, settings, request, async (scoped) => {
         const api = new WahaClient(scoped, request)
@@ -100,6 +101,12 @@ export function registerWahaWorkspace (
           const result = await api.feature<{ numberExists?: boolean }>('/api/contacts/check-exists?' + new URLSearchParams({ session, phone: number }))
           if (typeof result.numberExists !== 'boolean') throw new FeatureError(409, 'Failed')
           return result.numberExists
+        }
+        if (op === 'inspectLink') {
+          paces.reserve(session + ':link-preview', 1000)
+          const preview = await inspectLink(session, input.url)
+          await audit('prepared a link preview')
+          return { preview }
         }
         if (op === 'profile') {
           const profile = await readProfile(api, request, session, engine === 'MOCK')
@@ -158,10 +165,10 @@ export function registerWahaWorkspace (
             wahaGroupMessageDisplay: updateGroupDisplay(data.wahaGroupMessageDisplay ?? [], chatId, id, patch)
           }))
         }
-        const send = async (path: string, data: object, summary?: string, metadata?: WhatsappMessageDisplay): Promise<{ id?: string }> => {
+        const send = async (path: string, data: object, summary?: string, metadata?: WhatsappMessageDisplay, optional = false): Promise<{ id?: string }> => {
           paces.reserve(session + ':outgoing', 1000)
           const target = (data as { chatId?: string }).chatId ?? chatId
-          const value = await withinNewChatQuota(admin, api, session, target, async () => await api.feature<{ id?: string }>(path, 'POST', data))
+          const value = await withinNewChatQuota(admin, api, session, target, async () => await api.feature<{ id?: string }>(path, 'POST', data, optional))
           if (summary !== undefined && chatId.endsWith('@c.us') && typeof value?.id === 'string') {
             await recordSend(value.id, chatId.split('@')[0], summary, metadata).catch(() => {})
           } else if (input.group !== undefined && metadata !== undefined && typeof value?.id === 'string') {
@@ -176,6 +183,13 @@ export function registerWahaWorkspace (
           return { ...result, id }
         }
         switch (op) {
+          case 'customPreview': {
+            const text = field(input.text, 4096)
+            const preview = await outboundLink(session, input)
+            const result = await send('/api/send/link-custom-preview', { ...args, text, preview, linkPreviewHighQuality: false }, text, undefined, true)
+            await audit('sent custom link preview')
+            return result
+          }
           case 'about': {
             const result = await api.feature<{ about?: unknown }>('/api/contacts/about?' + new URLSearchParams({ session, contactId: chatId }))
             return { about: typeof result.about === 'string' ? result.about.slice(0, 400) : undefined }
@@ -307,7 +321,7 @@ export function registerWahaWorkspace (
         }
       })
       // Upstream payloads may contain media URLs. Only allow the fields used by the UI.
-      const result = value as { id?: unknown, presence?: unknown, results?: unknown, quota?: object, invite?: object, profile?: object, image?: string, about?: string, exists?: boolean, group?: object, labels?: object }
+      const result = value as { id?: unknown, presence?: unknown, results?: unknown, quota?: object, invite?: object, profile?: object, preview?: object, image?: string, about?: string, exists?: boolean, group?: object, labels?: object }
       res.json({
         id: typeof result?.id === 'string' && /^[\w@.:-]{1,300}$/.test(result.id) ? result.id : undefined,
         presence: ['online', 'available', 'typing', 'composing'].includes(String(result?.presence)) ? result.presence : undefined,
@@ -319,6 +333,7 @@ export function registerWahaWorkspace (
         quota: result?.quota,
         invite: result?.invite,
         profile: result?.profile,
+        preview: result?.preview,
         results: Array.isArray(result?.results) ? result.results : undefined
       })
     })().catch((err) => {

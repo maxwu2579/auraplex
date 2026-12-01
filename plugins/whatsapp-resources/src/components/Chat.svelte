@@ -16,6 +16,9 @@
 
 -->
 <script lang="ts">
+  import WahaLinkPreview from './WahaLinkPreview.svelte'
+  import { firstLink, type LinkDraft } from '../linkDraft'
+  import { ConnectionError as FeatureConnectionError } from '../api'
   import WahaQuota from './WahaQuota.svelte'
   import WahaControls from './WahaControls.svelte'
   import { WorkSurface } from '@hcengineering/ui'
@@ -79,6 +82,18 @@
   let templateKey = ''
   let parameters: string[] = []
   let draft = ''
+  let linkEnabled = false
+  let linkUnsupported = false
+  let lastLinkUrl = ''
+  let linkPreview: LinkDraft | undefined
+  $: linkUrl = firstLink(draft)
+  $: if (lastLinkUrl !== linkUrl) {
+    lastLinkUrl = linkUrl
+    linkPreview = undefined
+    linkEnabled = false
+  }
+  $: linkReady = !linkEnabled || (linkPreview?.url === linkUrl && linkPreview.title.trim() !== '')
+
   let quotaBlocked = false
   let editingPrevious = ''
   let activeMessage: MessageDraft | undefined
@@ -86,6 +101,8 @@
 
   async function compose (value: MessageDraft): Promise<void> {
     cancelCompose()
+    linkEnabled = false
+    linkPreview = undefined
     if (value.action === 'edit') {
       editingPrevious = draft
       draft = value.text
@@ -174,7 +191,7 @@
 
   // Auraplex: both the picker and drag/drop use the authenticated binary attachment endpoint.
   async function upload (file?: File): Promise<void> {
-    if (file === undefined || busy || quotaBlocked || activeMessage !== undefined || connection?.provider !== 'waha' || !connection.connected) return
+    if (file === undefined || busy || quotaBlocked || linkEnabled || activeMessage !== undefined || connection?.provider !== 'waha' || !connection.connected) return
     attachmentError = false
     attachmentTooLarge = file.size > (connection.mediaLimitMb ?? 20) * 1024 * 1024
     if (attachmentTooLarge) return
@@ -206,6 +223,21 @@
     const text = template !== undefined ? renderTemplate(template.body, values) : draft
     const target = channel
     try {
+      if (linkEnabled && activeMessage === undefined) {
+        if (!linkReady || linkPreview === undefined) return
+        try {
+          await request('workspace-feature', 'POST', { ...{ channel: target._id }, op: 'customPreview', text, ...linkPreview })
+          draft = ''
+          linkEnabled = false
+          linkPreview = undefined
+
+        } catch (err) {
+          if (!(err instanceof FeatureConnectionError) || err.code !== 'Unsupported') throw err
+          linkUnsupported = true
+          linkEnabled = false
+        }
+        return
+      }
       if (activeMessage !== undefined && connection?.provider === 'waha') {
         const { id, action } = activeMessage
         await request('workspace-feature', 'POST', { op: action, channel: target._id, id, text })
@@ -347,6 +379,11 @@
             aria-label={$languageStore === 'zh' ? '取消' : 'Cancel'} on:click={cancelCompose}>×</button>
         </div>
       {/if}
+      {#if connection?.provider === 'waha' && linkUrl && activeMessage === undefined}
+        {#key linkUrl}
+          <WahaLinkPreview url={linkUrl} {engine} bind:preview={linkPreview} bind:enabled={linkEnabled} bind:unsupported={linkUnsupported} />
+        {/key}
+      {/if}
       <div class="compose-row">
         {#if connection?.provider === 'waha' && connection.connected && activeMessage === undefined && !quotaBlocked}
           <input type="file" hidden bind:this={fileInput} on:change={(event) => upload(event.currentTarget.files?.[0])} />
@@ -417,7 +454,7 @@
         label={activeMessage?.action === 'edit' ? whatsapp.string.Save : whatsapp.string.Send}
         kind="primary"
         loading={busy}
-        disabled={busy ||
+        disabled={busy || !linkReady ||
           (quotaBlocked && activeMessage?.action !== 'edit') ||
           !loaded ||
           connection?.connected !== true ||

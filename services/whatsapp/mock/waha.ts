@@ -255,7 +255,7 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     json(res, sessions.has(body.session) && (scoped === undefined || scoped.session === body.session) ? 200 : 403, {})
     return
   }
-  if (['/api/sendLocation', '/api/sendContactVcard', '/api/sendPoll', '/api/forwardMessage', '/api/sendText', '/api/sendImage', '/api/sendVideo', '/api/sendVoice', '/api/sendFile'].includes(path) && method === 'POST') {
+  if (['/api/sendLocation', '/api/sendContactVcard', '/api/sendPoll', '/api/send/link-custom-preview', '/api/forwardMessage', '/api/sendText', '/api/sendImage', '/api/sendVideo', '/api/sendVoice', '/api/sendFile'].includes(path) && method === 'POST') {
     const body = await read(req)
     const session = sessions.get(body.session)
     if (scoped !== undefined && scoped.session !== body.session) { json(res, 403, {}); return }
