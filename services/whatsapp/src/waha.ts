@@ -4,6 +4,7 @@ import type { Config } from './config'
 import { SendError } from './graph'
 import type { WebhookBatch } from './webhook'
 import type { WhatsAppProvider } from './provider'
+import { FeatureError } from './wahaFeatures'
 
 export interface WahaSession {
   status: string
@@ -37,6 +38,13 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     })
     if ([401, 403].includes(response.status)) throw new WahaKeyRejected()
     return response
+  }
+
+  async feature<T = unknown> (path: string, method = 'GET', body?: unknown): Promise<T> {
+    const response = await this.call(path, method, body)
+    if (response.status === 501 || response.status === 405) throw new FeatureError(422, 'Unsupported')
+    if (!response.ok) throw new FeatureError(response.status === 429 ? 429 : 409, response.status === 429 ? 'TooFast' : 'Failed')
+    return await response.json().catch(() => ({})) as T
   }
 
   async createSessionKey (session: string): Promise<{ id: string, key: string }> {
@@ -87,7 +95,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
       webjs: { ...webjs, tagsEventsOn: true },
       webhooks: [{
         url: this.config.wahaWebhookUrl ?? this.config.publicUrl + '/webhook/waha',
-        events: ['message.any', 'message.ack', 'session.status', 'call.received'],
+        events: ['message.any', 'message.ack', 'session.status', 'call.received', 'poll.vote'],
         retries: { policy: 'linear', delaySeconds: 2, attempts: 12 },
         hmac: { key: this.config.wahaWebhookSecret }
       }]

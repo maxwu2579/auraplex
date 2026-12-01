@@ -54,7 +54,7 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
   const parts = path.split('/')
   const method = req.method
   if (path === '/api/server/version' && method === 'GET' && supplied === key) {
-    json(res, 200, { version: 'mock', engine: 'WEBJS' }); return
+    json(res, 200, { version: 'mock', engine: process.env.MOCK_WAHA_ENGINE ?? 'MOCK' }); return
   }
   if (path === '/api/keys' && method === 'POST' && supplied === key) {
     const body = await read(req)
@@ -71,6 +71,23 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     const stored = files.get(parts[3])
     if (stored === undefined || (scoped !== undefined && stored.session !== scoped.session)) { json(res, 404, {}); return }
     res.writeHead(200, { 'Content-Type': stored.type }).end(stored.bytes); return
+  }
+  const pathSession = sessions.get(parts[2])
+  if (pathSession !== undefined && (scoped === undefined || scoped.session === pathSession.name)) {
+    if (parts[3] === 'presence') { json(res, 200, { presences: [{ lastKnownPresence: 'composing' }] }); return }
+    if (parts[3] === 'events' && method === 'POST') {
+      const body = await read(req); const id = 'fake-' + randomUUID()
+      const payload = { id, fromMe: true, to: body.chatId, chatId: body.chatId, body: body.event?.name, timestamp: Math.floor(Date.now() / 1000) }
+      history.set(pathSession.name, [...(history.get(pathSession.name) ?? []), payload]); json(res, 201, { id })
+      void push(pathSession, 'message.any', payload).catch(() => {}); return
+    }
+    if (parts[3] === 'chats' && parts[5] === 'messages' && parts[6] !== undefined && (method === 'PUT' || method === 'DELETE')) {
+      const id = decodeURIComponent(parts[6]); const chat = decodeURIComponent(parts[4])
+      const row = (history.get(pathSession.name) ?? []).find((row) => row.id === id && row.chatId === chat)
+      if (row === undefined || !row.fromMe) { json(res, 403, {}); return }
+      row.body = method === 'PUT' ? (await read(req)).text : '[Revoked]'; if (method === 'DELETE') row.hasMedia = false
+      json(res, 200, {}); return
+    }
   }
   if (parts[1] === 'api' && parts[3] === 'groups' && method === 'GET') {
     const session = parts[2]
@@ -116,7 +133,12 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     sessions.set(body.name, session)
     json(res, 201, { name: session.name, status: session.status }); return
   }
-  if (['/api/sendText', '/api/sendImage', '/api/sendVideo', '/api/sendVoice', '/api/sendFile'].includes(path) && method === 'POST') {
+  if (['/api/sendSeen', '/api/reaction', '/api/star'].includes(path)) {
+    const body = await read(req)
+    json(res, sessions.has(body.session) && (scoped === undefined || scoped.session === body.session) ? 200 : 403, {})
+    return
+  }
+  if (['/api/sendLocation', '/api/sendContactVcard', '/api/sendPoll', '/api/forwardMessage', '/api/sendText', '/api/sendImage', '/api/sendVideo', '/api/sendVoice', '/api/sendFile'].includes(path) && method === 'POST') {
     const body = await read(req)
     const session = sessions.get(body.session)
     if (scoped !== undefined && scoped.session !== body.session) { json(res, 403, {}); return }
@@ -124,7 +146,8 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     const id = 'fake-' + randomUUID()
     json(res, 201, { id })
     const payload = { id, fromMe: true, to: body.chatId, chatId: body.chatId,
-      body: body.text ?? body.caption, timestamp: Math.floor(Date.now() / 1000) } as Record<string, any>
+      body: body.text ?? body.caption ?? body.title ?? body.poll?.name ?? body.contacts?.[0]?.fullName ??
+        (history.get(session.name) ?? []).find((row) => row.id === body.messageId)?.body, timestamp: Math.floor(Date.now() / 1000) } as Record<string, any>
     if (typeof body.file?.data === 'string') {
       const file = randomUUID()
       files.set(file, { session: session.name, bytes: Buffer.from(body.file.data, 'base64'), type: body.file.mimetype })
@@ -133,6 +156,9 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     }
     history.set(session.name, [...(history.get(session.name) ?? []), payload])
     void push(session, 'message.any', payload).catch(() => {})
+    if (path === '/api/sendPoll') setTimeout(() => void push(session, 'poll.vote', { poll: { id }, vote: {
+      from: '15550100002@c.us', selectedOptions: [body.poll.options[0]], timestamp: payload.timestamp + 1
+    } }).catch(() => {}), 700)
     return
   }
   if (scoped !== undefined) { json(res, 403, {}); return }

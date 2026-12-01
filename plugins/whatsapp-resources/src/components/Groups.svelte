@@ -3,6 +3,7 @@
   import whatsapp from '@hcengineering/whatsapp'
   import { onMount } from 'svelte'
   import { Label } from '@hcengineering/ui'
+  import WahaActions from './WahaActions.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import { request, sendWahaAttachment } from '../api'
 
@@ -14,7 +15,11 @@
   let group = ''
   let employee = ''
   let open = standalone
-  onMount(() => { if (standalone) void loadGroups() })
+  let engine = ''
+  onMount(() => {
+    if (standalone) void loadGroups()
+    void request<{ engine: string }>('workspace-feature', 'POST', { op: 'capabilities' }).then((value) => { engine = value.engine }).catch(() => {})
+  })
   let busy = false
   let error = false
   let text = ''
@@ -33,6 +38,7 @@
   async function loadMessages (): Promise<void> {
     messages = []
     if (group === '') return
+    if (employee === '' && standalone) void request('workspace-feature', 'POST', { op: 'seen', group }).catch(() => {})
     try {
       messages = (await request<{ messages: typeof messages }>('groups', 'POST', { group, ...scope() })).messages
     } catch { error = true }
@@ -71,6 +77,7 @@
     <ol>{#each messages as message (message.id)}
       <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<p>{message.body}</p>
         {#if message.hasMedia}<WahaAttachment mediaId={message.id} scope={{ group, ...scope() }} deferred />{/if}
+        {#if standalone && employee === ''}<WahaActions scope={{ group }} id={message.id} outgoing={message.fromMe} sentOn={message.timestamp * 1000} {engine} />{/if}
       </li>
     {/each}</ol>
     {#if group && employee === ''}
@@ -82,6 +89,7 @@
         }} /></label>
         <button disabled={busy}><Label label={s.Send} /></button>
       </form>
+      {#if standalone}<WahaActions scope={{ group }} {engine} />{/if}
     {/if}
   {/if}
 </section>

@@ -32,6 +32,9 @@
     type WhatsappTemplate
   } from '@hcengineering/whatsapp'
 
+  import WahaActions from './WahaActions.svelte'
+  import { request } from '../api'
+  import { languageStore } from '@hcengineering/ui'
   import EmbeddedThread from './EmbeddedThread.svelte'
   import VoiceInput from './VoiceInput.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
@@ -42,6 +45,22 @@
   export let embedded = false
   let messages: WhatsappMessage[] = []
   let loaded = false
+  let engine = ''
+  let presence = ''
+  onMount(() => {
+    if (!embedded) return
+    let active = true
+    const invoke = async (op: string, subscribe = false): Promise<void> => {
+      const result = await request<{ engine?: string, presence?: string }>('workspace-feature', 'POST', { op, channel: channel._id, subscribe }).catch(() => undefined)
+      if (active && op === 'capabilities') engine = result?.engine ?? ''
+      if (active && op === 'presence') presence = result?.presence ?? ''
+    }
+    void invoke('capabilities')
+    void invoke('seen')
+    void invoke('presence', true)
+    const timer = setInterval(() => void invoke('presence'), 7000)
+    return () => { active = false; clearInterval(timer) }
+  })
   let now = Date.now()
   let templates: WhatsappTemplate[] | undefined
   let templatesError: IntlString | undefined
@@ -215,7 +234,7 @@
 
 <svelte:component this={embedded ? EmbeddedThread : Dialog} isFullSize on:fullsize on:close={() => dispatch('close')}>
   <svelte:fragment slot="title"
-    ><span><Label label={whatsapp.string.Messages} /> · {channel.value}</span></svelte:fragment
+    ><span><Label label={whatsapp.string.Messages} /> · {channel.value}{#if presence} · {['typing', 'composing'].includes(presence) ? ($languageStore === 'zh' ? '正在输入…' : 'Typing…') : ($languageStore === 'zh' ? '在线' : 'Online')}{/if}</span></svelte:fragment
   >
   <div class="thread-scroll" class:embedded>
   <Scroller bottomStart autoscroll>
@@ -244,6 +263,9 @@
             {/if}
           {/if}
           <time datetime={new Date(message.sendOn).toISOString()}>{new Date(message.sendOn).toLocaleString()}</time>
+          {#if embedded && connection?.provider === 'waha' && message.wamid}
+            <WahaActions scope={{ channel: channel._id }} id={message.wamid} outgoing={message.direction === 'outgoing'} sentOn={message.sendOn} {engine} />
+          {/if}
         </article>
       {:else}
         <p class="empty"><Label label={whatsapp.string.NoMessages} /></p>
@@ -332,6 +354,7 @@
       />
     </div>
     {/if}
+    {#if embedded && connection?.provider === 'waha'}<WahaActions scope={{ channel: channel._id }} {engine} />{/if}
   </div>
 </svelte:component>
 

@@ -19,7 +19,8 @@ import cors from 'cors'
 import { AccountRole, type WorkspaceUuid, type AccountUuid, type OperationDomain, type Ref } from '@hcengineering/core'
 import { getClient, isWorkspaceLoginInfo } from '@hcengineering/account-client'
 import { createClient, getTransactorEndpoint } from '@hcengineering/server-client'
-import type { Channel } from '@hcengineering/contact'
+import contact, { type Channel } from '@hcengineering/contact'
+import whatsapp from '@hcengineering/whatsapp'
 import type { WorkspaceReceiver } from './workspaceClient'
 import type { Config } from './config'
 import { ConnectionStore, validIds } from './integrations'
@@ -28,6 +29,8 @@ import { MetaProvider, SendError, listTemplates } from './graph'
 import { publicSettings, runtimeConfig } from './serviceSettings'
 import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
 import { WahaClient, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
+import { acceptPollVote, registerWahaWorkspace } from './wahaWorkspace'
+import { denied } from './wahaFeatures'
 import { parseWebhook, verifySignature, verifyChallenge, type WebhookBatch } from './webhook'
 
 export function createApp (
@@ -188,6 +191,7 @@ export function createApp (
         return
       }
       const waha = new WahaClient(settings, request)
+      if (body.event === 'poll.vote') { acceptPollVote(body.session, body.payload); res.sendStatus(200); return }
       if (body.event === 'session.status') {
         await refreshWaha(body.session, waha)
         accepted()
@@ -410,6 +414,28 @@ export function createApp (
         await receiver.ownsIntegration(entry, employee)) return entry
     }
   }
+  registerWahaWorkspace(app, store, request, async (res, write) => {
+    const workspace = res.locals.workspace as WorkspaceUuid
+    const entry = await groupSession(res, undefined, write)
+    if (entry == null || entry.data?.wahaSession !== sessionName(workspace, entry.socialId)) return denied()
+    const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
+    const client = await createClient(endpoint, res.locals.token, undefined, 5000)
+    try {
+      if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: !write })).value !== true) return denied()
+    } finally { await client.close() }
+    return { entry, workspace, settings: await workspaceConfig(workspace), change: async (id, content, revoke) => {
+      const system = await receiver?.getClient(workspace)
+      const doc = await system?.findOne(whatsapp.class.Message, { wamid: id, owner: res.locals.actor, direction: 'outgoing' })
+      if (doc !== undefined) await system?.update(doc, { content, ...(revoke ? { mediaAvailable: false, mediaDeferred: false } : {}) })
+    }, phone: async (id) => {
+      const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
+      const client = await createClient(endpoint, res.locals.token, undefined, 5000)
+      try {
+        if (await client.findOne(contact.class.Channel, { _id: id as Ref<Channel> }) === undefined) return undefined
+        return await receiver?.attachmentRecipient(workspace, id as Ref<Channel>)
+      } finally { await client.close() }
+    } }
+  })
   app.post('/api/groups', (req, res) => {
     void (async () => {
       const { group, employee, text } = req.body ?? {}
