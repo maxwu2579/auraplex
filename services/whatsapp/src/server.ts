@@ -16,10 +16,10 @@
 import { defaultWhatsappHours, validWhatsappHours } from '@hcengineering/core'
 import express, { type Request, type Response, type NextFunction } from 'express'
 import cors from 'cors'
-import { AccountRole, type WorkspaceUuid, type AccountUuid, type OperationDomain, type Ref } from '@hcengineering/core'
+import { AccountRole, TxOperations, type Class, type WorkspaceUuid, type AccountUuid, type OperationDomain, type Ref } from '@hcengineering/core'
 import { getClient, isWorkspaceLoginInfo } from '@hcengineering/account-client'
 import { createClient, getTransactorEndpoint } from '@hcengineering/server-client'
-import contact, { type Channel } from '@hcengineering/contact'
+import contact, { type Channel, type Contact, formatName } from '@hcengineering/contact'
 import whatsapp from '@hcengineering/whatsapp'
 import type { WorkspaceReceiver } from './workspaceClient'
 import type { Config } from './config'
@@ -29,8 +29,8 @@ import { MetaProvider, SendError, listTemplates } from './graph'
 import { publicSettings, runtimeConfig } from './serviceSettings'
 import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
 import { WahaClient, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
-import { acceptPollVote, registerWahaWorkspace } from './wahaWorkspace'
-import { denied } from './wahaFeatures'
+import { acceptPollVote, registerWahaWorkspace, type CheckableCard } from './wahaWorkspace'
+import { denied, phoneNumber } from './wahaFeatures'
 import { parseWebhook, verifySignature, verifyChallenge, type WebhookBatch } from './webhook'
 
 export function createApp (
@@ -423,7 +423,30 @@ export function createApp (
     try {
       if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: !write })).value !== true) return denied()
     } finally { await client.close() }
-    return { entry, workspace, settings: await workspaceConfig(workspace), change: async (id, content, revoke) => {
+    return { entry, workspace, settings: await workspaceConfig(workspace),
+      checkCard: async (id, check) => {
+        const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
+        const client = await createClient(endpoint, res.locals.token, undefined, 5000)
+        try {
+          if ((await client.domainRequest('whatsapp-media' as OperationDomain, { checkCard: true })).value !== true) return denied()
+          const clazz = 'prospects:class:Prospect' as Ref<Class<CheckableCard>>
+          const card = await client.findOne(clazz, { _id: id as Ref<CheckableCard> })
+          if (card === undefined) return denied()
+          const exists = await check(phoneNumber(card.mobile || card.phone))
+          await new TxOperations(client, res.locals.socialId).update(card, { whatsappExists: exists, whatsappCheckedOn: Date.now() })
+          return { exists }
+        } finally { await client.close() }
+      },
+      addressBook: async (id) => {
+        const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
+        const client = await createClient(endpoint, res.locals.token, undefined, 5000)
+        try {
+          const ch = await client.findOne(contact.class.Channel, { _id: id as Ref<Channel> })
+          if (ch === undefined || ![contact.channelProvider.Phone, contact.channelProvider.Whatsapp].includes(ch.provider)) return undefined
+          const person = await client.findOne(contact.class.Contact, { _id: ch.attachedTo as Ref<Contact> })
+          return person === undefined ? undefined : { name: formatName(person.name).slice(0, 160), phone: phoneNumber(ch.value) }
+        } finally { await client.close() }
+      }, change: async (id, content, revoke) => {
       const system = await receiver?.getClient(workspace)
       const doc = await system?.findOne(whatsapp.class.Message, { wamid: id, owner: res.locals.actor, direction: 'outgoing' })
       if (doc !== undefined) await system?.update(doc, { content, ...(revoke ? { mediaAvailable: false, mediaDeferred: false } : {}) })

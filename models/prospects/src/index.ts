@@ -39,6 +39,8 @@ export const DOMAIN_PROSPECTS = 'prospects' as Domain
 @Model(prospects.class.Prospect, core.class.Doc, DOMAIN_PROSPECTS)
 @UX(prospects.string.Prospects, prospects.icon.Prospects, undefined, 'name')
 export class TProspect extends TDoc implements Prospect {
+  @Hidden() @Prop(TypeBoolean(), prospects.string.Prospects) whatsappExists?: boolean
+  @Hidden() @Prop(TypeTimestamp(), prospects.string.Prospects) whatsappCheckedOn?: number
   @Hidden() @Prop(TypeRecord(), prospects.string.Prospects) custom?: Prospect['custom']
   @Prop(TypeString(), prospects.string.Prospects) name!: string
   @Prop(TypeString(), prospects.string.Prospects) company!: string

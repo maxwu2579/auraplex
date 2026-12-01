@@ -424,7 +424,8 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (domain === 'whatsapp-media') {
       if (ctx.contextData === undefined) forbidden()
       const access = await this.moduleAccess(ctx)
-      return { domain, value: access === undefined || (args.read === true ? access('whatsapp') !== 'none' : access('whatsapp') === 'edit') }
+      return { domain, value: access === undefined || (args.read === true ? access('whatsapp') !== 'none' : access('whatsapp') === 'edit') &&
+        (args.checkCard !== true || access('prospects') === 'edit') }
     }
     if (domain !== 'communication' || ctx.contextData === undefined) {
       return await this.provideDomainRequest(ctx, domain, args)

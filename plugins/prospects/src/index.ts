@@ -24,6 +24,8 @@ export interface ProspectTemplate extends Doc {
   removedFields?: ProspectFieldDef[]
 }
 export interface Prospect extends Doc {
+  whatsappExists?: boolean
+  whatsappCheckedOn?: number
   custom?: Record<string, string | number>
   name: string
   company: string

@@ -16,7 +16,7 @@
   import contact, { Channel } from '@hcengineering/contact'
   import { Class, Doc, Ref } from '@hcengineering/core'
   import { createQuery, departmentModuleLevel, getClient } from '@hcengineering/presentation'
-  import { AnyComponent, Component } from '@hcengineering/ui'
+  import { AnyComponent, Component, getCurrentLocation, languageStore, navigate } from '@hcengineering/ui'
   import { channelProviders } from '../utils'
   import { DocUpdateMessage } from '@hcengineering/activity'
 
@@ -45,7 +45,12 @@
 </script>
 
 {#await getPresenter(channel) then presenter}
-  {#if presenter && (channel?.provider !== contact.channelProvider.Whatsapp || $departmentModuleLevel('whatsapp') !== 'none')}
+  {#if channel?.provider === contact.channelProvider.Whatsapp && $departmentModuleLevel('whatsapp') !== 'none'}
+    <button on:click={() => {
+      const loc = getCurrentLocation()
+      navigate({ path: [...loc.path.slice(0, 2), 'whatsapp-inbox'], query: { channel: _id } })
+    }}>{$languageStore === 'zh' ? '在 WhatsApp 打开' : 'Open in WhatsApp'}</button>
+  {:else if presenter && channel?.provider !== contact.channelProvider.Whatsapp}
     <Component
       is={presenter}
       props={{

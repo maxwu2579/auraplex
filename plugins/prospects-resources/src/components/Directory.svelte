@@ -59,6 +59,11 @@
   $: countryColumn = columnsByKey.get('country')
   $: industryColumn = columnsByKey.get('industry')
   let search = ''
+  let whatsappFilter = ''
+  function openWhatsApp (): void {
+    const loc = getCurrentLocation()
+    navigate({ path: [...loc.path.slice(0, 2), 'whatsapp-inbox'], query: { cards: '1' } })
+  }
   let status = ''
   let source = ''
   let country = ''
@@ -118,6 +123,7 @@
     .filter(
       (p) =>
         (!$dashboardList.active || $dashboardList.ids?.has(p._id) === true) &&
+        (whatsappFilter === '' || (whatsappFilter === 'unchecked' ? p.whatsappExists === undefined : p.whatsappExists === (whatsappFilter === 'yes'))) &&
         matchesProspectFilter(p, statsFilter, new Date()) &&
         searchColumns.map((column) => column.read(p))
           .join(' ').toLowerCase().includes(search.trim().toLowerCase()) &&
@@ -316,6 +322,13 @@
       >
     </section>{/if}
   <div class="filters">
+    <button on:click={openWhatsApp}>{$chinese ? '在 WhatsApp 打开' : 'Open in WhatsApp'}</button>
+    <label>WhatsApp <select bind:value={whatsappFilter}>
+      <option value="">{$chinese ? '全部' : 'All'}</option>
+      <option value="yes">{$chinese ? '有' : 'Yes'}</option>
+      <option value="no">{$chinese ? '没有' : 'No'}</option>
+      <option value="unchecked">{$chinese ? '未查询' : 'Unchecked'}</option>
+    </select></label>
     <input placeholder={local(prospects.string.PageSearch)} bind:value={search} /><label
       ><Label label={prospects.string.PageStatus} /><select bind:value={status}
         ><option value="">{local(prospects.string.PageAll)}</option>

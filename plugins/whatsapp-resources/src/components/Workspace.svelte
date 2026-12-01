@@ -5,7 +5,7 @@
   import { AccountRole, SortingOrder, getCurrentAccount, type OperationDomain, type Ref } from '@hcengineering/core'
   import { createQuery, getClient } from '@hcengineering/presentation'
   import { InboxNotificationsClientImpl } from '@hcengineering/notification-resources'
-  import { Component, Label, WorkSurface, type AnyComponent, languageStore } from '@hcengineering/ui'
+  import { Component, Label, WorkSurface, type AnyComponent, languageStore, location } from '@hcengineering/ui'
   import whatsapp, { type WhatsappMessage } from '@hcengineering/whatsapp'
   import { disconnect, getConnection, request, type ConnectionState } from '../api'
   import AutomaticReplySettings from './AutomaticReplySettings.svelte'
@@ -13,10 +13,12 @@
   import Connect from './Connect.svelte'
   import Groups from './Groups.svelte'
   import Connections from './Connections.svelte'
+  import WahaContact from './WahaContact.svelte'
+  import WahaCardBatch from './WahaCardBatch.svelte'
   import WahaAvatar from './WahaAvatar.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
 
-  type Tab = 'chats' | 'groups' | 'unassigned' | 'calls' | 'number' | 'connections'
+  type Tab = 'chats' | 'groups' | 'unassigned' | 'calls' | 'number' | 'connections' | 'cards'
   interface Conversation { channel: string, name: string, phone: string, sendOn: number }
   interface SupervisedMessage {
     id: string, content: string, sendOn: number, direction: string, mediaId?: string, mediaDeferred?: boolean
@@ -123,8 +125,9 @@
   }
 
   $: latest = new Map(messages.slice().reverse().map((message) => [message.attachedTo as Ref<Channel>, message]))
-  $: if (latest.size > 0) {
-    channelsQuery.query(contact.class.Channel, { _id: { $in: Array.from(latest.keys()) } }, (items) => { channels = items })
+  $: if (latest.size > 0 || typeof launchChannel === 'string') {
+    const ids = [...latest.keys(), ...(typeof launchChannel === 'string' ? [launchChannel as Ref<Channel>] : [])]
+    channelsQuery.query(contact.class.Channel, { provider: contact.channelProvider.Whatsapp, _id: { $in: ids } }, (items) => { channels = items })
   }
   $: if (channels.length > 0) {
     customersQuery.query(contact.class.Contact, { _id: { $in: channels.map((channel) => channel.attachedTo as Ref<Contact>) } },
@@ -145,6 +148,9 @@
   $: visible = (employee ? otherConversations : ownConversations)
     .filter((row) => (employee || archived.has(row.channel) === archivedOnly) && (row.name + ' ' + row.phone).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
     .sort((a, b) => (employee ? 0 : (unread.get(b.channel) ?? 0) - (unread.get(a.channel) ?? 0)) || b.sendOn - a.sendOn)
+  $: launchChannel = $location.path[2] === 'whatsapp-inbox' ? $location.query?.channel : undefined
+  $: if (typeof launchChannel === 'string' && launchChannel !== '') { selected = launchChannel; tab = 'chats' }
+  $: if ($location.path[2] === 'whatsapp-inbox' && $location.query?.cards === '1') tab = 'cards'
   $: channel = employee ? undefined : channels.find(({ _id }) => _id === selected)
   $: customer = customers.find(({ _id }) => _id === channel?.attachedTo)
   $: void loadCompanies(customer?._id)
@@ -211,9 +217,12 @@
       <button aria-pressed={tab === 'calls'} on:click={() => openTab('calls')}><Label label={s.WorkspaceCalls} /></button>
       <button aria-pressed={tab === 'number'} on:click={() => openTab('number')}><Label label={s.WorkspaceMyNumber} /></button>
       {#if me.role === AccountRole.Owner}<button aria-pressed={tab === 'connections'} on:click={() => openTab('connections')}><Label label={s.Connections} /></button>{/if}
+      <button aria-pressed={tab === 'cards'} on:click={() => openTab('cards')}>{L('名片查号码', 'Check cards')}</button>
     </nav>
 
-    {#if tab === 'chats' || tab === 'groups'}
+    {#if tab === 'cards'}
+      <WahaCardBatch initialCard={String($location.query?.card ?? '')} />
+    {:else if tab === 'chats' || tab === 'groups'}
       {#if tab === 'chats' && supervisors.length > 0}
         <select bind:value={employee} on:change={selectEmployee}>
           <option value=""><Label label={s.WorkspaceMyNumber} /></option>
@@ -303,6 +312,7 @@
                 </button>
               </div>
               <h2>{formatName(customer.name)}</h2>
+              {#if connection?.provider === 'waha'}{#key channel._id}<WahaContact channel={channel._id} name={formatName(customer.name)} {engine} />{/key}{/if}
               <p><Label label={s.WorkspaceCompany} /> · {companies.map(({ name }) => name).join(', ') || '—'}</p>
               {#key customer._id}
                 <Component is={actions} props={{ customer: customer._id, phone: channel.value, summary: true }} />

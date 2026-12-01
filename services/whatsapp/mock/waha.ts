@@ -72,12 +72,18 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     if (stored === undefined || (scoped !== undefined && stored.session !== scoped.session)) { json(res, 404, {}); return }
     res.writeHead(200, { 'Content-Type': stored.type }).end(stored.bytes); return
   }
+  if (method === 'GET' && ['/api/contacts/about', '/api/contacts/check-exists'].includes(path)) {
+    const session = url.searchParams.get('session') ?? ''
+    if (!sessions.has(session) || (scoped !== undefined && scoped.session !== session)) { json(res, 403, {}); return }
+    json(res, 200, path.endsWith('/about') ? { about: 'Mock customer' } : { numberExists: /^155501/.test(url.searchParams.get('phone') ?? '') }); return
+  }
   const pathSession = sessions.get(parts[2])
   if (pathSession !== undefined && (scoped === undefined || scoped.session === pathSession.name)) {
     if (parts[3] === 'chats' && parts[5] === 'picture') { json(res, 200, { testPng: png.toString('base64') }); return }
     if (parts[3] === 'chats' && method === 'POST' && ['read','unread','archive','unarchive','pin','unpin'].some((op) => parts.at(-1) === op)) {
       json(res, 200, {}); return
     }
+    if (parts[3] === 'contacts' && method === 'PUT') { await read(req); json(res, 200, {}); return }
     if (parts[3] === 'presence') { json(res, 200, { presences: [{ lastKnownPresence: 'composing' }] }); return }
     if (parts[3] === 'events' && method === 'POST') {
       const body = await read(req); const id = 'fake-' + randomUUID()

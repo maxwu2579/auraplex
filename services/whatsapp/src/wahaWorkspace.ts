@@ -1,11 +1,13 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import type { Response } from 'express'
-import type { WorkspaceUuid } from '@hcengineering/core'
+import type { Doc, WorkspaceUuid } from '@hcengineering/core'
 import type { ConnectionStore } from './integrations'
 import { avatar } from './wahaAvatar'
 import type { Config } from './config'
 import { WahaClient, sessionName } from './waha'
 import { denied, FeatureError, field, invalid, messagePath, Pacing, phoneNumber, supports, unsupported, wahaEngine } from './wahaFeatures'
+
+export interface CheckableCard extends Doc { mobile?: string, phone?: string, whatsappExists?: boolean, whatsappCheckedOn?: number }
 
 type Entry = NonNullable<Awaited<ReturnType<ConnectionStore['get']>>>
 interface Access {
@@ -13,10 +15,12 @@ interface Access {
   settings: Config
   workspace: WorkspaceUuid
   phone: (channel: string) => Promise<string | undefined>
+  addressBook: (channel: string) => Promise<{ name: string, phone: string } | undefined>
+  checkCard: (id: string, check: (phone: string) => Promise<boolean>) => Promise<{ exists: boolean }>
   change: (id: string, content: string, revoke: boolean) => Promise<void>
 }
 
-const reads = new Set(['capabilities', 'presence', 'pollResults', 'avatar', 'chatState'])
+const reads = new Set(['capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
 const paces = new Pacing()
 interface Poll { chatId: string, options: string[], votes: Map<string, { at: number, selected: string[] }> }
 const polls = new Map<string, Poll>()
@@ -41,7 +45,7 @@ export function registerWahaWorkspace (
       if (input == null || typeof input !== 'object' || Array.isArray(input)) return invalid()
       if ('employee' in input || 'session' in input || 'owner' in input) return denied()
       const op = field(input.op)
-      const { entry, settings, workspace, phone, change } = await context(res, !reads.has(op))
+      const { entry, settings, workspace, phone, change, addressBook, checkCard } = await context(res, !reads.has(op))
       const session = sessionName(workspace, entry.socialId)
       const engine = await wahaEngine(new WahaClient(settings, request), session)
       if (op === 'capabilities') { res.json({ engine }); return }
@@ -63,6 +67,13 @@ export function registerWahaWorkspace (
           if (number === undefined || number === entry.data?.wahaPhone) return denied()
           return number + '@c.us'
         }
+        const check = async (number: string): Promise<boolean> => {
+          paces.reserve(workspace + ':number-check', 1000)
+          const result = await api.feature<{ numberExists?: boolean }>('/api/contacts/check-exists?' + new URLSearchParams({ session, phone: number }))
+          if (typeof result.numberExists !== 'boolean') throw new FeatureError(409, 'Failed')
+          return result.numberExists
+        }
+        if (op === 'checkCard') return await checkCard(field(input.card, 512), check)
         const chatId = await chat(input.channel, input.group)
         const base = '/api/' + session
         const chatPath = base + '/chats/' + encodeURIComponent(chatId)
@@ -78,6 +89,19 @@ export function registerWahaWorkspace (
           return { ...result, id }
         }
         switch (op) {
+          case 'about': {
+            const result = await api.feature<{ about?: unknown }>('/api/contacts/about?' + new URLSearchParams({ session, contactId: chatId }))
+            return { about: typeof result.about === 'string' ? result.about.slice(0, 400) : undefined }
+          }
+          case 'checkContact':
+            return { exists: await check(chatId.split('@')[0]) }
+          case 'saveContact': {
+            const person = await addressBook(field(input.channel, 512))
+            if (person === undefined) return denied()
+            paces.reserve(session + ':outgoing', 1000)
+            await api.feature(base + '/contacts/' + encodeURIComponent(chatId), 'PUT', { firstName: person.name, lastName: '' })
+            return {}
+          }
           case 'avatar':
             return { image: await avatar(api, request, session + ':' + chatId, chatPath + '/picture', engine === 'MOCK') }
           case 'seen':
@@ -132,10 +156,13 @@ export function registerWahaWorkspace (
               !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return invalid()
             return await send('/api/sendLocation', { ...args, latitude, longitude, title: field(input.text) })
           }
-          case 'contact':
+          case 'contact': {
+            const person = await addressBook(field(input.destination, 512))
+            if (person === undefined) return denied()
             return await send('/api/sendContactVcard', { ...args, contacts: [{
-              fullName: field(input.text), phoneNumber: '+' + phoneNumber(input.phone), whatsappId: phoneNumber(input.phone)
+              fullName: person.name, phoneNumber: '+' + person.phone, whatsappId: person.phone
             }] })
+          }
           case 'poll': {
             if (!Array.isArray(input.options) || input.options.length < 2 || input.options.length > 12) return invalid()
             const options: string[] = input.options.map((value: unknown) => field(value, 100))
@@ -164,11 +191,13 @@ export function registerWahaWorkspace (
         }
       })
       // Upstream payloads may contain media URLs. Only allow the fields used by the UI.
-      const result = value as { id?: unknown, presence?: unknown, results?: unknown, image?: string }
+      const result = value as { id?: unknown, presence?: unknown, results?: unknown, image?: string, about?: string, exists?: boolean }
       res.json({
         id: typeof result?.id === 'string' && /^[\w@.:-]{1,300}$/.test(result.id) ? result.id : undefined,
         presence: ['online', 'available', 'typing', 'composing'].includes(String(result?.presence)) ? result.presence : undefined,
         image: result?.image,
+        about: result?.about,
+        exists: result?.exists,
         results: Array.isArray(result?.results) ? result.results : undefined
       })
     })().catch((err) => {
