@@ -4,8 +4,11 @@
   import { WorkSurface } from '@hcengineering/ui'
   import whatsapp from '@hcengineering/whatsapp'
   import { onMount } from 'svelte'
-  import { Label } from '@hcengineering/ui'
+  import { Label, languageStore } from '@hcengineering/ui'
   import WahaGroupManagement from './WahaGroupManagement.svelte'
+  import WahaMessageTrigger from './WahaMessageTrigger.svelte'
+  import { quotePreview, type MessageDraft } from '../messageActions'
+  import { tick } from 'svelte'
   import WahaActions from './WahaActions.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import { request, sendWahaAttachment } from '../api'
@@ -25,10 +28,32 @@
   })
   let busy = false
   let error = false
+  let messageVersion = 0
   let text = ''
+  let editingPrevious = ''
+  let activeMessage: MessageDraft | undefined
+  let composerInput: HTMLTextAreaElement
+
+  async function compose (value: MessageDraft): Promise<void> {
+    cancelCompose()
+    if (value.action === 'edit') {
+      editingPrevious = text
+      text = value.text
+    }
+    activeMessage = value
+    await tick()
+    composerInput?.focus()
+  }
+
+  function cancelCompose (): void {
+    if (activeMessage?.action === 'edit') text = editingPrevious
+    activeMessage = undefined
+    editingPrevious = ''
+  }
   const s = whatsapp.string
   const scope = (): { employee?: string } => employee === '' ? {} : { employee }
   async function loadGroups (): Promise<void> {
+    cancelCompose()
     groups = []
     messages = []
     group = ''
@@ -39,19 +64,33 @@
     } catch { error = true }
   }
   async function loadMessages (): Promise<void> {
-    messages = []
+    const target = group
+    const version = ++messageVersion
     if (group === '') return
     if (employee === '' && standalone) void request('workspace-feature', 'POST', { op: 'seen', group }).catch(() => {})
     try {
-      messages = (await request<{ messages: typeof messages }>('groups', 'POST', { group, ...scope() })).messages
+      const result = await request<{ messages: typeof messages }>('groups', 'POST', { group: target, ...scope() })
+      if (version === messageVersion && group === target) messages = result.messages
     } catch { error = true }
   }
   async function send (file?: File): Promise<void> {
     if (busy || group === '' || employee !== '') return
     busy = true
     error = false
+    const target = group
     try {
-      if (file !== undefined) await sendWahaAttachment(group, file, text)
+      if (activeMessage !== undefined) {
+        if (file !== undefined || !text.trim()) return
+        const { id, action } = activeMessage
+        await request('workspace-feature', 'POST', { op: action, group: target, id, text })
+        if (group === target) {
+          if (action === 'reply') text = ''
+          cancelCompose()
+          await loadMessages()
+        }
+        return
+      }
+      if (file !== undefined) await sendWahaAttachment(target, file, text)
       else {
         if (text.trim() === '') return
         await request('groups', 'POST', { group, text })
@@ -73,7 +112,7 @@
         {#each employees as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
       </select>
     {/if}
-    <select class="waha-field" bind:value={group} on:change={loadMessages}>
+    <select class="waha-field" bind:value={group} on:change={() => { cancelCompose(); messages = []; void loadMessages() }}>
       <option value=""><Label label={s.AuraplexChooseGroup} /></option>
       {#each groups as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
     </select>
@@ -83,13 +122,22 @@
     <ol>{#each messages as message (message.id)}
       <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<p>{message.body}</p>
         {#if message.hasMedia}<WahaAttachment mediaId={message.id} scope={{ group, ...scope() }} deferred />{/if}
-        {#if standalone && employee === ''}<WahaActions scope={{ group }} id={message.id} outgoing={message.fromMe} sentOn={message.timestamp * 1000} {engine} />{/if}
+        {#if standalone && employee === ''}<WahaMessageTrigger scope={{ group }} id={message.id} content={message.body} outgoing={message.fromMe}
+          sentOn={message.timestamp * 1000} {engine} on:compose={(event) => compose(event.detail)} on:applied={loadMessages} />{/if}
       </li>
     {/each}</ol>
     {#if group && employee === ''}
       <form on:submit|preventDefault={() => send()}>
-        <label><Label label={s.Reply} /><textarea class="waha-field" bind:value={text} maxlength="4096" /></label>
-        <label><Label label={s.AddWahaAttachment} /><input type="file" on:change={(event) => {
+        {#if activeMessage}
+        <div class="compose-context">
+          <span>{activeMessage.action === 'edit' ? ($languageStore === 'zh' ? '编辑消息' : 'Edit message') :
+            ($languageStore === 'zh' ? '回复' : 'Reply') + ' · ' + quotePreview(activeMessage.text)}</span>
+          <button class="work-surface-button waha-icon" type="button" disabled={busy}
+            aria-label={$languageStore === 'zh' ? '取消' : 'Cancel'} on:click={cancelCompose}>×</button>
+        </div>
+      {/if}
+        <label><Label label={s.Reply} /><textarea class="waha-field" bind:this={composerInput} bind:value={text} maxlength="4096" /></label>
+        <label><Label label={s.AddWahaAttachment} /><input type="file" disabled={busy || activeMessage !== undefined} on:change={(event) => {
           const file = event.currentTarget.files?.[0]
           if (file) void send(file)
         }} /></label>
@@ -107,4 +155,6 @@
   form, label { display: grid; gap: .4rem; }
   button, select, textarea { color: var(--theme-caption-color); background: var(--theme-button-default);
     border: 1px solid var(--theme-divider-color); border-radius: .35rem; padding: .4rem; }
+  .compose-context { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem .55rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
+  .compose-context span { overflow-wrap: anywhere; }
 </style>

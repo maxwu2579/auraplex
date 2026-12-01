@@ -34,6 +34,9 @@
     type WhatsappTemplate
   } from '@hcengineering/whatsapp'
 
+  import WahaMessageTrigger from './WahaMessageTrigger.svelte'
+  import { quotePreview, type MessageDraft } from '../messageActions'
+  import { tick } from 'svelte'
   import WahaActions from './WahaActions.svelte'
   import { request } from '../api'
   import { languageStore } from '@hcengineering/ui'
@@ -70,6 +73,26 @@
   let templateKey = ''
   let parameters: string[] = []
   let draft = ''
+  let editingPrevious = ''
+  let activeMessage: MessageDraft | undefined
+  let composerInput: HTMLTextAreaElement
+
+  async function compose (value: MessageDraft): Promise<void> {
+    cancelCompose()
+    if (value.action === 'edit') {
+      editingPrevious = draft
+      draft = value.text
+    }
+    activeMessage = value
+    await tick()
+    composerInput?.focus()
+  }
+
+  function cancelCompose (): void {
+    if (activeMessage?.action === 'edit') draft = editingPrevious
+    activeMessage = undefined
+    editingPrevious = ''
+  }
   let busy = false
   let attachmentError = false
   let attachmentTooLarge = false
@@ -144,7 +167,7 @@
 
   // Auraplex: both the picker and drag/drop use the authenticated binary attachment endpoint.
   async function upload (file?: File): Promise<void> {
-    if (file === undefined || busy || connection?.provider !== 'waha' || !connection.connected) return
+    if (file === undefined || busy || activeMessage !== undefined || connection?.provider !== 'waha' || !connection.connected) return
     attachmentError = false
     attachmentTooLarge = file.size > (connection.mediaLimitMb ?? 20) * 1024 * 1024
     if (attachmentTooLarge) return
@@ -176,6 +199,15 @@
     const text = template !== undefined ? renderTemplate(template.body, values) : draft
     const target = channel
     try {
+      if (activeMessage !== undefined && connection?.provider === 'waha') {
+        const { id, action } = activeMessage
+        await request('workspace-feature', 'POST', { op: action, channel: target._id, id, text })
+        if (channel._id === target._id) {
+          if (action === 'reply') draft = ''
+          cancelCompose()
+        }
+        return
+      }
       connection = await getConnection()
       if (!connection.connected || connection.phoneNumberId === undefined) {
         error = whatsapp.string.ConnectionRequired
@@ -268,7 +300,8 @@
           {/if}
           <time datetime={new Date(message.sendOn).toISOString()}>{new Date(message.sendOn).toLocaleString()}</time>
           {#if embedded && connection?.provider === 'waha' && message.wamid}
-            <WahaActions scope={{ channel: channel._id }} id={message.wamid} outgoing={message.direction === 'outgoing'} sentOn={message.sendOn} {engine} />
+            <WahaMessageTrigger scope={{ channel: channel._id }} id={message.wamid} content={message.content} outgoing={message.direction === 'outgoing'}
+              sentOn={message.sendOn} {engine} on:compose={(event) => compose(event.detail)} />
           {/if}
         </article>
       {:else}
@@ -288,8 +321,16 @@
     {:else if connection?.connected !== true}
     {:else if windowOpen}
       <label for="whatsapp-reply"><Label label={whatsapp.string.Reply} /></label>
+      {#if activeMessage}
+        <div class="compose-context">
+          <span>{activeMessage.action === 'edit' ? ($languageStore === 'zh' ? '编辑消息' : 'Edit message') :
+            ($languageStore === 'zh' ? '回复' : 'Reply') + ' · ' + quotePreview(activeMessage.text)}</span>
+          <button class="work-surface-button waha-icon" type="button" disabled={busy}
+            aria-label={$languageStore === 'zh' ? '取消' : 'Cancel'} on:click={cancelCompose}>×</button>
+        </div>
+      {/if}
       <div class="compose-row">
-        {#if connection?.provider === 'waha' && connection.connected}
+        {#if connection?.provider === 'waha' && connection.connected && activeMessage === undefined}
           <input type="file" hidden bind:this={fileInput} on:change={(event) => upload(event.currentTarget.files?.[0])} />
           <button type="button" class="work-surface-button waha-icon" disabled={busy} on:click={() => fileInput?.click()}>
             <IconAttachment size="small" /><span class="waha-sr-only"><Label label={whatsapp.string.AddWahaAttachment} /></span>
@@ -298,6 +339,7 @@
         {/if}
       <textarea class="waha-field"
         id="whatsapp-reply"
+        bind:this={composerInput}
         bind:value={draft}
         maxlength={4096}
         rows={3}
@@ -351,7 +393,7 @@
     {#if connection?.connected === true}
     <div class="actions">
       <Button
-        label={whatsapp.string.Send}
+        label={activeMessage?.action === 'edit' ? whatsapp.string.Save : whatsapp.string.Send}
         kind="primary"
         loading={busy}
         disabled={busy ||
@@ -479,4 +521,6 @@
   .messages.embedded .outgoing { background: var(--theme-active-surface); }
   .composer.embedded { padding: .65rem 0 0; max-height: 55%; overflow: auto; }
 
+  .compose-context { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem .55rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
+  .compose-context span { overflow-wrap: anywhere; }
 </style>
