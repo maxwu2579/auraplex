@@ -787,7 +787,7 @@ export async function getIntegration (
 function isWorkspaceServiceSecret (account: AccountUuid, service: unknown, params: IntegrationSecretKey): boolean {
   if (String(params.kind) !== 'auraplex-service-settings') return false
   if (account !== systemAccountUuid || service !== 'whatsapp' || String(params.socialId) !== '0' ||
-    params.workspaceUuid == null || !['settings', 'recognizer-settings', 'mail-settings'].includes(params.key)) {
+    params.workspaceUuid == null || !['settings', 'profile-template', 'recognizer-settings', 'mail-settings'].includes(params.key)) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.Forbidden, {}))
   }
   return true
