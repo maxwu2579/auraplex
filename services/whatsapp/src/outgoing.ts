@@ -23,6 +23,8 @@ import type { WorkspaceReceiver } from './workspaceClient'
 import { normalizePhone } from './webhook'
 import { MetaProvider, SendError } from './graph'
 import { runtimeConfig } from './serviceSettings'
+import { FeatureError } from './wahaFeatures'
+import { withinNewChatQuota } from './wahaQuota'
 import { WahaClient, sessionName } from './waha'
 
 export function outgoingMessageId (tx: Tx): Ref<WhatsappMessage> | undefined {
@@ -156,7 +158,11 @@ export class OutgoingService {
         }
         const settings = runtimeConfig(this.config, await this.store.serviceSettings(workspace))
         wamid = await this.store.wahaRequest(integration, settings, this.request,
-          async (scoped) => await new WahaClient(scoped, this.request).send(session, phone, message.content))
+          async (scoped) => {
+            const api = new WahaClient(scoped, this.request)
+            return await withinNewChatQuota(new WahaClient(settings, this.request), api, session, phone + '@c.us',
+              async () => await api.send(session, phone, message.content))
+          })
       } else {
         const meta = new MetaProvider(this.config, this.store, this.request)
         wamid = await meta.send({
@@ -169,7 +175,9 @@ export class OutgoingService {
       }
     } catch (err) {
       failure =
-        err instanceof SendError ? err : new SendError('SERVICE_UNAVAILABLE', '发送服务暂时不可用，请稍后重新发送。')
+        err instanceof SendError ? err : err instanceof FeatureError && ['NewChatQuota', 'NewChatLocked'].includes(err.code)
+          ? new SendError(err.code, err.code === 'NewChatLocked' ? '主动联系已锁定 / New conversations are locked' : '主动联系额度已用完 / New conversation quota exhausted')
+          : new SendError('SERVICE_UNAVAILABLE', '发送服务暂时不可用，请稍后重新发送。')
     }
     // Keep a failed persistence write in 'sending'. Recovery marks it uncertain instead of sending again.
     const finish = client.apply('whatsapp-send-result')

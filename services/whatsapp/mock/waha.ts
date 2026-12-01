@@ -80,6 +80,12 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     if (!sessions.has(session) || (scoped !== undefined && scoped.session !== session)) { json(res, 403, {}); return }
     json(res, 200, path.endsWith('/about') ? { about: 'Mock customer' } : { numberExists: /^155501/.test(url.searchParams.get('phone') ?? '') }); return
   }
+  if (parts[2] === 'sessions' && ['capping', 'timelock'].includes(parts[4]) && method === 'GET') {
+    if (!sessions.has(parts[3]) || (scoped !== undefined && scoped.session !== parts[3])) { json(res, 403, {}); return }
+    const end = Math.floor(Date.now() / 1000) + 3600
+    json(res, 200, parts[4] === 'capping' ? { totalQuota: 10, usedQuota: Number(process.env.MOCK_WAHA_QUOTA_USED ?? '0'), cycleEnd: end }
+      : { isActive: process.env.MOCK_WAHA_TIMELOCK === '1', timeEnforcementEnds: end }); return
+  }
   const pathSession = sessions.get(parts[2])
   if (pathSession !== undefined && scoped?.control === true && scoped.session === pathSession.name && parts[3] === 'auth' && parts[4] === 'request-code' && method === 'POST') {
     const body = await read(req)

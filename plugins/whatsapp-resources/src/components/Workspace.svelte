@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import WahaQuota from './WahaQuota.svelte'
   import WahaControls from './WahaControls.svelte'
   import { onMount } from 'svelte'
   import contact, { formatName, type Channel, type Contact, type Organization } from '@hcengineering/contact'
@@ -345,7 +346,7 @@
       {/if}
     {:else if tab === 'number'}
       <AutomaticReplySettings />
-      {#if connection?.connected && connection.provider === 'waha'}<WahaLabels />{/if}
+      {#if connection?.connected && connection.provider === 'waha'}<WahaQuota /><WahaLabels />{/if}
       {#key connectionVersion}<Connect standalone on:close={refreshConnection} />{/key}
       {#if connection?.connected || connection?.phoneNumberId || connection?.status === 'SCAN_QR_CODE'}
         {#if confirmUnlink}

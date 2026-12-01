@@ -16,6 +16,7 @@
 
 -->
 <script lang="ts">
+  import WahaQuota from './WahaQuota.svelte'
   import WahaControls from './WahaControls.svelte'
   import { WorkSurface } from '@hcengineering/ui'
   import contact, { type Channel } from '@hcengineering/contact'
@@ -78,6 +79,7 @@
   let templateKey = ''
   let parameters: string[] = []
   let draft = ''
+  let quotaBlocked = false
   let editingPrevious = ''
   let activeMessage: MessageDraft | undefined
   let composerInput: HTMLTextAreaElement
@@ -172,7 +174,7 @@
 
   // Auraplex: both the picker and drag/drop use the authenticated binary attachment endpoint.
   async function upload (file?: File): Promise<void> {
-    if (file === undefined || busy || activeMessage !== undefined || connection?.provider !== 'waha' || !connection.connected) return
+    if (file === undefined || busy || quotaBlocked || activeMessage !== undefined || connection?.provider !== 'waha' || !connection.connected) return
     attachmentError = false
     attachmentTooLarge = file.size > (connection.mediaLimitMb ?? 20) * 1024 * 1024
     if (attachmentTooLarge) return
@@ -189,7 +191,7 @@
   }
 
   async function send (): Promise<void> {
-    if (busy) return
+    if (busy || (quotaBlocked && activeMessage?.action !== 'edit')) return
     // Outside the 24 hour window Meta only accepts approved templates.
     const template = windowOpen ? undefined : selected
     if (template === undefined) {
@@ -326,6 +328,9 @@
   {#if attachmentError}<p class="error" role="alert"><Label label={whatsapp.string.Failed} /></p>{/if}
   <div class="composer" class:embedded on:dragover|preventDefault
     on:drop|preventDefault={(event) => upload(event.dataTransfer?.files[0])}>
+    {#if connection?.provider === 'waha' && connection.connected}
+      <WahaQuota channel={channel._id} bind:blocked={quotaBlocked} />
+    {/if}
     {#if attachmentTooLarge}<p class="error" role="alert">
       <Label label={whatsapp.string.WahaLimitError} params={{ limit: connection?.mediaLimitMb ?? 20 }} />
     </p>{/if}
@@ -343,7 +348,7 @@
         </div>
       {/if}
       <div class="compose-row">
-        {#if connection?.provider === 'waha' && connection.connected && activeMessage === undefined}
+        {#if connection?.provider === 'waha' && connection.connected && activeMessage === undefined && !quotaBlocked}
           <input type="file" hidden bind:this={fileInput} on:change={(event) => upload(event.currentTarget.files?.[0])} />
           <button type="button" class="work-surface-button waha-icon" disabled={busy} on:click={() => fileInput?.click()}>
             <IconAttachment size="small" /><span class="waha-sr-only"><Label label={whatsapp.string.AddWahaAttachment} /></span>
@@ -405,7 +410,7 @@
     {#if error !== undefined}<p class="error" role="alert"><Label label={error} /></p>{/if}
     {#if connection?.connected === true}
     <div class="actions">
-      {#if embedded && connection?.provider === 'waha' && activeMessage === undefined}
+      {#if embedded && connection?.provider === 'waha' && activeMessage === undefined && !quotaBlocked}
         <WahaSendMenu scope={{ channel: channel._id }} {engine} />
       {/if}
       <Button
@@ -413,6 +418,7 @@
         kind="primary"
         loading={busy}
         disabled={busy ||
+          (quotaBlocked && activeMessage?.action !== 'edit') ||
           !loaded ||
           connection?.connected !== true ||
           (windowOpen ? draft.trim() === '' || draft.length > 4096 : !templateReady)}

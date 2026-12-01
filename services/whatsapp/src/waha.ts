@@ -41,11 +41,18 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     return response
   }
 
-  async feature<T = unknown> (path: string, method = 'GET', body?: unknown): Promise<T> {
+  async feature<T = unknown> (path: string, method = 'GET', body?: unknown, missingUnsupported = false): Promise<T> {
     const response = await this.call(path, method, body)
-    if (response.status === 501 || response.status === 405) throw new FeatureError(422, 'Unsupported')
+    if (response.status === 501 || response.status === 405 || (missingUnsupported && response.status === 404)) throw new FeatureError(422, 'Unsupported')
     if (!response.ok) throw new FeatureError(response.status === 429 ? 429 : 409, response.status === 429 ? 'TooFast' : 'Failed')
     return await response.json().catch(() => ({})) as T
+  }
+
+  async optionalFeature<T> (path: string): Promise<T | undefined> {
+    try { return await this.feature<T>(path, 'GET', undefined, true) } catch (err) {
+      if (err instanceof FeatureError && err.code === 'Unsupported') return undefined
+      throw err
+    }
   }
 
   async createSessionKey (session: string, controlOnly = false): Promise<{ id: string, key: string }> {

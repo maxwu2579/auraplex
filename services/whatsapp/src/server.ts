@@ -30,6 +30,7 @@ import { publicSettings, runtimeConfig } from './serviceSettings'
 import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
 import { WahaClient, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
 import { readWahaDisplay, type GroupMessageDisplay } from './wahaDisplay'
+import { withinNewChatQuota } from './wahaQuota'
 import { acceptPollVote, registerWahaWorkspace, type CheckableCard } from './wahaWorkspace'
 import { denied, FeatureError, Pacing, phoneNumber } from './wahaFeatures'
 import { parseWebhook, verifySignature, verifyChallenge, type WebhookBatch } from './webhook'
@@ -425,6 +426,8 @@ export function createApp (
       if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: !write })).value !== true) return denied()
     } finally { await client.close() }
     return { entry, workspace, settings: await workspaceConfig(workspace),
+      audit: async (action) => await receiver?.auditAccess(workspace, res.locals.actor,
+        'WAHA ' + action + ' · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4)),
       checkCard: async (id, check) => {
         const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
         const client = await createClient(endpoint, res.locals.token, undefined, 5000)
@@ -668,7 +671,8 @@ export function createApp (
         async (scoped) => {
           const api = new WahaClient(scoped, request)
           if (group && !(await api.groups(session)).some((entry) => entry.id === phone)) return undefined
-          return await api.sendMedia(session, phone, req.body, mime, filename, caption)
+          return await withinNewChatQuota(new WahaClient(settings, request), api, session, group ? phone : phone + '@c.us',
+            async () => await api.sendMedia(session, phone, req.body, mime, filename, caption))
         })
       if (id === undefined) { res.sendStatus(403); return }
       if (group) { res.json({ sent: true }); return }
@@ -678,7 +682,7 @@ export function createApp (
         timestamp: Date.now(), content: caption || mediaPlaceholder(mime), mediaAvailable: stored
       })
       res.json({ sent: true })
-    })().catch(() => res.status(503).json({ code: 'Failed' }))
+    })().catch((err) => err instanceof FeatureError ? res.status(err.status).json({ code: err.code }) : res.status(503).json({ code: 'Failed' }))
   })
 
   app.post('/api/history/retry', (_req, res) => {
