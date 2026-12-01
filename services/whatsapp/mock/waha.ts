@@ -57,6 +57,9 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
   const path = url.pathname
   const parts = path.split('/')
   const method = req.method
+  if (method === 'GET' && supplied === key && ['/health', '/ping', '/api/server/status'].includes(path)) {
+    json(res, 200, path === '/health' ? { status: 'ok' } : path === '/ping' ? { message: 'pong' } : { uptime: process.uptime() * 1000 }); return
+  }
   if (path === '/api/server/version' && method === 'GET' && supplied === key) {
     json(res, 200, { version: 'mock', engine: process.env.MOCK_WAHA_ENGINE ?? 'MOCK' }); return
   }

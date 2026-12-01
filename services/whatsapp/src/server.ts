@@ -30,6 +30,7 @@ import { publicSettings, runtimeConfig } from './serviceSettings'
 import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
 import { WahaClient, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
 import { readWahaDisplay, type GroupMessageDisplay } from './wahaDisplay'
+import { registerWahaAdmin } from './wahaAdmin'
 import { withinNewChatQuota } from './wahaQuota'
 import { acceptPollVote, registerWahaWorkspace, type CheckableCard } from './wahaWorkspace'
 import { denied, FeatureError, Pacing, phoneNumber } from './wahaFeatures'
@@ -267,6 +268,9 @@ export function createApp (
       res.status(503).json({ code: 'Unavailable' })
     })
   })
+
+  registerWahaAdmin({ app, store, request, workspaceConfig,
+    audit: async (res, action) => await receiver?.auditAccess(res.locals.workspace, res.locals.actor, action) })
 
   // Auraplex: account-service secrets are never read using the browser's credentials.
   app.get('/api/service-settings', (_req, res) => {

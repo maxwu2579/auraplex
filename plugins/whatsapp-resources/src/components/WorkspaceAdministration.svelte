@@ -9,6 +9,7 @@
   import { onMount } from 'svelte'
   import AutomaticReplySettings from './AutomaticReplySettings.svelte'
   import Groups from './Groups.svelte'
+  import WahaServiceStatus from './WahaServiceStatus.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import { request } from '../api'
 
@@ -226,6 +227,7 @@
       {#if allowed}<Button label={s.Supervision} selected={section === 'supervision'} on:click={() => { void open('supervision') }} />{/if}
     </div>
     {#if section === 'settings' && settings !== undefined}
+      <WahaServiceStatus />
       <button type="button" class="part" on:click={() => { part('waha') }}><span>{openParts.has('waha') ? '▾' : '▸'}</span> WhatsApp (WAHA)</button>
       {#if openParts.has('waha')}<form class="work-panel" on:submit|preventDefault={() => save({ ...(url.trim() ? { wahaUrl: url.trim() } : {}), blockPolicy, mediaLimitMb: limit, historyDays: days, supervisors: [...supervisors], ...(key === '' ? {} : { wahaApiKey: key }) })}>
         <label><Label label={s.WahaAddress} /><input type="url" bind:value={url}

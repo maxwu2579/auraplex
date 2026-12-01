@@ -108,8 +108,8 @@ export class ConnectionStore {
     return entries.find((entry) => entry.socialId === socialId)
   }
 
-  async list (): Promise<Integration[]> {
-    return await this.account.listIntegrations({ kind: whatsappIntegrationKind })
+  async list (workspaceUuid?: WorkspaceUuid): Promise<Integration[]> {
+    return await this.account.listIntegrations({ kind: whatsappIntegrationKind, workspaceUuid })
   }
 
   async accessToken (integration: Integration): Promise<string | undefined> {
