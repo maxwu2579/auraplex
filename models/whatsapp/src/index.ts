@@ -14,7 +14,7 @@
 //
 
 import { AccountRole, type Class, type Doc, type Domain, type Ref, IndexKind } from '@hcengineering/core'
-import { type Builder, Model, Prop, TypeAccountUuid, TypeString, TypeTimestamp, Index, Hidden } from '@hcengineering/model'
+import { type Builder, Model, Prop, TypeAccountUuid, TypeBoolean, TypeString, TypeTimestamp, Index, Hidden } from '@hcengineering/model'
 import core, { TAttachedDoc } from '@hcengineering/model-core'
 import setting from '@hcengineering/setting'
 import contact from '@hcengineering/contact'
@@ -36,13 +36,27 @@ export class TWhatsappMessage extends TAttachedDoc implements WhatsappMessage {
   @Hidden() automatic?: boolean
   @Hidden() mediaAvailable?: boolean
   @Hidden() mediaDeferred?: boolean
-  @Hidden() quote?: string
-  @Hidden() reaction?: string
-  @Hidden() starred?: boolean
-  @Hidden() pinnedUntil?: number
-  @Hidden() pinnedOn?: number
-  @Hidden() poll?: boolean
-  @Hidden() revoked?: boolean
+  @Prop(TypeString(), whatsapp.string.Message)
+  @Hidden()
+    quote?: string
+  @Prop(TypeString(), whatsapp.string.Message)
+  @Hidden()
+    reaction?: string
+  @Prop(TypeBoolean(), whatsapp.string.Message)
+  @Hidden()
+    starred?: boolean
+  @Prop(TypeTimestamp(), whatsapp.string.Message)
+  @Hidden()
+    pinnedUntil?: number
+  @Prop(TypeTimestamp(), whatsapp.string.Message)
+  @Hidden()
+    pinnedOn?: number
+  @Prop(TypeBoolean(), whatsapp.string.Message)
+  @Hidden()
+    poll?: boolean
+  @Prop(TypeBoolean(), whatsapp.string.Message)
+  @Hidden()
+    revoked?: boolean
 
   @Prop(TypeString(), whatsapp.string.Direction)
     direction!: WhatsappMessage['direction']

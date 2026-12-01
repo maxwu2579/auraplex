@@ -13,7 +13,7 @@
 // limitations under the License.
 //
 
-import platform, { type Plugin, addLocation, addStringsLoader, platformId } from '@hcengineering/platform'
+import platform, { type Plugin, addLocation, addStringsLoader, platformId, translate } from '@hcengineering/platform'
 
 import { activityId } from '@hcengineering/activity'
 import aiBot, { aiBotId } from '@hcengineering/ai-bot'
@@ -448,6 +448,8 @@ export async function configurePlatform() {
     }
   })
   configureI18n()
+  // Inbox notifications may arrive before the WhatsApp application is opened.
+  await Promise.all(['zh', 'en'].map((language) => translate(whatsapp.string.NewMessage, {}, language, true)))
 
   const config: Config = await loadServerConfig(configs[clientType ?? ''] ?? '/config.json')
   const branding: BrandingMap =

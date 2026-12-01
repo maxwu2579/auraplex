@@ -166,7 +166,8 @@ export function registerWahaWorkspace (
           case 'reply': {
             const original = await message()
             const text = field(input.text, 4096)
-            const quote = original.body?.trim().slice(0, 240) || (original.hasMedia === true ? '📎' : '…')
+            const originalText = typeof original.body === 'string' ? original.body.trim().slice(0, 240) : ''
+            const quote = originalText || (original.hasMedia === true ? '📎' : '…')
             return await send('/api/sendText', { ...args, text, reply_to: original.id }, text, { quote })
           }
           case 'reaction': {

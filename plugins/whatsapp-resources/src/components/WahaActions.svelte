@@ -12,8 +12,7 @@
   export let id: string | undefined = undefined
   export let engine = ''
   export let initialAction = ''
-  const dispatch = createEventDispatcher<{ applied: void }>()
-  let open = initialAction !== ''
+  const dispatch = createEventDispatcher<{ applied: void, close: true }>()
   let action = ''
   let text = ''
   let address = ''
@@ -55,7 +54,6 @@
   }
   let at = ''
   let destination = ''
-  let results: Array<{ option: string, count: number }> = []
   let message = ''
   let busy = false
   let channels: Channel[] = []
@@ -65,8 +63,8 @@
   const peopleQuery = createQuery()
 
   $: L = (zh: string, en: string): string => $languageStore === 'zh' ? zh : en
-  $: if (open) channelQuery.query(contact.class.Channel, {}, (rows) => { channels = rows })
-  $: if (open && channels.length > 0) peopleQuery.query(contact.class.Contact, {
+  $: if (action === 'contact' || action === 'forward') channelQuery.query(contact.class.Channel, {}, (rows) => { channels = rows })
+  $: if ((action === 'contact' || action === 'forward') && channels.length > 0) peopleQuery.query(contact.class.Contact, {
     _id: { $in: channels.map((row) => row.attachedTo as Contact['_id']) }
   }, (rows) => { people = rows })
   $: choices = Object.fromEntries(people.map((person) => [person._id, formatName(person.name)]))
@@ -107,18 +105,15 @@
     message = ''
     try {
       const row = channels.find((item) => item._id === destination)
-      const result = await request<{ results?: typeof results }>('workspace-feature', 'POST', {
+      await request('workspace-feature', 'POST', {
         ...scope, id, op: action, text: action === 'contact' ? choices[row?.attachedTo ?? ''] ?? row?.value : text,
         destination: destination.startsWith('group:') ? undefined : destination,
         destinationGroup: destination.startsWith('group:') ? destination.slice(6) : undefined,
         phone: row?.value, latitude, longitude, address, at: at !== '' ? new Date(at).valueOf() : 0,
-        options: address.split('\n').map((item) => item.trim()).filter(Boolean),
-        enabled: !['unstar', 'unpin'].includes(text)
+        options: address.split('\n').map((item) => item.trim()).filter(Boolean)
       })
-      results = result.results ?? []
-      message = L('已完成', 'Done')
-      action = ''
       dispatch('applied')
+      dispatch('close', true)
     } catch {
       message = L('暂时无法完成，请检查账号、消息或发送间隔。', 'Could not complete the action. Check the account, message, or sending interval.')
     } finally { busy = false }
@@ -136,20 +131,15 @@
 <WahaControls>
 <div class="actions">
   {#if !initialAction}
-    <button class="work-surface-button" type="button" aria-expanded={open} on:click={() => { open = !open }}>
-      {L('更多发送方式', 'More message types')}
-    </button>
+    <div class="buttons">
+      {#each actions as [key, label] (key)}
+        <span title={!allowed(key, engine) ? unsupportedText : undefined}>
+          <button class="work-surface-button" type="button" disabled={!allowed(key, engine) || busy}
+            aria-pressed={action === key} on:click={() => choose(key)}>{label}</button>
+        </span>
+      {/each}
+    </div>
   {/if}
-  {#if open}
-    {#if !initialAction}
-      <div class="buttons">
-        {#each actions as [key, label] (key)}
-          <span title={!allowed(key, engine) ? unsupportedText : undefined}>
-            <button class="work-surface-button" type="button" disabled={!allowed(key, engine)} on:click={() => choose(key)}>{label}</button>
-          </span>
-        {/each}
-      </div>
-    {/if}
     {#if action !== '' && action !== 'pollResults'}
       <div class="fields">
         {#if ['poll', 'event'].includes(action)}
@@ -191,11 +181,10 @@
           </div>
           {#if locationError}<p role="status">{locationError}</p>{/if}
         {/if}
-        <button class="work-surface-button" type="button" disabled={busy || locating || (action === 'location' && !locationReady)} on:click={submit}>{L('确认', 'Confirm')}</button>
+        <button class="work-surface-button work-surface-primary" type="button" disabled={busy || locating || (action === 'location' && !locationReady)} on:click={submit}>{L('确认', 'Confirm')}</button>
       </div>
     {/if}
-    {#if message}<p role="status">{message}</p>{/if}
-  {/if}
+    {#if message}<p role="alert">{message}</p>{/if}
 </div>
 </WahaControls>
 
@@ -204,9 +193,6 @@
   .fields { display: grid; gap: .3rem; margin-top: .3rem; }
   label { display: grid; gap: .25rem; }
   .coordinates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-  button, input, select, textarea {
-    border: 1px solid var(--theme-control-border); color: var(--theme-text);
-    background: var(--theme-surface); border-radius: .3rem; padding: .3rem;
-  }
-  button:disabled { opacity: .55; }
+  .buttons button[aria-pressed='true'] { background: var(--theme-active-surface); color: var(--theme-accent); }
+  [role='alert'] { color: var(--theme-danger); }
 </style>

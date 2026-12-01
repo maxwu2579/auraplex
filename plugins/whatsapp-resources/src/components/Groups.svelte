@@ -1,17 +1,16 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
   import WahaControls from './WahaControls.svelte'
-  import { WorkSurface } from '@hcengineering/ui'
   import whatsapp, { type WhatsappMessageDisplay } from '@hcengineering/whatsapp'
-  import { onMount } from 'svelte'
-  import { Label, languageStore } from '@hcengineering/ui'
+  import { onMount, tick } from 'svelte'
+  import { IconAttachment, Label, WorkSurface, languageStore } from '@hcengineering/ui'
   import WahaGroupManagement from './WahaGroupManagement.svelte'
   import WahaMessageDetails from './WahaMessageDetails.svelte'
   import WahaMessageTrigger from './WahaMessageTrigger.svelte'
   import { newestPin, quotePreview, revokedPlaceholder, type MessageDraft } from '../messageActions'
-  import { tick } from 'svelte'
-  import WahaActions from './WahaActions.svelte'
+  import WahaSendMenu from './WahaSendMenu.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
+  import VoiceInput from './VoiceInput.svelte'
   import { request, sendWahaAttachment } from '../api'
 
   export let supervisor = false
@@ -37,6 +36,7 @@
   let editingPrevious = ''
   let activeMessage: MessageDraft | undefined
   let composerInput: HTMLTextAreaElement
+  let fileInput: HTMLInputElement
 
   async function compose (value: MessageDraft): Promise<void> {
     cancelCompose()
@@ -164,14 +164,26 @@
             aria-label={$languageStore === 'zh' ? '取消' : 'Cancel'} on:click={cancelCompose}>×</button>
         </div>
       {/if}
-        <label><Label label={s.Reply} /><textarea class="waha-field" bind:this={composerInput} bind:value={text} maxlength="4096" /></label>
-        <label><Label label={s.AddWahaAttachment} /><input type="file" disabled={busy || activeMessage !== undefined} on:change={(event) => {
-          const file = event.currentTarget.files?.[0]
-          if (file) void send(file)
-        }} /></label>
-        <button class="work-surface-button" disabled={busy}><Label label={s.Send} /></button>
+        <label for="waha-group-composer"><Label label={s.Reply} /></label>
+        <div class="compose-row">
+          {#if activeMessage === undefined}
+            <input type="file" hidden bind:this={fileInput} on:change={(event) => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              if (file !== undefined) void send(file)
+            }} />
+            <button type="button" class="work-surface-button waha-icon" disabled={busy} on:click={() => fileInput?.click()}>
+              <IconAttachment size="small" /><span class="waha-sr-only"><Label label={s.AddWahaAttachment} /></span>
+            </button>
+            <VoiceInput disabled={busy} on:file={(event) => send(event.detail)} />
+          {/if}
+          <textarea id="waha-group-composer" class="waha-field" bind:this={composerInput} bind:value={text} maxlength="4096" disabled={busy} />
+        </div>
+        <div class="group-compose-actions">
+          {#if standalone && activeMessage === undefined}<WahaSendMenu scope={{ group }} {engine} on:applied={loadMessages} />{/if}
+          <button class="work-surface-button work-surface-primary" disabled={busy || !text.trim()}><Label label={activeMessage?.action === 'edit' ? s.Save : s.Send} /></button>
+        </div>
       </form>
-      {#if standalone}<WahaActions scope={{ group }} {engine} on:applied={loadMessages} />{/if}
     {/if}
   {/if}
 </section>
@@ -181,8 +193,10 @@
   .groups { padding: .6rem 1.4rem; color: var(--theme-caption-color); }
   ol { max-height: 24rem; overflow: auto; }
   form, label { display: grid; gap: .4rem; }
-  button, select, textarea { color: var(--theme-caption-color); background: var(--theme-button-default);
-    border: 1px solid var(--theme-divider-color); border-radius: .35rem; padding: .4rem; }
+  .compose-row { display: flex; align-items: center; gap: .45rem; }
+  .compose-row textarea { flex: 1; min-width: 0; resize: vertical; }
+  .groups > select { margin-inline-end: .35rem; }
+  .group-compose-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; }
   .compose-context { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem .55rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
   .compose-context span { overflow-wrap: anywhere; }
   .pinned { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; padding: .5rem .75rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }

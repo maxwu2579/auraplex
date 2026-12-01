@@ -82,11 +82,18 @@
   // Auraplex: some server-made popups carry fixed English text; show them in the user's language.
   const knownTexts: Record<string, IntlString> = {
     'Action Item': 'time:string:ToDo' as IntlString,
-    'Approve request': 'process:string:ApproveRequest' as IntlString
+    'Approve request': 'process:string:ApproveRequest' as IntlString,
+    'whatsapp:string:NewMessage': 'whatsapp:string:NewMessage' as IntlString
   }
   async function localize (text: string): Promise<string> {
     const id = knownTexts[text]
-    return id === undefined ? text : await translate(id, {}, get(languageStore))
+    if (id === undefined) return text
+    const language = get(languageStore)
+    const label = await translate(id, {}, language)
+    if (label === id && id === 'whatsapp:string:NewMessage') {
+      return language === 'zh' ? '新的 WhatsApp 消息' : 'New WhatsApp message'
+    }
+    return label
   }
 
   async function notify (value: BrowserNotification): Promise<void> {

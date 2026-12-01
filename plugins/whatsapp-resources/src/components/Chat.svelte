@@ -38,7 +38,7 @@
   import WahaMessageTrigger from './WahaMessageTrigger.svelte'
   import { newestPin, quotePreview, revokedPlaceholder, type MessageDraft } from '../messageActions'
   import { tick } from 'svelte'
-  import WahaActions from './WahaActions.svelte'
+  import WahaSendMenu from './WahaSendMenu.svelte'
   import { request } from '../api'
   import { languageStore } from '@hcengineering/ui'
   import EmbeddedThread from './EmbeddedThread.svelte'
@@ -405,6 +405,9 @@
     {#if error !== undefined}<p class="error" role="alert"><Label label={error} /></p>{/if}
     {#if connection?.connected === true}
     <div class="actions">
+      {#if embedded && connection?.provider === 'waha' && activeMessage === undefined}
+        <WahaSendMenu scope={{ channel: channel._id }} {engine} />
+      {/if}
       <Button
         label={activeMessage?.action === 'edit' ? whatsapp.string.Save : whatsapp.string.Send}
         kind="primary"
@@ -417,7 +420,6 @@
       />
     </div>
     {/if}
-    {#if embedded && connection?.provider === 'waha'}<WahaActions scope={{ channel: channel._id }} {engine} />{/if}
   </div>
 </svelte:component>
 </WahaControls>
@@ -488,6 +490,8 @@
   .actions {
     display: flex;
     justify-content: flex-end;
+    gap: .5rem;
+    flex-wrap: wrap;
     margin-top: 0.5rem;
   }
   .tag {
