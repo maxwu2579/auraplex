@@ -30,10 +30,11 @@ import { publicSettings, runtimeConfig } from './serviceSettings'
 import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
 import { WahaClient, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
 import { readWahaDisplay, type GroupMessageDisplay } from './wahaDisplay'
-import { registerWahaAdmin } from './wahaAdmin'
+import { canScreenshot, wahaFailure, registerWahaAdmin } from './wahaAdmin'
+import { withWahaKey } from './wahaProfile'
 import { withinNewChatQuota } from './wahaQuota'
 import { acceptPollVote, registerWahaWorkspace, type CheckableCard } from './wahaWorkspace'
-import { denied, FeatureError, Pacing, phoneNumber } from './wahaFeatures'
+import { denied, FeatureError, Pacing, phoneNumber, supports, unsupported, wahaEngine } from './wahaFeatures'
 import { parseWebhook, verifySignature, verifyChallenge, type WebhookBatch } from './webhook'
 
 export function createApp (
@@ -601,6 +602,7 @@ export function createApp (
       provider: 'waha', connected: status === 'WORKING' && !!phone,
       status, historyState: integration?.data?.wahaHistoryState, historyCount: integration?.data?.wahaHistoryCount,
       mediaLimitMb: settings.mediaLimitMb ?? 20, phoneNumberId: phone, displayPhone: phone === undefined ? undefined : '•••• ' + phone.slice(-4),
+      screenshotAvailable: withQr && canScreenshot(status) ? supports(await wahaEngine(waha, session), 'screenshot') : undefined,
       qr: withQr && status === 'SCAN_QR_CODE' ? await waha.qr(session) : undefined
     }
   }
@@ -736,6 +738,29 @@ export function createApp (
       if (err instanceof FeatureError) res.status(err.status).json({ code: err.code })
       else res.status(503).json({ code: 'Unavailable' })
     })
+  })
+
+  const screenshotRate = new Pacing()
+  app.get('/api/waha-screenshot', (req, res) => {
+    void (async () => {
+      if (!waha || !receiver || Object.keys(req.query).length > 0) return denied()
+      const workspace = res.locals.workspace as WorkspaceUuid
+      const entry = await store.get(workspace, res.locals.socialId)
+      const session = sessionName(workspace, res.locals.socialId)
+      if (entry?.data?.wahaSession !== session || !await receiver.ownsIntegration(entry, res.locals.actor)) return denied()
+      const client = await createClient(await getTransactorEndpoint(res.locals.token, 'internal', 5000), res.locals.token, undefined, 5000)
+      try { if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: true })).value !== true) return denied() }
+      finally { await client.close() }
+      const settings = await workspaceConfig(workspace)
+      const api = new WahaClient(settings, request)
+      if (!canScreenshot((await api.status(session))?.status)) return denied()
+      if (!supports(await wahaEngine(api, session), 'screenshot')) return unsupported()
+      screenshotRate.reserve(session, 10_000)
+      const image = await withWahaKey(settings, request, session, 'read', async (scoped) => await scoped.screenshot(session))
+      if (!canScreenshot((await api.status(session))?.status)) return denied()
+      await receiver.auditAccess(workspace, res.locals.actor, 'viewed own WhatsApp session screenshot · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4))
+      res.json({ image })
+    })().catch((err) => wahaFailure(res, err))
   })
 
   app.get('/api/qr', (_req, res) => {

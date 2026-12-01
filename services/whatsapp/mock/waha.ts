@@ -100,6 +100,14 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     else phones.add(body.contactId)
     json(res, 200, {}); return
   }
+  if (path === '/api/screenshot' && method === 'GET') {
+    const session = url.searchParams.get('session') ?? ''
+    const value = sessions.get(session)
+    if (value === undefined || (scoped !== undefined && (!scoped.read || scoped.session !== session)) || value.status === 'WORKING') {
+      json(res, 403, {}); return
+    }
+    res.writeHead(200, { 'Content-Type': 'image/png' }).end(png); return
+  }
   const pathSession = sessions.get(parts[2])
   if (pathSession !== undefined && scoped?.control === true && scoped.session === pathSession.name && parts[3] === 'auth' && parts[4] === 'request-code' && method === 'POST') {
     const body = await read(req)

@@ -26,6 +26,7 @@ export interface ConnectionState {
   historyCount?: number
   mediaLimitMb?: number
   qr?: string
+  screenshotAvailable?: boolean
   displayPhone?: string
   connected: boolean
   phoneNumberId?: string

@@ -55,6 +55,33 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     }
   }
 
+  async screenshot (session: string): Promise<string> {
+    const response = await this.call('/api/screenshot?' + new URLSearchParams({ session }))
+    if ([404, 405, 501].includes(response.status)) throw new FeatureError(422, 'Unsupported')
+    const mime = response.headers.get('content-type')?.split(';')[0]
+    if (!response.ok || response.body === null || !['image/png', 'image/jpeg'].includes(mime ?? '')) {
+      await response.body?.cancel()
+      throw new FeatureError(409, 'Failed')
+    }
+    const reader = response.body.getReader()
+    let size = 0
+    const chunks: Uint8Array[] = []
+    try {
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        size += value.byteLength
+        if (size > 4 * 1024 * 1024) throw new FeatureError(413, 'Failed')
+        chunks.push(value)
+      }
+    } finally { await reader.cancel().catch(() => {}) }
+    const bytes = Buffer.concat(chunks)
+    if (mime === 'image/png' ? bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' : bytes.subarray(0, 3).toString('hex') !== 'ffd8ff') {
+      throw new FeatureError(409, 'Failed')
+    }
+    return 'data:' + mime + ';base64,' + bytes.toString('base64')
+  }
+
   async createSessionKey (session: string, access: boolean | 'setting' | 'read' = false): Promise<{ id: string, key: string }> {
     const result = await this.call('/api/keys', 'POST', {
       session, isAdmin: false, isActive: true,

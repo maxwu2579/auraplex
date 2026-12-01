@@ -32,6 +32,10 @@ export function safeSessionStatus (status: unknown): string {
   return ['WORKING', 'SCAN_QR_CODE', 'STARTING', 'STOPPED', 'FAILED', 'PASSKEY_CONFIRMATION_REQUIRED'].includes(value) ? value : 'UNKNOWN'
 }
 
+export function canScreenshot (status: unknown): boolean {
+  return ['SCAN_QR_CODE', 'STARTING', 'FAILED', 'STOPPED', 'PASSKEY_CONFIRMATION_REQUIRED'].includes(String(status))
+}
+
 export function maskedPhone (phone: unknown): string | undefined {
   return typeof phone === 'string' && /^\d{5,20}$/.test(phone) ? '•••• ' + phone.slice(-4) : undefined
 }

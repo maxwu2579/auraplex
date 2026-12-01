@@ -55,12 +55,31 @@
     }
   }
 
+  let screenshot: string | undefined
+  let screenshotBusy = false
+  let screenshotFailure = false
+  let screenshotUnsupported = false
   let pair = false
   let number = ''
   let pairCode = ''
   let pairFailure = false
   $: L = (zh: string, en: string): string => $languageStore === 'zh' ? zh : en
-  $: if (state?.connected) pairCode = ''
+  $: if (state?.connected || state?.screenshotAvailable === undefined) {
+    screenshot = undefined
+    screenshotFailure = false
+  }
+
+  async function viewScreenshot (): Promise<void> {
+    if (screenshotBusy || state?.connected || state?.screenshotAvailable !== true || screenshotUnsupported) return
+    if (screenshot !== undefined) { screenshot = undefined; return }
+    screenshotFailure = false
+    screenshotBusy = true
+    try { screenshot = (await request<{ image: string }>('waha-screenshot')).image }
+    catch (err) {
+      if (err instanceof ConnectionError && err.code === 'Unsupported') screenshotUnsupported = true
+      else screenshotFailure = true
+    } finally { screenshotBusy = false }
+  }
   async function requestCode (): Promise<void> {
     busy = true
     pairFailure = false
@@ -138,6 +157,15 @@
       <p role="status"><Label label={whatsapp.string.WahaWaiting} /></p>
     {:else if state.status}
       <p role="status"><Label label={whatsapp.string.WahaDisconnected} /></p>
+    {/if}
+    {#if standalone && !state.connected && state.screenshotAvailable !== undefined}
+      <button type="button" class="work-surface-button" disabled={screenshotBusy || screenshotUnsupported || !state.screenshotAvailable}
+        title={screenshotUnsupported || !state.screenshotAvailable ? L('当前 WhatsApp 服务不支持', 'Unavailable on this WhatsApp service') : undefined}
+        aria-expanded={screenshot !== undefined} on:click={viewScreenshot}>
+        {screenshot === undefined ? L('看 WhatsApp 那边的画面', 'View the WhatsApp session screen') : L('隐藏画面', 'Hide the screen')}
+      </button>
+      {#if screenshot}<img class="session-screen" src={screenshot} alt={L('自己的 WhatsApp 会话画面', 'Your WhatsApp session screen')} />{/if}
+      {#if screenshotFailure}<p class="error" role="status">{L('暂时看不到画面，请稍后再试。', 'Could not view the screen. Try again later.')}</p>{/if}
     {/if}
     {#if standalone && !state.connected && state.status !== 'UNCONFIGURED'}
       <button class="work-surface-button" type="button" aria-expanded={pair} on:click={() => { pair = !pair; pairCode = '' }}>{L('用验证码配对', 'Pair with a code')}</button>
@@ -223,6 +251,7 @@
 
 <style>
   .pair-code { display: block; margin-block: .6rem; font-size: 1.8rem; letter-spacing: .14em; color: var(--theme-heading); }
+  .session-screen { display: block; max-width: 100%; max-height: 24rem; object-fit: contain; margin-top: .6rem; }
   .waha-qr { width: min(16rem, 100%); height: auto; }
   .whatsapp-connect {
     width: min(28rem, 90vw);
