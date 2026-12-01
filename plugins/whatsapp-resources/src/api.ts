@@ -37,7 +37,7 @@ export interface ConnectionState {
 }
 
 export class ConnectionError extends Error {
-  constructor (readonly label: IntlString) {
+  constructor (readonly label: IntlString, readonly code?: string) {
     super('WhatsApp connection failed')
   }
 }
@@ -72,7 +72,7 @@ export async function request<T> (path: string, method = 'GET', body?: object): 
       NotConnected: whatsapp.string.ConnectionRequired,
       TemplatesFailed: whatsapp.string.TemplatesFailed
     }
-    throw new ConnectionError(labels[result.code] ?? whatsapp.string.Failed)
+    throw new ConnectionError(labels[result.code] ?? whatsapp.string.Failed, typeof result.code === 'string' ? result.code : undefined)
   }
   return result as T
 }

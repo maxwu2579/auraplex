@@ -13,6 +13,7 @@ const keys = new Map<string, { id: string, key: string, session: string, control
 const labelsBySession = new Map<string, Map<string, { id: string, name: string, color: number, type: number }>>()
 const chatLabels = new Map<string, string[]>()
 const groupState = new Map<string, { subject: string, description: string, members: Array<{ id: string, role: string }>, settings: Record<string, boolean>, applicants: string[], invite: string }>()
+const blockedBySession = new Map<string, Set<string>>()
 const history = new Map<string, Array<Record<string, any>>>()
 const files = new Map<string, { session: string, bytes: Buffer, type: string }>()
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW6kAAAAASUVORK5CYII=', 'base64')
@@ -85,6 +86,15 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     const end = Math.floor(Date.now() / 1000) + 3600
     json(res, 200, parts[4] === 'capping' ? { totalQuota: 10, usedQuota: Number(process.env.MOCK_WAHA_QUOTA_USED ?? '0'), cycleEnd: end }
       : { isActive: process.env.MOCK_WAHA_TIMELOCK === '1', timeEnforcementEnds: end }); return
+  }
+  if (['/api/contacts/block', '/api/contacts/unblock'].includes(path) && method === 'POST') {
+    const body = await read(req)
+    if (!sessions.has(body.session) || (scoped !== undefined && scoped.session !== body.session)) { json(res, 403, {}); return }
+    const phones = blockedBySession.get(body.session) ?? new Set<string>()
+    blockedBySession.set(body.session, phones)
+    if (path.endsWith('/unblock')) phones.delete(body.contactId)
+    else phones.add(body.contactId)
+    json(res, 200, {}); return
   }
   const pathSession = sessions.get(parts[2])
   if (pathSession !== undefined && scoped?.control === true && scoped.session === pathSession.name && parts[3] === 'auth' && parts[4] === 'request-code' && method === 'POST') {

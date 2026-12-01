@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import WahaBlocks from './WahaBlocks.svelte'
   import WahaQuota from './WahaQuota.svelte'
   import WahaControls from './WahaControls.svelte'
   import { onMount } from 'svelte'
@@ -45,6 +46,7 @@
   let selected = ''
   let archivedOnly = false
   let archived = new Set<string>()
+  let blockedPhones = new Set<string>()
   let manuallyUnread = new Set<string>()
   let menu = ''
   let engine = ''
@@ -65,6 +67,8 @@
       archived = new Set(state.archived)
       manuallyUnread = new Set(state.unread)
     }
+    const blocks = await request<{ blocked: string[] }>('workspace-feature', 'POST', { op: 'blockState' }).catch(() => undefined)
+    blockedPhones = new Set(blocks?.blocked ?? [])
     const list = await request<{ labels: { enabled: boolean, labels: typeof phoneLabels } }>('workspace-feature', 'POST', { op: 'labels', action: 'status' }).catch(() => undefined)
     phoneLabels = list?.labels.enabled === true ? list.labels.labels : []
     if (!phoneLabels.some((label) => label.id === phoneLabel)) phoneLabel = ''
@@ -275,6 +279,7 @@
             {#each visible as row (row.channel)}
               <div class="conversation-row">
               <button class="work-surface-button" aria-pressed={selected === row.channel} on:click={() => read(row.channel)}>
+                {#if blockedPhones.has(row.phone.replace(/[^0-9]/g, ''))}<span class="work-surface-tag">{L('已拉黑', 'Blocked')}</span>{/if}
                 {#if !employee && connection?.provider === 'waha'}<WahaAvatar channel={row.channel} name={row.name} />{/if}
                 <span>{row.name}</span>
                 {#if !employee && (unread.get(row.channel) || manuallyUnread.has(row.channel))}<strong class="unread">{unread.get(row.channel) || '•'}</strong>{/if}
@@ -334,7 +339,10 @@
                 </button>
               </div>
               <h2>{formatName(customer.name)}</h2>
-              {#if connection?.provider === 'waha'}{#key channel._id}<WahaContact channel={channel._id} name={formatName(customer.name)} {engine} />{/key}{/if}
+              {#if connection?.provider === 'waha'}{#key channel._id}
+                <WahaContact channel={channel._id} name={formatName(customer.name)} {engine} />
+                <WahaBlocks channel={channel._id} phone={channel.value} on:changed={(event) => { blockedPhones = new Set(event.detail) }} />
+              {/key}{/if}
               {#if connection?.provider === 'waha'}{#key channel._id}<WahaLabels channel={channel._id} />{/key}{/if}
               <p><Label label={s.WorkspaceCompany} /> · {companies.map(({ name }) => name).join(', ') || '—'}</p>
               {#key customer._id}
@@ -346,7 +354,7 @@
       {/if}
     {:else if tab === 'number'}
       <AutomaticReplySettings />
-      {#if connection?.connected && connection.provider === 'waha'}<WahaQuota /><WahaLabels />{/if}
+      {#if connection?.connected && connection.provider === 'waha'}<WahaQuota /><WahaBlocks on:changed={(event) => { blockedPhones = new Set(event.detail) }} /><WahaLabels />{/if}
       {#key connectionVersion}<Connect standalone on:close={refreshConnection} />{/key}
       {#if connection?.connected || connection?.phoneNumberId || connection?.status === 'SCAN_QR_CODE'}
         {#if confirmUnlink}

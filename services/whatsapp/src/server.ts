@@ -426,6 +426,7 @@ export function createApp (
       if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: !write })).value !== true) return denied()
     } finally { await client.close() }
     return { entry, workspace, settings: await workspaceConfig(workspace),
+      canBlock: res.locals.role === AccountRole.Owner || (await store.serviceSettings(workspace)).blockPolicy === 'staff',
       audit: async (action) => await receiver?.auditAccess(workspace, res.locals.actor,
         'WAHA ' + action + ' · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4)),
       checkCard: async (id, check) => {

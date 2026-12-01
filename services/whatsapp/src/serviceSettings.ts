@@ -9,6 +9,7 @@ export interface ServiceSettings {
   webhookSecret?: string
   mediaLimitMb?: number
   historyDays?: number
+  blockPolicy?: 'owner' | 'staff'
   supervisors?: string[]
   waHours?: WhatsappHours
   waReplies?: Record<string, WhatsappReply>
@@ -28,7 +29,8 @@ export function publicSettings (value: ServiceSettings): Record<string, unknown>
     ? '••••' + (secret.length > 4 ? secret.slice(-4) : '')
     : undefined
   return {
-    wahaUrl: value.wahaUrl, wahaApiKey: mask(value.wahaApiKey), webhookSecret: mask(value.webhookSecret),
+    wahaAddressConfigured: Boolean(value.wahaUrl), wahaKeyConfigured: Boolean(value.wahaApiKey), webhookConfigured: Boolean(value.webhookSecret),
+    blockPolicy: value.blockPolicy ?? 'owner',
     mediaLimitMb: value.mediaLimitMb ?? 20, historyDays: value.historyDays ?? 0,
     supervisors: value.supervisors ?? [],
     aiUrl: value.aiUrl, aiModel: value.aiModel, aiKey: mask(value.aiKey),
@@ -80,6 +82,8 @@ export function changeSettings (
       if (typeof data !== 'number' || !Number.isInteger(data) ||
         data < (key === 'mediaLimitMb' ? 1 : 0) || data > (key === 'mediaLimitMb' ? 100 : 90)) throw new Error('Invalid number')
       value[key] = data
+    } else if (key === 'blockPolicy' && (data === 'owner' || data === 'staff')) {
+      value.blockPolicy = data
     } else if (key === 'supervisors') {
       if (!Array.isArray(data) || data.some((member) => typeof member !== 'string' || !allowedMembers.has(member))) {
         throw new Error('Invalid supervisor')

@@ -25,12 +25,13 @@ interface Access {
   addressBook: (channel: string) => Promise<{ name: string, phone: string } | undefined>
   checkCard: (id: string, check: (phone: string) => Promise<boolean>) => Promise<{ exists: boolean }>
   recordSend: (id: string, phone: string, content: string, display?: WhatsappMessageDisplay) => Promise<void>
+  canBlock: boolean
   audit: (action: string) => Promise<void>
   annotate: (id: string, display: WhatsappMessageDisplay) => Promise<void>
   change: (id: string, content: string, revoke: boolean) => Promise<void>
 }
 
-const reads = new Set(['quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
+const reads = new Set(['blockState', 'quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
 const paces = new Pacing()
 interface Poll { id: string, chatId: string, options: string[], votes: Record<string, { at: number, selected: number[] }> }
 const storedPolls = (value: unknown): Poll[] => Array.isArray(value) ? value : []
@@ -62,13 +63,18 @@ export function registerWahaWorkspace (
       if (input == null || typeof input !== 'object' || Array.isArray(input)) return invalid()
       if ('employee' in input || 'session' in input || 'owner' in input) return denied()
       const op = field(input.op)
-      const { entry, settings, workspace, phone, change, addressBook, checkCard, customerTags, recordSend, annotate, audit } = await context(res, !reads.has(op) && !(op === 'labels' && ['status', 'chat', 'match'].includes(input.action)))
+      const { entry, settings, workspace, phone, change, addressBook, checkCard, customerTags, recordSend, annotate, audit, canBlock } = await context(res, !reads.has(op) && !(op === 'labels' && ['status', 'chat', 'match'].includes(input.action)))
       const session = sessionName(workspace, entry.socialId)
       const admin = new WahaClient(settings, request)
       const engine = await wahaEngine(admin, session)
       if (op === 'capabilities') { res.json({ engine, polls: storedPolls(entry.data?.wahaPolls).map((poll) => poll.id) }); return }
       if (op === 'chatState') {
         res.json({ archived: Object.keys(entry.data?.wahaArchived ?? {}), unread: Object.keys(entry.data?.wahaUnread ?? {}) })
+        return
+      }
+      const blocked = Object.keys(entry.data?.wahaBlocked ?? {}).filter((n) => /^[1-9]\d{6,14}$/.test(n))
+      if (op === 'blockState') {
+        res.json({ blocked, canBlock, available: supports(engine, 'block') })
         return
       }
       if (op !== 'quota' && !supports(engine, op)) return unsupported()
@@ -90,6 +96,23 @@ export function registerWahaWorkspace (
           const result = await api.feature<{ numberExists?: boolean }>('/api/contacts/check-exists?' + new URLSearchParams({ session, phone: number }))
           if (typeof result.numberExists !== 'boolean') throw new FeatureError(409, 'Failed')
           return result.numberExists
+        }
+        if (op === 'block') {
+          if (!canBlock) return denied()
+          if (typeof input.enabled !== 'boolean') return invalid()
+          const number = input.channel === undefined ? phoneNumber(input.phone) : (await chat(input.channel, undefined)).split('@')[0]
+          if (number === entry.data?.wahaPhone || (!input.enabled && !blocked.includes(number))) return denied()
+          paces.reserve(session + ':outgoing', 1000)
+          await api.feature(input.enabled ? '/api/contacts/block' : '/api/contacts/unblock', 'POST',
+            { session, contactId: number + '@c.us' }, true)
+          await store.mutateWahaData(entry, (data) => {
+            const next = { ...data.wahaBlocked }
+            if (input.enabled) next[number] = true
+            else delete next[number]
+            return { wahaBlocked: next }
+          })
+          await audit(input.enabled ? 'blocked contact' : 'unblocked contact')
+          return {}
         }
         if (op === 'quota') {
           const target = input.channel === undefined ? undefined : await chat(input.channel, undefined)

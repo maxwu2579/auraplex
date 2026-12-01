@@ -21,6 +21,7 @@ export function phoneNumber (value: unknown): string {
 }
 
 const engineMatrix: Record<string, readonly string[]> = {
+  block: ['WEBJS', 'NOWEB', 'WPP'],
   quota: ['WEBJS', 'WPP', 'NOWEB', 'GOWS'], timelock: ['WEBJS', 'NOWEB', 'GOWS'],
   forward: ['WEBJS', 'WPP', 'NOWEB'], star: ['WEBJS', 'WPP', 'NOWEB'],
   event: ['GOWS'], archive: ['WEBJS', 'WPP', 'NOWEB'], pin: ['WEBJS', 'NOWEB'],

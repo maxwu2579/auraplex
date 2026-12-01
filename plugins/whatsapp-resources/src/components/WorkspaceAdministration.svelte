@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import { languageStore } from '@hcengineering/ui'
   import { AccountRole, getCurrentAccount, type Class, type Doc, type Ref } from '@hcengineering/core'
   import contact, { formatName } from '@hcengineering/contact'
   import { getClient } from '@hcengineering/presentation'
@@ -14,9 +15,10 @@
   type Employee = { id: string, name: string }
   interface Settings {
     warning?: boolean
-    wahaUrl?: string
-    wahaApiKey?: string
-    webhookSecret?: string
+    wahaAddressConfigured?: boolean
+    wahaKeyConfigured?: boolean
+    webhookConfigured?: boolean
+    blockPolicy?: 'owner' | 'staff'
     mediaLimitMb: number
     historyDays: number
     supervisors: string[]
@@ -54,6 +56,7 @@
   let error = false
   let saved = false
   let url = ''
+  let blockPolicy: 'owner' | 'staff' = 'owner'
   let key = ''
   let aiUrl = ''
   let aiModel = ''
@@ -91,7 +94,8 @@
     try {
       if (value === 'settings') {
         settings = await request<Settings>('service-settings')
-        url = settings.wahaUrl ?? ''
+        url = ''
+        blockPolicy = settings.blockPolicy ?? 'owner'
         aiUrl = settings.aiUrl ?? ''
         aiModel = settings.aiModel ?? ''
         address = settings.mailAddress ?? ''
@@ -223,13 +227,20 @@
     </div>
     {#if section === 'settings' && settings !== undefined}
       <button type="button" class="part" on:click={() => { part('waha') }}><span>{openParts.has('waha') ? '▾' : '▸'}</span> WhatsApp (WAHA)</button>
-      {#if openParts.has('waha')}<form class="work-panel" on:submit|preventDefault={() => save({ wahaUrl: url.trim() || null, mediaLimitMb: limit, historyDays: days, supervisors: [...supervisors], ...(key === '' ? {} : { wahaApiKey: key }) })}>
-        <label><Label label={s.WahaAddress} /><input type="url" bind:value={url} /></label>
-        <label><Label label={s.WahaAdminKey} /> <span>{#if settings.wahaApiKey}{settings.wahaApiKey}{:else}<Label label={s.SecretUnset} />{/if}</span>
+      {#if openParts.has('waha')}<form class="work-panel" on:submit|preventDefault={() => save({ ...(url.trim() ? { wahaUrl: url.trim() } : {}), blockPolicy, mediaLimitMb: limit, historyDays: days, supervisors: [...supervisors], ...(key === '' ? {} : { wahaApiKey: key }) })}>
+        <label><Label label={s.WahaAddress} /><input type="url" bind:value={url}
+          placeholder={settings.wahaAddressConfigured ? ($languageStore === 'zh' ? '已配置，留空保留' : 'Configured. Leave blank to keep.') : undefined} /></label>
+        <label>{$languageStore === 'zh' ? '谁能拉黑' : 'Who can block contacts'}
+          <select bind:value={blockPolicy}>
+            <option value="owner">{$languageStore === 'zh' ? '仅 WhatsApp 管理员' : 'WhatsApp administrators only'}</option>
+            <option value="staff">{$languageStore === 'zh' ? '所有员工' : 'All employees'}</option>
+          </select>
+        </label>
+        <label><Label label={s.WahaAdminKey} /> <span>{#if settings.wahaKeyConfigured}••••{:else}<Label label={s.SecretUnset} />{/if}</span>
           <input type="password" bind:value={key} autocomplete="new-password" />
         </label>
         <Button label={s.ClearServiceKey} disabled={busy} on:click={() => save({ wahaApiKey: null })} />
-        <label><Label label={s.WahaWebhookKey} /> {#if settings.webhookSecret}{settings.webhookSecret}{:else}<Label label={s.SecretUnset} />{/if}</label>
+        <label><Label label={s.WahaWebhookKey} /> {#if settings.webhookConfigured}••••{:else}<Label label={s.SecretUnset} />{/if}</label>
         <Button label={s.RotateWebhookKey} disabled={busy} on:click={() => save({ regenerateWebhook: true })} />
         <label><Label label={s.WahaMediaLimit} /><input type="number" min="1" max="100" bind:value={limit} /></label>
         <label><Label label={s.WahaHistoryDays} /><input type="number" min="0" max="90" bind:value={days} /></label>
@@ -252,7 +263,7 @@
             {/if}
           {/each}
         </div>
-        <Button label={s.Save} kind="primary" disabled={busy} on:click={() => save({ wahaUrl: url.trim() || null, mediaLimitMb: limit, historyDays: days, supervisors: [...supervisors], ...(key === '' ? {} : { wahaApiKey: key }) })} />
+        <Button label={s.Save} kind="primary" disabled={busy} on:click={() => save({ ...(url.trim() ? { wahaUrl: url.trim() } : {}), blockPolicy, mediaLimitMb: limit, historyDays: days, supervisors: [...supervisors], ...(key === '' ? {} : { wahaApiKey: key }) })} />
       </form>{/if}
       <button type="button" class="part" on:click={() => { part('ai') }}><span>{openParts.has('ai') ? '▾' : '▸'}</span> <Label label={s.RecognizerService} /></button>
       {#if openParts.has('ai')}<form class="work-panel" on:submit|preventDefault={() => save({ aiUrl: aiUrl || null, aiModel: aiModel || null, ...(aiKey === '' ? {} : { aiKey }) })}>
