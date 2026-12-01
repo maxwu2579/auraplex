@@ -13,6 +13,7 @@
   import Connect from './Connect.svelte'
   import Groups from './Groups.svelte'
   import Connections from './Connections.svelte'
+  import WahaLabels from './WahaLabels.svelte'
   import WahaContact from './WahaContact.svelte'
   import WahaCardBatch from './WahaCardBatch.svelte'
   import WahaAvatar from './WahaAvatar.svelte'
@@ -45,6 +46,15 @@
   let manuallyUnread = new Set<string>()
   let menu = ''
   let engine = ''
+  let phoneLabels: Array<{ id: string, name: string }> = []
+  let phoneLabel = ''
+  let labelPhones = new Set<string>()
+  let labelRequest = 0
+  async function filterPhoneLabel (id: string): Promise<void> {
+    const generation = ++labelRequest
+    const match = id ? await request<{ labels: { phones: string[] } }>('workspace-feature', 'POST', { op: 'labels', action: 'match', labelId: id }).catch(() => undefined) : undefined
+    if (generation === labelRequest) labelPhones = new Set(match?.labels.phones ?? [])
+  }
   $: L = (zh: string, en: string): string => $languageStore === 'zh' ? zh : en
 
   async function loadChatState (): Promise<void> {
@@ -53,6 +63,9 @@
       archived = new Set(state.archived)
       manuallyUnread = new Set(state.unread)
     }
+    const list = await request<{ labels: { enabled: boolean, labels: typeof phoneLabels } }>('workspace-feature', 'POST', { op: 'labels', action: 'status' }).catch(() => undefined)
+    phoneLabels = list?.labels.enabled === true ? list.labels.labels : []
+    if (!phoneLabels.some((label) => label.id === phoneLabel)) phoneLabel = ''
     engine = (await request<{ engine: string }>('workspace-feature', 'POST', { op: 'capabilities' }).catch(() => undefined))?.engine ?? ''
   }
 
@@ -146,7 +159,7 @@
     return counts
   }, new Map<string, number>())
   $: visible = (employee ? otherConversations : ownConversations)
-    .filter((row) => (employee || archived.has(row.channel) === archivedOnly) && (row.name + ' ' + row.phone).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+    .filter((row) => (employee || (archived.has(row.channel) === archivedOnly && (!phoneLabel || labelPhones.has(row.phone.replace(/[^0-9]/g, ''))))) && (row.name + ' ' + row.phone).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
     .sort((a, b) => (employee ? 0 : (unread.get(b.channel) ?? 0) - (unread.get(a.channel) ?? 0)) || b.sendOn - a.sendOn)
   $: launchChannel = $location.path[2] === 'whatsapp-inbox' ? $location.query?.channel : undefined
   $: if (typeof launchChannel === 'string' && launchChannel !== '') { selected = launchChannel; tab = 'chats' }
@@ -250,6 +263,12 @@
                 {archivedOnly ? L('返回对话', 'Back to chats') : L('已归档', 'Archived')}
               </button>
             {/if}
+            {#if !employee && phoneLabels.length > 0}<label>{L('按手机标签筛选', 'Filter by phone label')}
+              <select bind:value={phoneLabel} on:change={() => filterPhoneLabel(phoneLabel)}>
+                <option value="">{L('全部', 'All')}</option>
+                {#each phoneLabels as label (label.id)}<option value={label.id}>{label.name}</option>{/each}
+              </select>
+            </label>{/if}
             {#each visible as row (row.channel)}
               <div class="conversation-row">
               <button class="work-surface-button" aria-pressed={selected === row.channel} on:click={() => read(row.channel)}>
@@ -313,6 +332,7 @@
               </div>
               <h2>{formatName(customer.name)}</h2>
               {#if connection?.provider === 'waha'}{#key channel._id}<WahaContact channel={channel._id} name={formatName(customer.name)} {engine} />{/key}{/if}
+              {#if connection?.provider === 'waha'}{#key channel._id}<WahaLabels channel={channel._id} />{/key}{/if}
               <p><Label label={s.WorkspaceCompany} /> · {companies.map(({ name }) => name).join(', ') || '—'}</p>
               {#key customer._id}
                 <Component is={actions} props={{ customer: customer._id, phone: channel.value, summary: true }} />
@@ -323,6 +343,7 @@
       {/if}
     {:else if tab === 'number'}
       <AutomaticReplySettings />
+      {#if connection?.connected && connection.provider === 'waha'}<WahaLabels />{/if}
       {#key connectionVersion}<Connect on:close={refreshConnection} />{/key}
       {#if connection?.connected || connection?.phoneNumberId || connection?.status === 'SCAN_QR_CODE'}
         {#if confirmUnlink}

@@ -2,6 +2,7 @@
 import type { Response } from 'express'
 import type { Doc, WorkspaceUuid } from '@hcengineering/core'
 import type { ConnectionStore } from './integrations'
+import { manageLabels } from './wahaLabels'
 import { manageGroup } from './wahaGroups'
 import { avatar } from './wahaAvatar'
 import type { Config } from './config'
@@ -46,7 +47,7 @@ export function registerWahaWorkspace (
       if (input == null || typeof input !== 'object' || Array.isArray(input)) return invalid()
       if ('employee' in input || 'session' in input || 'owner' in input) return denied()
       const op = field(input.op)
-      const { entry, settings, workspace, phone, change, addressBook, checkCard } = await context(res, !reads.has(op))
+      const { entry, settings, workspace, phone, change, addressBook, checkCard } = await context(res, !reads.has(op) && !(op === 'labels' && ['status', 'chat', 'match'].includes(input.action)))
       const session = sessionName(workspace, entry.socialId)
       const engine = await wahaEngine(new WahaClient(settings, request), session)
       if (op === 'capabilities') { res.json({ engine }); return }
@@ -75,6 +76,9 @@ export function registerWahaWorkspace (
           return result.numberExists
         }
         if (op === 'checkCard') return await checkCard(field(input.card, 512), check)
+        if (op === 'labels') return { labels: await manageLabels(api, session, entry.data?.wahaLabelsEnabled === true, input,
+          async () => await chat(input.channel, input.group), async (enabled) => await store.saveWahaHistory(entry, { wahaLabelsEnabled: enabled }),
+          () => paces.reserve(session + ':outgoing', 1000)) }
         if (op === 'manageGroup') return { group: await manageGroup(api, session, String(entry.data?.wahaPhone ?? ''), input,
           addressBook, () => paces.reserve(session + ':outgoing', 1000)) }
         const chatId = await chat(input.channel, input.group)
@@ -194,7 +198,7 @@ export function registerWahaWorkspace (
         }
       })
       // Upstream payloads may contain media URLs. Only allow the fields used by the UI.
-      const result = value as { id?: unknown, presence?: unknown, results?: unknown, image?: string, about?: string, exists?: boolean, group?: object }
+      const result = value as { id?: unknown, presence?: unknown, results?: unknown, image?: string, about?: string, exists?: boolean, group?: object, labels?: object }
       res.json({
         id: typeof result?.id === 'string' && /^[\w@.:-]{1,300}$/.test(result.id) ? result.id : undefined,
         presence: ['online', 'available', 'typing', 'composing'].includes(String(result?.presence)) ? result.presence : undefined,
@@ -202,6 +206,7 @@ export function registerWahaWorkspace (
         about: result?.about,
         exists: result?.exists,
         group: result?.group,
+        labels: result?.labels,
         results: Array.isArray(result?.results) ? result.results : undefined
       })
     })().catch((err) => {

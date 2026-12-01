@@ -10,6 +10,8 @@ interface Session {
 }
 const sessions = new Map<string, Session>()
 const keys = new Map<string, { id: string, key: string, session: string }>()
+const labelsBySession = new Map<string, Map<string, { id: string, name: string, color: number, type: number }>>()
+const chatLabels = new Map<string, string[]>()
 const groupState = new Map<string, { subject: string, description: string, members: Array<{ id: string, role: string }>, settings: Record<string, boolean>, applicants: string[], invite: string }>()
 const history = new Map<string, Array<Record<string, any>>>()
 const files = new Map<string, { session: string, bytes: Buffer, type: string }>()
@@ -85,6 +87,28 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
       json(res, 200, {}); return
     }
     if (parts[3] === 'contacts' && method === 'PUT') { await read(req); json(res, 200, {}); return }
+    if (parts[3] === 'profile' && method === 'GET') { json(res, 200, { isBusiness: process.env.MOCK_WAHA_PERSONAL !== '1' }); return }
+    if (parts[3] === 'labels') {
+      if (process.env.MOCK_WAHA_PERSONAL === '1') { json(res, 501, {}); return }
+      const labels = labelsBySession.get(pathSession.name) ?? new Map()
+      labelsBySession.set(pathSession.name, labels)
+      if (!parts[4] && method === 'GET') { json(res, 200, [...labels.values()]); return }
+      if (parts[4] === 'chats') {
+        const key = pathSession.name + ':' + decodeURIComponent(parts[5])
+        if (method === 'PUT') chatLabels.set(key, ((await read(req)).labels ?? []).map((item: { id: string }) => item.id))
+        json(res, 200, (chatLabels.get(key) ?? []).map((id) => labels.get(id)).filter(Boolean)); return
+      }
+      if (parts[5] === 'chats' && method === 'GET') {
+        const prefix = pathSession.name + ':'
+        json(res, 200, [...chatLabels].filter(([key, values]) => key.startsWith(prefix) && values.includes(parts[4]))
+          .map(([key]) => ({ id: key.slice(prefix.length) }))); return
+      }
+      if (method === 'POST' || method === 'PUT') {
+        const body = await read(req); const id = parts[4] ?? randomUUID()
+        labels.set(id, { id, name: body.name, color: body.color, type: 5 }); json(res, 200, labels.get(id)); return
+      }
+      if (method === 'DELETE') { labels.delete(parts[4]); json(res, 200, {}); return }
+    }
     if (parts[3] === 'groups' && parts[4] === undefined && method === 'POST') {
       const body = await read(req); const id = String(Date.now()) + '@g.us'
       groupState.set(pathSession.name + ':' + id, { subject: body.name, description: '', members: [{ id: pathSession.me?.id ?? '', role: 'superadmin' },
