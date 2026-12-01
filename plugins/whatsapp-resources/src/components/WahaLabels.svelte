@@ -3,6 +3,7 @@
   import { languageStore } from '@hcengineering/ui'
   import { onMount } from 'svelte'
   import { request } from '../api'
+  import { confirmAction } from '../confirm'
   export let channel: string | undefined = undefined
   type Label = { id: string, name: string }
   const detail = (action: string, args: object = {}): Promise<{ labels: { available?: boolean, enabled?: boolean, labels?: Label[] } }> =>
@@ -59,8 +60,8 @@
           <button class="work-surface-button" disabled={!name.trim() || busy} on:click={() => run(labelId ? 'rename' : 'create')}>
             {labelId ? L('改名', 'Rename') : L('创建', 'Create')}
           </button>
-          <button class="work-surface-button" disabled={!labelId || busy} on:click={() => {
-            if (confirm(L('确定删除手机上的这个标签？', 'Delete this label from the phone?'))) void run('delete')
+          <button class="work-surface-button" disabled={!labelId || busy} on:click={async () => {
+            if (await confirmAction(L('确定删除手机上的这个标签？', 'Delete this label from the phone?'), 'WhatsApp', true)) void run('delete')
           }}>{L('删除', 'Delete')}</button>
           <button class="work-surface-button" disabled={busy} on:click={load}>{L('刷新手机标签', 'Refresh phone labels')}</button>
         </div>

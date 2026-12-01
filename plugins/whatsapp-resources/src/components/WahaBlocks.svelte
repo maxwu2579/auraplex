@@ -3,6 +3,7 @@
   import { languageStore } from '@hcengineering/ui'
   import { createEventDispatcher, onMount } from 'svelte'
   import { ConnectionError, request } from '../api'
+  import { confirmAction } from '../confirm'
 
   export let channel: string | undefined = undefined
   export let phone = ''
@@ -22,7 +23,7 @@
 
   async function change (enabled: boolean, phone?: string): Promise<void> {
     if (busy || state?.canBlock !== true || !state.available) return
-    if (!confirm(enabled ? L('确定拉黑这个号码？', 'Block this number?') : L('确定取消拉黑？', 'Unblock this number?'))) return
+    if (!await confirmAction(enabled ? L('确定拉黑这个号码？', 'Block this number?') : L('确定取消拉黑？', 'Unblock this number?'), 'WhatsApp', enabled)) return
     busy = true
     error = false
     try {

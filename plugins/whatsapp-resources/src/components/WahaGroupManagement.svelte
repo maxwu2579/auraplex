@@ -5,6 +5,7 @@
   import { languageStore } from '@hcengineering/ui'
   import { createEventDispatcher, tick } from 'svelte'
   import { request } from '../api'
+  import { confirmAction } from '../confirm'
 
   export let group = ''
   interface Info {
@@ -161,7 +162,7 @@
     {:else}<li>—</li>{/each}</ul>
   {/if}
   {#if group && !create}
-    <button class="work-surface-button" type="button" disabled={busy} on:click={() => { if (confirm(L('确定退群？', 'Leave this group?'))) void apply('leave') }}>{L('退群', 'Leave group')}</button>
+    <button class="work-surface-button" type="button" disabled={busy} on:click={async () => { if (await confirmAction(L('确定退群？', 'Leave this group?'), 'WhatsApp', true)) void apply('leave') }}>{L('退群', 'Leave group')}</button>
   {/if}
 </div>
 

@@ -3,6 +3,7 @@
   import { WorkSurface, languageStore } from '@hcengineering/ui'
   import { onMount } from 'svelte'
   import { ConnectionError, request } from '../api'
+  import { confirmAction } from '../confirm'
   import WahaControls from './WahaControls.svelte'
 
   type Picture = { mimetype: string, data: string } | 'remove' | null
@@ -66,7 +67,7 @@
     if (busy || !available || !saved) return
     try {
       count = (await request<{ count: number }>('waha-profile-template')).count
-      if (!count || !confirm(L('套用到本工作区的 ' + count + ' 个号码？', 'Apply the saved template to ' + count + ' numbers in this workspace?'))) return
+      if (!count || !await confirmAction(L('套用到本工作区的 ' + count + ' 个号码？', 'Apply the saved template to ' + count + ' numbers in this workspace?'))) return
       busy = true
       failed = false
       job = (await request<{ job: Job }>('waha-profile-bulk', 'POST', { count })).job

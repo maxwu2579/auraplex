@@ -3,6 +3,7 @@
   import { WorkSurface, languageStore } from '@hcengineering/ui'
   import { createEventDispatcher, onMount } from 'svelte'
   import { ConnectionError, request } from '../api'
+  import { confirmAction } from '../confirm'
 
   interface Job { done: boolean, total: number, results: Array<{ phone?: string, outcome: 'ok' | 'failed' | 'unsupported' }> }
   interface State { count: number, available: boolean, job?: Job }
@@ -41,7 +42,7 @@
         ? L('将下线本工作区的 ' + current.count + ' 个号码。下线期间收不到 WhatsApp 消息。继续吗？',
           'Take ' + current.count + ' numbers in this workspace offline? WhatsApp messages cannot be received while offline.')
         : L('上线本工作区的 ' + current.count + ' 个号码？', 'Bring ' + current.count + ' numbers in this workspace online?')
-      if (!confirm(warning)) return
+      if (!await confirmAction(warning, 'WhatsApp', action === 'stop')) return
       state = { ...current, job: (await request<{ job: Job }>('waha-sessions-bulk', 'POST', { action, count: current.count })).job }
     } catch (err) {
       if (err instanceof ConnectionError && err.code === 'Unsupported' && state !== undefined) state = { ...state, available: false }
