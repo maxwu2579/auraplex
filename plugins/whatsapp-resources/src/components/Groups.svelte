@@ -56,16 +56,29 @@
   }
   const s = whatsapp.string
   const scope = (): { employee?: string } => employee === '' ? {} : { employee }
-  async function loadGroups (): Promise<void> {
-    cancelCompose()
-    groups = []
-    messages = []
-    group = ''
+  let groupVersion = 0
+  async function loadGroups (reset = true): Promise<void> {
+    const version = ++groupVersion
+    if (reset) {
+      cancelCompose()
+      messageVersion++
+      groups = []
+      messages = []
+      group = ''
+    }
     error = false
     try {
       if (supervisor && employees.length === 0) employees = await request<typeof employees>('supervision/employees')
-      groups = (await request<{ groups: typeof groups }>('groups', 'POST', scope())).groups
-    } catch { error = true }
+      const result = await request<{ groups: typeof groups }>('groups', 'POST', scope())
+      if (version !== groupVersion) return
+      groups = result.groups
+      if (group !== '' && !groups.some((item) => item.id === group)) {
+        cancelCompose()
+        messageVersion++
+        messages = []
+        group = ''
+      }
+    } catch { if (version === groupVersion) error = true }
   }
   async function loadMessages (): Promise<void> {
     const target = group
@@ -97,10 +110,9 @@
       if (file !== undefined) await sendWahaAttachment(target, file, text)
       else {
         if (text.trim() === '') return
-        await request('groups', 'POST', { group, text })
+        await request('groups', 'POST', { group: target, text })
       }
-      text = ''
-      await loadMessages()
+      if (group === target) { text = ''; await loadMessages() }
     } catch { error = true } finally { busy = false }
   }
   $: pinned = newestPin(messages, now)
@@ -112,7 +124,7 @@
   {#if !standalone}<button class="work-surface-button" aria-expanded={open} on:click={() => { open = !open; if (open) void loadGroups() }}><Label label={s.AuraplexGroups} /></button>{/if}
   {#if open}
     {#if employees.length > 0}
-      <select class="waha-field" bind:value={employee} on:change={loadGroups}>
+      <select class="waha-field" bind:value={employee} on:change={() => loadGroups()}>
         <option value=""><Label label={s.AuraplexMyGroups} /></option>
         {#each employees as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
       </select>
@@ -121,7 +133,11 @@
       <option value=""><Label label={s.AuraplexChooseGroup} /></option>
       {#each groups as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
     </select>
-    {#if standalone && employee === ''}<WahaGroupManagement {group} on:change={loadGroups} />{/if}
+    {#if standalone && employee === ''}<WahaGroupManagement {group} on:listChanged={() => loadGroups(false)}
+      on:renamed={(event) => {
+        const { id, name } = event.detail
+        groups = groups.map((item) => item.id === id ? { id, name } : item)
+      }} />{/if}
     <button class="work-surface-button" on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
     {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
     {#if pinned}

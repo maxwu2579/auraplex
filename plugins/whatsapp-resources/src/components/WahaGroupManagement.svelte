@@ -3,7 +3,7 @@
   import contact, { type Channel, type Contact, formatName } from '@hcengineering/contact'
   import { createQuery } from '@hcengineering/presentation'
   import { languageStore } from '@hcengineering/ui'
-  import { createEventDispatcher } from 'svelte'
+  import { createEventDispatcher, tick } from 'svelte'
   import { request } from '../api'
 
   export let group = ''
@@ -11,7 +11,7 @@
     admin?: boolean, subject?: string, description?: string, members?: Array<{ id: string, role: string }>,
     applicants?: string[], messageAdmin?: boolean, infoAdmin?: boolean, approval?: boolean, link?: string
   }
-  const dispatch = createEventDispatcher<{ change: void }>()
+  const dispatch = createEventDispatcher<{ listChanged: void, renamed: { id: string, name: string } }>()
   const channelQuery = createQuery()
   const contactsQuery = createQuery()
   let channels: Channel[] = []
@@ -21,6 +21,8 @@
   let description = ''
   let members: string[] = []
   let invite = ''
+  let inviteInput: HTMLInputElement | undefined
+  let copyStatus: 'copied' | 'manual' | undefined
   let error = false
   let busy = false
   let create = false
@@ -36,10 +38,15 @@
   async function invoke (action: string, args: object = {}, target = group): Promise<Info> {
     return (await request<{ group: Info }>('workspace-feature', 'POST', { op: 'manageGroup', action, group: target, ...args })).group
   }
-  async function inspect (target: string): Promise<void> {
+  async function inspect (target: string, reset = true): Promise<void> {
     const current = ++version
-    info = {}
-    invite = ''
+    if (reset) {
+      info = {}
+      invite = ''
+      copyStatus = undefined
+      error = false
+      members = []
+    }
     if (!target) return
     try {
       const value = await invoke('inspect', {}, target)
@@ -49,24 +56,47 @@
       description = value.description ?? ''
     } catch { if (current === version) error = true }
   }
+  async function copyInvite (): Promise<void> {
+    try {
+      if (navigator.clipboard === undefined) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(invite)
+      copyStatus = 'copied'
+    } catch {
+      await tick()
+      inviteInput?.focus()
+      inviteInput?.select()
+      copyStatus = document.execCommand('copy') ? 'copied' : 'manual'
+    }
+  }
+
   async function apply (action: string, args: object = {}): Promise<void> {
     if (busy) return
     busy = true
     error = false
+    copyStatus = undefined
+    const target = group
     try {
-      const result = await invoke(action, args)
+      const result = await invoke(action, args, target)
+      if (group !== target) return
       if (result.link) {
         invite = result.link
-        await navigator.clipboard?.writeText(invite).catch(() => {})
-      } else if (action === 'create' || action === 'leave' || action === 'subject') {
+        await copyInvite()
+      } else if (action === 'create' || action === 'leave') {
         create = false
         members = []
-        dispatch('change')
+        dispatch('listChanged')
+        if (action === 'create') await inspect(target, false)
       } else {
         members = []
-        await inspect(group)
+        await inspect(target, false)
+        if (action === 'subject' && group === target && info.subject) dispatch('renamed', { id: target, name: info.subject })
       }
-    } catch { error = true } finally { busy = false }
+    } catch {
+      if (group === target) {
+        if (['messageAdmin', 'infoAdmin', 'approval'].includes(action)) await inspect(target, false)
+        error = true
+      }
+    } finally { busy = false }
   }
   function checked (key: string): boolean {
     return key === 'messageAdmin' ? info.messageAdmin === true : key === 'infoAdmin' ? info.infoAdmin === true : info.approval === true
@@ -81,7 +111,7 @@
 </script>
 
 <div class="management">
-  <button class="work-surface-button" type="button" on:click={() => { create = !create; name = ''; members = [] }}>{L('建群', 'Create group')}</button>
+  <button class="work-surface-button" type="button" on:click={() => { create = !create; name = create ? '' : info.subject ?? ''; members = [] }}>{L('建群', 'Create group')}</button>
   {#if error}<p role="alert">{L('无法完成群操作，请检查权限或当前连接。', 'Group action failed. Check permissions and the connection.')}</p>{/if}
   {#if create || info.admin}
     <div class="controls">
@@ -104,7 +134,8 @@
       <label>{L('换群头像（PNG / JPEG）', 'Change group picture (PNG / JPEG)')}<input type="file" accept="image/png,image/jpeg" on:change={(e) => photo(e.currentTarget.files?.[0])} /></label>
       <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply('invite')}>{L('复制邀请链接', 'Copy invitation link')}</button>
       <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply('resetInvite')}>{L('重置邀请链接', 'Reset invitation link')}</button>
-      {#if invite}<input class="waha-field" value={invite} readonly aria-label={L('邀请链接', 'Invitation link')} />{/if}
+      {#if invite}<input class="waha-field" bind:this={inviteInput} value={invite} readonly aria-label={L('邀请链接', 'Invitation link')} />{/if}
+      {#if copyStatus}<span role="status">{copyStatus === 'copied' ? L('已复制', 'Copied') : L('链接已选中，请手动复制。', 'Link selected. Copy it manually.')}</span>{/if}
       {#each [['messageAdmin', L('只有管理员能发消息', 'Only admins can send messages')], ['infoAdmin', L('只有管理员能改资料', 'Only admins can edit group info')], ['approval', L('需要入群审批', 'Require join approval')]] as [key, label] (key)}
         <label class="group-setting"><input type="checkbox" checked={checked(key)} disabled={busy}
           on:change={(e) => apply(key, { enabled: e.currentTarget.checked })} /> {label}</label>
