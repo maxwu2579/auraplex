@@ -199,12 +199,18 @@ export function registerWahaWorkspace (
             return {}
           }
           case 'location': {
+            if (input.latitude === '' && input.longitude === '') {
+              const address = field(input.text, 200)
+              const text = address + '\nhttps://www.openstreetmap.org/search?' + new URLSearchParams({ query: address })
+              return await send('/api/sendText', { ...args, text, linkPreview: false }, text)
+            }
             const latitude = Number(input.latitude)
             const longitude = Number(input.longitude)
             if (input.latitude === '' || input.longitude === '' || input.latitude == null || input.longitude == null ||
               !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return invalid()
-            const title = field(input.text)
-            return await send('/api/sendLocation', { ...args, latitude, longitude, title }, title + ' (' + latitude + ', ' + longitude + ')')
+            const title = input.text === '' ? undefined : field(input.text, 200)
+            const coordinates = latitude + ', ' + longitude
+            return await send('/api/sendLocation', { ...args, latitude, longitude, title }, title === undefined ? coordinates : title + ' (' + coordinates + ')')
           }
           case 'contact': {
             const person = await addressBook(field(input.destination, 512))
