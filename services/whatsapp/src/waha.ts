@@ -55,10 +55,10 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     }
   }
 
-  async createSessionKey (session: string, controlOnly = false): Promise<{ id: string, key: string }> {
+  async createSessionKey (session: string, access: boolean | 'setting' | 'read' = false): Promise<{ id: string, key: string }> {
     const result = await this.call('/api/keys', 'POST', {
       session, isAdmin: false, isActive: true,
-      actions: { read: !controlOnly, send: !controlOnly, control: controlOnly, setting: false, app: false, delete: false }
+      actions: { read: access === false || access === 'read', send: access === false, control: access === true, setting: access === 'setting', app: false, delete: false }
     })
     if (!result.ok) throw new Error('WAHA key creation failed')
     const key = await result.json() as { id?: unknown, key?: unknown }

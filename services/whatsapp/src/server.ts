@@ -62,6 +62,7 @@ export function createApp (
       exposedHeaders: ['X-WA-Name', 'X-WA-Mime']
     })
   )
+  app.use('/api/waha-profile-template', express.json({ limit: '1450kb' }))
   // The raw bytes belong to this request, not shared state between requests.
   app.use(
     express.json({
@@ -269,7 +270,13 @@ export function createApp (
     })
   })
 
-  registerWahaAdmin({ app, store, request, workspaceConfig,
+  const employeeName = async (workspace: WorkspaceUuid, socialId: string): Promise<string> => {
+    const client = await receiver?.getClient(workspace)
+    const identity = await client?.findOne(contact.class.SocialIdentity, { _id: socialId as Ref<import('@hcengineering/contact').SocialIdentity> })
+    const employee = identity === undefined ? undefined : await client?.findOne(contact.mixin.Employee, { _id: identity.attachedTo })
+    return employee === undefined ? 'WhatsApp' : formatName(employee.name)
+  }
+  registerWahaAdmin({ app, store, request, workspaceConfig, employeeName,
     audit: async (res, action) => await receiver?.auditAccess(res.locals.workspace, res.locals.actor, action) })
 
   // Auraplex: account-service secrets are never read using the browser's credentials.
@@ -430,6 +437,8 @@ export function createApp (
       if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: !write })).value !== true) return denied()
     } finally { await client.close() }
     return { entry, workspace, settings: await workspaceConfig(workspace),
+      profileTemplate: (await store.serviceSettings(workspace, 'profile-template')).companyProfile,
+      employeeName: async () => await employeeName(workspace, entry.socialId),
       canBlock: res.locals.role === AccountRole.Owner || (await store.serviceSettings(workspace)).blockPolicy === 'staff',
       audit: async (action) => await receiver?.auditAccess(workspace, res.locals.actor,
         'WAHA ' + action + ' · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4)),

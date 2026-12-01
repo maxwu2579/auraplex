@@ -9,10 +9,11 @@ interface Session {
   config: { webhooks: Array<{ url: string, hmac: { key: string } }> }
 }
 const sessions = new Map<string, Session>()
-const keys = new Map<string, { id: string, key: string, session: string, control: boolean }>()
+const keys = new Map<string, { id: string, key: string, session: string, control: boolean, setting: boolean, read: boolean }>()
 const labelsBySession = new Map<string, Map<string, { id: string, name: string, color: number, type: number }>>()
 const chatLabels = new Map<string, string[]>()
 const groupState = new Map<string, { subject: string, description: string, members: Array<{ id: string, role: string }>, settings: Record<string, boolean>, applicants: string[], invite: string }>()
+const profiles = new Map<string, { name?: string, status?: string, testPng?: string }>()
 const blockedBySession = new Map<string, Set<string>>()
 const history = new Map<string, Array<Record<string, any>>>()
 const files = new Map<string, { session: string, bytes: Buffer, type: string }>()
@@ -32,7 +33,7 @@ async function read (req: IncomingMessage): Promise<Record<string, any>> {
   let value = ''
   for await (const chunk of req) {
     value += String(chunk)
-    if (value.length > 1024 * 1024) throw new Error('Body too large')
+    if (value.length > 1450 * 1024) throw new Error('Body too large')
   }
   return JSON.parse(value || '{}')
 }
@@ -66,8 +67,8 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
   if (path === '/api/keys' && method === 'POST' && supplied === key) {
     const body = await read(req)
     if (!sessions.has(body.session) || body.isAdmin !== false || typeof body.actions?.control !== 'boolean' ||
-      body.actions?.setting !== false || body.actions?.delete !== false) { json(res, 422, {}); return }
-    const created = { id: randomUUID(), key: randomUUID(), session: body.session, control: body.actions.control === true }
+      typeof body.actions?.setting !== 'boolean' || body.actions?.delete !== false) { json(res, 422, {}); return }
+    const created = { id: randomUUID(), key: randomUUID(), session: body.session, control: body.actions.control === true, setting: body.actions.setting === true, read: body.actions.read === true }
     keys.set(created.id, created)
     json(res, 201, created); return
   }
@@ -120,7 +121,17 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
       json(res, 200, {}); return
     }
     if (parts[3] === 'contacts' && method === 'PUT') { await read(req); json(res, 200, {}); return }
-    if (parts[3] === 'profile' && method === 'GET') { json(res, 200, { isBusiness: process.env.MOCK_WAHA_PERSONAL !== '1' }); return }
+    if (parts[3] === 'profile') {
+      const profile = profiles.get(pathSession.name) ?? { name: 'Mock profile', status: 'Mock about' }
+      if (method === 'GET') { json(res, 200, { ...profile, isBusiness: process.env.MOCK_WAHA_PERSONAL !== '1' }); return }
+      if (scoped !== undefined && !scoped.setting) { json(res, 403, {}); return }
+      const body = await read(req)
+      if (parts[4] === 'name') profile.name = body.name
+      if (parts[4] === 'status') profile.status = body.status
+      if (parts[4] === 'picture') profile.testPng = method === 'DELETE' ? undefined : png.toString('base64')
+      profiles.set(pathSession.name, profile)
+      json(res, 200, { success: true }); return
+    }
     if (parts[3] === 'labels') {
       if (process.env.MOCK_WAHA_PERSONAL === '1') { json(res, 501, {}); return }
       const labels = labelsBySession.get(pathSession.name) ?? new Map()

@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import WahaProfile from './WahaProfile.svelte'
   import WahaBlocks from './WahaBlocks.svelte'
   import WahaQuota from './WahaQuota.svelte'
   import WahaControls from './WahaControls.svelte'
@@ -354,7 +355,7 @@
       {/if}
     {:else if tab === 'number'}
       <AutomaticReplySettings />
-      {#if connection?.connected && connection.provider === 'waha'}<WahaQuota /><WahaBlocks on:changed={(event) => { blockedPhones = new Set(event.detail) }} /><WahaLabels />{/if}
+      {#if connection?.connected && connection.provider === 'waha'}<WahaQuota /><WahaProfile /><WahaBlocks on:changed={(event) => { blockedPhones = new Set(event.detail) }} /><WahaLabels />{/if}
       {#key connectionVersion}<Connect standalone on:close={refreshConnection} />{/key}
       {#if connection?.connected || connection?.phoneNumberId || connection?.status === 'SCAN_QR_CODE'}
         {#if confirmUnlink}

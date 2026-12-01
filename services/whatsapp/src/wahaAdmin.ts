@@ -1,16 +1,19 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import { setTimeout as delay } from 'node:timers/promises'
 import { AccountRole, type WorkspaceUuid } from '@hcengineering/core'
 import type { Express, Response } from 'express'
 import type { Config } from './config'
 import type { ConnectionStore } from './integrations'
 import { WahaClient, sessionName } from './waha'
-import { FeatureError } from './wahaFeatures'
+import { applyProfile, profileTemplate, withWahaKey } from './wahaProfile'
+import { FeatureError, supports, unsupported, wahaEngine } from './wahaFeatures'
 
 export interface WahaAdminContext {
   app: Express
   store: ConnectionStore
   request: typeof fetch
   workspaceConfig: (workspace: WorkspaceUuid) => Promise<Config>
+  employeeName: (workspace: WorkspaceUuid, socialId: string) => Promise<string>
   audit: (res: Response, action: string) => Promise<void>
 }
 
@@ -33,7 +36,91 @@ export function maskedPhone (phone: unknown): string | undefined {
   return typeof phone === 'string' && /^\d{5,20}$/.test(phone) ? '•••• ' + phone.slice(-4) : undefined
 }
 
-export function registerWahaAdmin ({ app, store, request, workspaceConfig, audit }: WahaAdminContext): void {
+type Binding = Awaited<ReturnType<typeof workspaceBindings>>[number]
+interface Job {
+  done: boolean
+  total: number
+  results: Array<{ phone?: string, outcome: 'ok' | 'failed' | 'unsupported' }>
+  startedAt: number
+}
+
+class WorkspaceJobs {
+  private readonly jobs = new Map<string, Job>()
+
+  get (key: string): Job | undefined { return this.jobs.get(key) }
+
+  start (key: string, entries: Binding[], apply: (entry: Binding) => Promise<void>, interval = 2000): Job {
+    if (this.jobs.get(key)?.done === false) throw new FeatureError(409, 'JobInProgress')
+    if (this.jobs.size >= 250) {
+      for (const [id, job] of this.jobs) if (job.done && Date.now() - job.startedAt > 60 * 60_000) this.jobs.delete(id)
+      if (this.jobs.size >= 250 && !this.jobs.has(key)) throw new FeatureError(429, 'TooFast')
+    }
+    const job: Job = { done: false, total: entries.length, results: [], startedAt: Date.now() }
+    this.jobs.set(key, job)
+    void (async () => {
+      for (const [i, entry] of entries.entries()) {
+        if (i > 0) await delay(interval)
+        let outcome: Job['results'][number]['outcome'] = 'ok'
+        try { await apply(entry) } catch (err) {
+          outcome = err instanceof FeatureError && err.code === 'Unsupported' ? 'unsupported' : 'failed'
+        }
+        job.results.push({ phone: maskedPhone(entry.data?.wahaPhone), outcome })
+      }
+      job.done = true
+    })()
+    return job
+  }
+}
+
+export function registerWahaAdmin ({ app, store, request, workspaceConfig, employeeName, audit }: WahaAdminContext): void {
+  const jobs = new WorkspaceJobs()
+  app.get('/api/waha-profile-template', (_req, res) => {
+    if (res.locals.role !== AccountRole.Owner) { res.status(403).json({ code: 'Forbidden' }); return }
+    void (async () => {
+      const workspace = res.locals.workspace as WorkspaceUuid
+      const [bindings, settings, config] = await Promise.all([
+        workspaceBindings(store, workspace), store.serviceSettings(workspace, 'profile-template'), workspaceConfig(workspace)
+      ])
+      const engine = await wahaEngine(new WahaClient(config, request), workspace + ':profile')
+      res.json({ template: settings.companyProfile, count: bindings.length, available: supports(engine, 'profile') })
+    })().catch((err) => wahaFailure(res, err))
+  })
+  app.post('/api/waha-profile-template', (req, res) => {
+    if (res.locals.role !== AccountRole.Owner) { res.status(403).json({ code: 'Forbidden' }); return }
+    void (async () => {
+      const workspace = res.locals.workspace as WorkspaceUuid
+      const value = profileTemplate(req.body)
+      await store.saveServiceSettings(workspace, { companyProfile: value }, new Set(), 'profile-template')
+      await audit(res, 'updated WhatsApp company profile template')
+      res.json({ template: value })
+    })().catch((err) => wahaFailure(res, err))
+  })
+  app.get('/api/waha-profile-bulk', (_req, res) => {
+    if (res.locals.role !== AccountRole.Owner) { res.status(403).json({ code: 'Forbidden' }); return }
+    res.json({ job: jobs.get(res.locals.workspace + ':profile') })
+  })
+  app.post('/api/waha-profile-bulk', (_req, res) => {
+    if (res.locals.role !== AccountRole.Owner) { res.status(403).json({ code: 'Forbidden' }); return }
+    void (async () => {
+      const workspace = res.locals.workspace as WorkspaceUuid
+      const [entries, config, settings] = await Promise.all([
+        workspaceBindings(store, workspace), workspaceConfig(workspace), store.serviceSettings(workspace, 'profile-template')
+      ])
+      const template = settings.companyProfile
+      if (template === undefined) throw new FeatureError(400, 'InvalidParameters')
+      const api = new WahaClient(config, request)
+      if (!supports(await wahaEngine(api, workspace + ':profile'), 'profile')) return unsupported()
+      const job = jobs.start(workspace + ':profile', entries, async (entry) => {
+        const current = await store.get(workspace, entry.socialId)
+        const session = sessionName(workspace, entry.socialId)
+        if (current?.data?.wahaSession !== session || current.data.wahaStatus !== 'WORKING') throw new FeatureError(409, 'NotConnected')
+        await withWahaKey(config, request, session, 'setting', async (api) =>
+          await applyProfile(api, session, template, await employeeName(workspace, entry.socialId)))
+        await audit(res, 'applied WhatsApp company profile · ' + (maskedPhone(current.data.wahaPhone) ?? 'unpaired'))
+      })
+      res.json({ job })
+    })().catch((err) => wahaFailure(res, err))
+  })
   app.get('/api/waha-service-status', (_req, res) => {
     if (res.locals.role !== AccountRole.Owner) { res.status(403).json({ code: 'Forbidden' }); return }
     void (async () => {

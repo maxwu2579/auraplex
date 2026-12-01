@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import WahaProfileAdmin from './WahaProfileAdmin.svelte'
   import { languageStore } from '@hcengineering/ui'
   import { AccountRole, getCurrentAccount, type Class, type Doc, type Ref } from '@hcengineering/core'
   import contact, { formatName } from '@hcengineering/contact'
@@ -227,7 +228,7 @@
       {#if allowed}<Button label={s.Supervision} selected={section === 'supervision'} on:click={() => { void open('supervision') }} />{/if}
     </div>
     {#if section === 'settings' && settings !== undefined}
-      <WahaServiceStatus />
+      <WahaServiceStatus /><WahaProfileAdmin />
       <button type="button" class="part" on:click={() => { part('waha') }}><span>{openParts.has('waha') ? '▾' : '▸'}</span> WhatsApp (WAHA)</button>
       {#if openParts.has('waha')}<form class="work-panel" on:submit|preventDefault={() => save({ ...(url.trim() ? { wahaUrl: url.trim() } : {}), blockPolicy, mediaLimitMb: limit, historyDays: days, supervisors: [...supervisors], ...(key === '' ? {} : { wahaApiKey: key }) })}>
         <label><Label label={s.WahaAddress} /><input type="url" bind:value={url}

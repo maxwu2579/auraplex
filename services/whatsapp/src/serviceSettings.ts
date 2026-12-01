@@ -1,6 +1,7 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import type { WhatsappHours, WhatsappReply } from '@hcengineering/core'
 import { randomBytes } from 'crypto'
+import { profileTemplate, type ProfileTemplate } from './wahaProfile'
 import type { Config } from './config'
 
 export interface ServiceSettings {
@@ -9,6 +10,7 @@ export interface ServiceSettings {
   webhookSecret?: string
   mediaLimitMb?: number
   historyDays?: number
+  companyProfile?: ProfileTemplate
   blockPolicy?: 'owner' | 'staff'
   supervisors?: string[]
   waHours?: WhatsappHours
@@ -82,6 +84,8 @@ export function changeSettings (
       if (typeof data !== 'number' || !Number.isInteger(data) ||
         data < (key === 'mediaLimitMb' ? 1 : 0) || data > (key === 'mediaLimitMb' ? 100 : 90)) throw new Error('Invalid number')
       value[key] = data
+    } else if (key === 'companyProfile') {
+      value.companyProfile = profileTemplate(data)
     } else if (key === 'blockPolicy' && (data === 'owner' || data === 'staff')) {
       value.blockPolicy = data
     } else if (key === 'supervisors') {

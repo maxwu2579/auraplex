@@ -7,6 +7,7 @@ import { manageLabels } from './wahaLabels'
 import { manageGroup } from './wahaGroups'
 import { avatar } from './wahaAvatar'
 import type { WhatsappMessageDisplay } from '@hcengineering/whatsapp'
+import { applyProfile, readProfile, withWahaKey, type ProfileTemplate } from './wahaProfile'
 import { groupInvite } from './wahaInvite'
 import { quotaStatus, withinNewChatQuota } from './wahaQuota'
 import { updateGroupDisplay } from './wahaDisplay'
@@ -26,13 +27,15 @@ interface Access {
   addressBook: (channel: string) => Promise<{ name: string, phone: string } | undefined>
   checkCard: (id: string, check: (phone: string) => Promise<boolean>) => Promise<{ exists: boolean }>
   recordSend: (id: string, phone: string, content: string, display?: WhatsappMessageDisplay) => Promise<void>
+  profileTemplate?: ProfileTemplate
+  employeeName: () => Promise<string>
   canBlock: boolean
   audit: (action: string) => Promise<void>
   annotate: (id: string, display: WhatsappMessageDisplay) => Promise<void>
   change: (id: string, content: string, revoke: boolean) => Promise<void>
 }
 
-const reads = new Set(['inviteInfo', 'blockState', 'quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
+const reads = new Set(['profile', 'inviteInfo', 'blockState', 'quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
 const paces = new Pacing()
 interface Poll { id: string, chatId: string, options: string[], votes: Record<string, { at: number, selected: number[] }> }
 const storedPolls = (value: unknown): Poll[] => Array.isArray(value) ? value : []
@@ -64,7 +67,7 @@ export function registerWahaWorkspace (
       if (input == null || typeof input !== 'object' || Array.isArray(input)) return invalid()
       if ('employee' in input || 'session' in input || 'owner' in input) return denied()
       const op = field(input.op)
-      const { entry, settings, workspace, phone, change, addressBook, checkCard, customerTags, recordSend, annotate, audit, canBlock } = await context(res, !reads.has(op) && !(op === 'labels' && ['status', 'chat', 'match'].includes(input.action)))
+      const { entry, settings, workspace, phone, change, addressBook, checkCard, customerTags, recordSend, annotate, audit, canBlock, profileTemplate, employeeName } = await context(res, !reads.has(op) && !(op === 'labels' && ['status', 'chat', 'match'].includes(input.action)))
       const session = sessionName(workspace, entry.socialId)
       const admin = new WahaClient(settings, request)
       const engine = await wahaEngine(admin, session)
@@ -78,7 +81,7 @@ export function registerWahaWorkspace (
         res.json({ blocked, canBlock, available: supports(engine, 'block') })
         return
       }
-      if (op !== 'quota' && !supports(engine, op === 'inviteInfo' ? 'joinInvite' : op)) return unsupported()
+      if (op !== 'quota' && !supports(engine, op === 'inviteInfo' ? 'joinInvite' : op === 'applyProfile' ? 'profile' : op)) return unsupported()
 
       const value = await store.wahaRequest(entry, settings, request, async (scoped) => {
         const api = new WahaClient(scoped, request)
@@ -97,6 +100,19 @@ export function registerWahaWorkspace (
           const result = await api.feature<{ numberExists?: boolean }>('/api/contacts/check-exists?' + new URLSearchParams({ session, phone: number }))
           if (typeof result.numberExists !== 'boolean') throw new FeatureError(409, 'Failed')
           return result.numberExists
+        }
+        if (op === 'profile') {
+          const profile = await readProfile(api, request, session, engine === 'MOCK')
+          await audit('read own profile')
+          return { profile: { ...profile, hasTemplate: profileTemplate !== undefined } }
+        }
+        if (op === 'applyProfile') {
+          if (profileTemplate === undefined) return invalid()
+          paces.reserve(session + ':outgoing', 2000)
+          await withWahaKey(settings, request, session, 'setting', async (scoped) =>
+            await applyProfile(scoped, session, profileTemplate, await employeeName()))
+          await audit('applied company profile')
+          return {}
         }
         if (op === 'inviteInfo' || op === 'joinInvite') {
           const invite = await groupInvite(api, request, session, input, engine === 'MOCK')
@@ -291,7 +307,7 @@ export function registerWahaWorkspace (
         }
       })
       // Upstream payloads may contain media URLs. Only allow the fields used by the UI.
-      const result = value as { id?: unknown, presence?: unknown, results?: unknown, quota?: object, invite?: object, image?: string, about?: string, exists?: boolean, group?: object, labels?: object }
+      const result = value as { id?: unknown, presence?: unknown, results?: unknown, quota?: object, invite?: object, profile?: object, image?: string, about?: string, exists?: boolean, group?: object, labels?: object }
       res.json({
         id: typeof result?.id === 'string' && /^[\w@.:-]{1,300}$/.test(result.id) ? result.id : undefined,
         presence: ['online', 'available', 'typing', 'composing'].includes(String(result?.presence)) ? result.presence : undefined,
@@ -302,6 +318,7 @@ export function registerWahaWorkspace (
         labels: result?.labels,
         quota: result?.quota,
         invite: result?.invite,
+        profile: result?.profile,
         results: Array.isArray(result?.results) ? result.results : undefined
       })
     })().catch((err) => {
