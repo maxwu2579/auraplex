@@ -60,7 +60,7 @@
 
 <div class="customer-actions">
   {#if summary && loaded}
-    <p><Label label={s.FlowAssignee} /> · {assignee || "—"}</p>
+    <p><Label label={s.FlowAssignee} params={{ name: assignee || '—' }} /></p>
     <p><Label label={s.CustomerLabels} /> · {labels || "—"}</p>
   {/if}
   {#if /^\d{5,20}$/.test(digits) && !phone.includes('@')}
