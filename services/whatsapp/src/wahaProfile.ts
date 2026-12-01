@@ -2,7 +2,7 @@
 import { safeAvatar } from './wahaAvatar'
 import type { Config } from './config'
 import { WahaClient } from './waha'
-import { field, invalid } from './wahaFeatures'
+import { FeatureError, field, invalid } from './wahaFeatures'
 
 export interface ProfileTemplate {
   name: string
@@ -33,11 +33,11 @@ export function profileTemplate (value: unknown): ProfileTemplate {
   return { name: field(name, 100), about, picture: { mimetype: file.mimetype, data: bytes.toString('base64') } }
 }
 
-export async function withWahaKey<T> (
-  settings: Config, request: typeof fetch, session: string, permission: true | 'setting' | 'read', action: (api: WahaClient) => Promise<T>
+export async function withWahaControlKey<T> (
+  settings: Config, request: typeof fetch, session: string, action: (api: WahaClient) => Promise<T>
 ): Promise<T> {
   const admin = new WahaClient(settings, request)
-  const key = await admin.createSessionKey(session, permission)
+  const key = await admin.createSessionKey(session, true)
   try { return await action(new WahaClient({ ...settings, wahaApiKey: key.key }, request)) }
   finally { await admin.removeSessionKey(key.id).catch(() => {}) }
 }
@@ -59,9 +59,13 @@ export async function applyProfile (
   api: WahaClient, session: string, template: ProfileTemplate, employee: string
 ): Promise<void> {
   const path = '/api/' + session + '/profile/'
-  const name = template.name.replaceAll('{员工名}', employee).replaceAll('{employee}', employee).slice(0, 100)
-  await api.feature(path + 'name', 'PUT', { name }, true)
-  await api.feature(path + 'status', 'PUT', { status: template.about }, true)
-  if (template.picture === 'remove') await api.feature(path + 'picture', 'DELETE', undefined, true)
-  else if (template.picture !== null) await api.feature(path + 'picture', 'PUT', { file: template.picture }, true)
+  const name = template.name.replace(/\{(?:员工名|employee)\}/g, () => employee).slice(0, 100)
+  const change = async (field: string, method: 'PUT' | 'DELETE', data?: object): Promise<void> => {
+    const result = await api.feature<{ success?: boolean }>(path + field, method, data, true)
+    if (result?.success === false) throw new FeatureError(409, 'Failed')
+  }
+  await change('name', 'PUT', { name })
+  await change('status', 'PUT', { status: template.about })
+  if (template.picture === 'remove') await change('picture', 'DELETE')
+  else if (template.picture !== null) await change('picture', 'PUT', { file: template.picture })
 }

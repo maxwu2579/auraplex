@@ -69,7 +69,7 @@
       if (!count || !confirm(L('套用到本工作区的 ' + count + ' 个号码？', 'Apply the saved template to ' + count + ' numbers in this workspace?'))) return
       busy = true
       failed = false
-      job = (await request<{ job: Job }>('waha-profile-bulk', 'POST', {})).job
+      job = (await request<{ job: Job }>('waha-profile-bulk', 'POST', { count })).job
     } catch (err) {
       if (err instanceof ConnectionError && err.code === 'Unsupported') available = false
       else failed = true

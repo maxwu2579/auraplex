@@ -9,7 +9,7 @@ interface Session {
   config: { webhooks: Array<{ url: string, hmac: { key: string } }> }
 }
 const sessions = new Map<string, Session>()
-const keys = new Map<string, { id: string, key: string, session: string, control: boolean, setting: boolean, read: boolean }>()
+const keys = new Map<string, { id: string, key: string, session: string, control: boolean, send: boolean }>()
 const labelsBySession = new Map<string, Map<string, { id: string, name: string, color: number, type: number }>>()
 const chatLabels = new Map<string, string[]>()
 const groupState = new Map<string, { subject: string, description: string, members: Array<{ id: string, role: string }>, settings: Record<string, boolean>, applicants: string[], invite: string }>()
@@ -67,8 +67,8 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
   if (path === '/api/keys' && method === 'POST' && supplied === key) {
     const body = await read(req)
     if (!sessions.has(body.session) || body.isAdmin !== false || typeof body.actions?.control !== 'boolean' ||
-      typeof body.actions?.setting !== 'boolean' || body.actions?.delete !== false) { json(res, 422, {}); return }
-    const created = { id: randomUUID(), key: randomUUID(), session: body.session, control: body.actions.control === true, setting: body.actions.setting === true, read: body.actions.read === true }
+      body.actions?.setting !== false || body.actions?.delete !== false) { json(res, 422, {}); return }
+    const created = { id: randomUUID(), key: randomUUID(), session: body.session, control: body.actions.control === true, send: body.actions.send === true }
     keys.set(created.id, created)
     json(res, 201, created); return
   }
@@ -103,7 +103,7 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
   if (path === '/api/screenshot' && method === 'GET') {
     const session = url.searchParams.get('session') ?? ''
     const value = sessions.get(session)
-    if (value === undefined || (scoped !== undefined && (!scoped.read || scoped.session !== session)) || value.status === 'WORKING') {
+    if (value === undefined || (scoped !== undefined && (!scoped.control || scoped.session !== session)) || value.status === 'WORKING') {
       json(res, 403, {}); return
     }
     res.writeHead(200, { 'Content-Type': 'image/png' }).end(png); return
@@ -113,6 +113,14 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     const body = await read(req)
     if (pathSession.status !== 'SCAN_QR_CODE' || !/^155501\d{5}$/.test(body.phoneNumber)) { json(res, 409, {}); return }
     json(res, 200, { code: 'DEMO-CODE' }); return
+  }
+  if (parts[2] === 'sessions' && ['start', 'stop'].includes(parts[4]) && method === 'POST') {
+    const session = sessions.get(parts[3])
+    if (session === undefined || (scoped !== undefined && (!scoped.control || scoped.session !== session.name))) { json(res, 403, {}); return }
+    session.status = parts[4] === 'stop' ? 'STOPPED' : session.me ? 'WORKING' : 'SCAN_QR_CODE'
+    json(res, 200, { status: session.status })
+    void push(session, 'session.status', { status: session.status }).catch(() => {})
+    return
   }
   if (scoped?.control === true) { json(res, 403, {}); return }
   if (pathSession !== undefined && (scoped === undefined || scoped.session === pathSession.name)) {
@@ -132,7 +140,7 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     if (parts[3] === 'profile') {
       const profile = profiles.get(pathSession.name) ?? { name: 'Mock profile', status: 'Mock about' }
       if (method === 'GET') { json(res, 200, { ...profile, isBusiness: process.env.MOCK_WAHA_PERSONAL !== '1' }); return }
-      if (scoped !== undefined && !scoped.setting) { json(res, 403, {}); return }
+      if (scoped !== undefined && !scoped.send) { json(res, 403, {}); return }
       const body = await read(req)
       if (parts[4] === 'name') profile.name = body.name
       if (parts[4] === 'status') profile.status = body.status

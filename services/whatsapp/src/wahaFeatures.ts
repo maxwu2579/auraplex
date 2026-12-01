@@ -21,6 +21,7 @@ export function phoneNumber (value: unknown): string {
 }
 
 const engineMatrix: Record<string, readonly string[]> = {
+  sessionLifecycle: ['WEBJS', 'NOWEB', 'WPP', 'GOWS'],
   screenshot: ['WEBJS', 'WPP'],
   stickerSend: ['WEBJS', 'NOWEB', 'WPP', 'GOWS'],
   customPreview: ['NOWEB', 'GOWS'],

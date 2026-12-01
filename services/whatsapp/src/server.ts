@@ -31,7 +31,7 @@ import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
 import { WahaClient, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
 import { readWahaDisplay, type GroupMessageDisplay } from './wahaDisplay'
 import { canScreenshot, wahaFailure, registerWahaAdmin } from './wahaAdmin'
-import { withWahaKey } from './wahaProfile'
+import { withWahaControlKey } from './wahaProfile'
 import { withinNewChatQuota } from './wahaQuota'
 import { acceptPollVote, registerWahaWorkspace, type CheckableCard } from './wahaWorkspace'
 import { denied, FeatureError, Pacing, phoneNumber, supports, unsupported, wahaEngine } from './wahaFeatures'
@@ -273,8 +273,8 @@ export function createApp (
 
   const employeeName = async (workspace: WorkspaceUuid, socialId: string): Promise<string> => {
     const client = await receiver?.getClient(workspace)
-    const identity = await client?.findOne(contact.class.SocialIdentity, { _id: socialId as Ref<import('@hcengineering/contact').SocialIdentity> })
-    const employee = identity === undefined ? undefined : await client?.findOne(contact.mixin.Employee, { _id: identity.attachedTo })
+    const identity = await client?.findOne(contact.class.SocialIdentity, { _id: socialId as import('@hcengineering/contact').SocialIdentity['_id'] })
+    const employee = identity === undefined ? undefined : await client?.findOne(contact.class.Person, { _id: identity.attachedTo })
     return employee === undefined ? 'WhatsApp' : formatName(employee.name)
   }
   registerWahaAdmin({ app, store, request, workspaceConfig, employeeName,
@@ -756,7 +756,7 @@ export function createApp (
       if (!canScreenshot((await api.status(session))?.status)) return denied()
       if (!supports(await wahaEngine(api, session), 'screenshot')) return unsupported()
       screenshotRate.reserve(session, 10_000)
-      const image = await withWahaKey(settings, request, session, 'read', async (scoped) => await scoped.screenshot(session))
+      const image = await withWahaControlKey(settings, request, session, async (scoped) => await scoped.screenshot(session))
       if (!canScreenshot((await api.status(session))?.status)) return denied()
       await receiver.auditAccess(workspace, res.locals.actor, 'viewed own WhatsApp session screenshot · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4))
       res.json({ image })

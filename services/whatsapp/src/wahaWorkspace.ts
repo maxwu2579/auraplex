@@ -10,7 +10,7 @@ import type { WhatsappMessageDisplay } from '@hcengineering/whatsapp'
 import { inspectLink, outboundLink } from './wahaLinkPreview'
 import type { WahaMedia } from './wahaMedia'
 import { validImage } from './wahaProfile'
-import { applyProfile, readProfile, withWahaKey, type ProfileTemplate } from './wahaProfile'
+import { applyProfile, readProfile, type ProfileTemplate } from './wahaProfile'
 import { groupInvite } from './wahaInvite'
 import { quotaStatus, withinNewChatQuota } from './wahaQuota'
 import { updateGroupDisplay } from './wahaDisplay'
@@ -129,8 +129,7 @@ export function registerWahaWorkspace (
         if (op === 'applyProfile') {
           if (profileTemplate === undefined) return invalid()
           paces.reserve(session + ':outgoing', 2000)
-          await withWahaKey(settings, request, session, 'setting', async (scoped) =>
-            await applyProfile(scoped, session, profileTemplate, await employeeName()))
+          await applyProfile(api, session, profileTemplate, await employeeName())
           await audit('applied company profile')
           return {}
         }
@@ -266,7 +265,7 @@ export function registerWahaWorkspace (
             const text = field(input.text, 4096)
             const originalText = typeof original.body === 'string' ? original.body.trim().slice(0, 240) : ''
             const quote = originalText || (original.hasMedia === true ? '📎' : '…')
-            return await send('/api/sendText', { ...args, text, reply_to: original.id }, text, { quote })
+            return await send('/api/sendText', { ...args, text, reply_to: original.id, linkPreview: false }, text, { quote })
           }
           case 'reaction': {
             const item = await message()

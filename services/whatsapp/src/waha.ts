@@ -82,10 +82,10 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     return 'data:' + mime + ';base64,' + bytes.toString('base64')
   }
 
-  async createSessionKey (session: string, access: boolean | 'setting' | 'read' = false): Promise<{ id: string, key: string }> {
+  async createSessionKey (session: string, controlOnly = false): Promise<{ id: string, key: string }> {
     const result = await this.call('/api/keys', 'POST', {
       session, isAdmin: false, isActive: true,
-      actions: { read: access === false || access === 'read', send: access === false, control: access === true, setting: access === 'setting', app: false, delete: false }
+      actions: { read: !controlOnly, send: !controlOnly, control: controlOnly, setting: false, app: false, delete: false }
     })
     if (!result.ok) throw new Error('WAHA key creation failed')
     const key = await result.json() as { id?: unknown, key?: unknown }
@@ -257,7 +257,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   }
 
   async send (session: string, phone: string, text: string): Promise<string> {
-    const res = await this.call('/api/sendText', 'POST', { session, chatId: phone.endsWith('@g.us') ? phone : phone + '@c.us', text })
+    const res = await this.call('/api/sendText', 'POST', { session, chatId: phone.endsWith('@g.us') ? phone : phone + '@c.us', text, linkPreview: false })
     if (!res.ok) throw new SendError('WAHA_SEND', '发送失败，请检查号码或重新扫码连接。')
     const { id } = await res.json() as { id?: string }
     if (typeof id !== 'string' || id === '') throw new SendError('WAHA_SEND', '发送状态未确认，请检查手机。')

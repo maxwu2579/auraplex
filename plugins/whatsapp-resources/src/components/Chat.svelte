@@ -379,7 +379,7 @@
             aria-label={$languageStore === 'zh' ? '取消' : 'Cancel'} on:click={cancelCompose}>×</button>
         </div>
       {/if}
-      {#if connection?.provider === 'waha' && linkUrl && activeMessage === undefined}
+      {#if embedded && connection?.provider === 'waha' && linkUrl && activeMessage === undefined}
         {#key linkUrl}
           <WahaLinkPreview url={linkUrl} {engine} bind:preview={linkPreview} bind:enabled={linkEnabled} bind:unsupported={linkUnsupported} />
         {/key}

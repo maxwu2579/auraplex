@@ -5,8 +5,8 @@ import type { Express, Response } from 'express'
 import type { Config } from './config'
 import type { ConnectionStore } from './integrations'
 import { WahaClient, sessionName } from './waha'
-import { applyProfile, profileTemplate, withWahaKey } from './wahaProfile'
-import { FeatureError, supports, unsupported, wahaEngine } from './wahaFeatures'
+import { applyProfile, profileTemplate, withWahaControlKey } from './wahaProfile'
+import { FeatureError, invalid, supports, unsupported, wahaEngine } from './wahaFeatures'
 
 export interface WahaAdminContext {
   app: Express
@@ -103,13 +103,15 @@ export function registerWahaAdmin ({ app, store, request, workspaceConfig, emplo
     if (res.locals.role !== AccountRole.Owner) { res.status(403).json({ code: 'Forbidden' }); return }
     res.json({ job: jobs.get(res.locals.workspace + ':profile') })
   })
-  app.post('/api/waha-profile-bulk', (_req, res) => {
+  app.post('/api/waha-profile-bulk', (req, res) => {
     if (res.locals.role !== AccountRole.Owner) { res.status(403).json({ code: 'Forbidden' }); return }
     void (async () => {
       const workspace = res.locals.workspace as WorkspaceUuid
       const [entries, config, settings] = await Promise.all([
         workspaceBindings(store, workspace), workspaceConfig(workspace), store.serviceSettings(workspace, 'profile-template')
       ])
+      if (entries.length === 0 || req.body?.count !== entries.length) throw new FeatureError(409, 'BindingsChanged')
+      if (jobs.get(workspace + ':lifecycle')?.done === false) throw new FeatureError(409, 'JobInProgress')
       const template = settings.companyProfile
       if (template === undefined) throw new FeatureError(400, 'InvalidParameters')
       const api = new WahaClient(config, request)
@@ -118,9 +120,49 @@ export function registerWahaAdmin ({ app, store, request, workspaceConfig, emplo
         const current = await store.get(workspace, entry.socialId)
         const session = sessionName(workspace, entry.socialId)
         if (current?.data?.wahaSession !== session || current.data.wahaStatus !== 'WORKING') throw new FeatureError(409, 'NotConnected')
-        await withWahaKey(config, request, session, 'setting', async (api) =>
-          await applyProfile(api, session, template, await employeeName(workspace, entry.socialId)))
+        await store.wahaRequest(current, config, request, async (scoped) =>
+          await applyProfile(new WahaClient(scoped, request), session, template, await employeeName(workspace, entry.socialId)))
         await audit(res, 'applied WhatsApp company profile · ' + (maskedPhone(current.data.wahaPhone) ?? 'unpaired'))
+      })
+      res.json({ job })
+    })().catch((err) => wahaFailure(res, err))
+  })
+  app.get('/api/waha-sessions-bulk', (_req, res) => {
+    if (res.locals.role !== AccountRole.Owner) { res.status(403).json({ code: 'Forbidden' }); return }
+    void (async () => {
+      const workspace = res.locals.workspace as WorkspaceUuid
+      const [entries, config] = await Promise.all([workspaceBindings(store, workspace), workspaceConfig(workspace)])
+      const engine = await wahaEngine(new WahaClient(config, request), workspace + ':lifecycle')
+      res.json({ count: entries.length, available: supports(engine, 'sessionLifecycle'), job: jobs.get(workspace + ':lifecycle') })
+    })().catch((err) => wahaFailure(res, err))
+  })
+  app.post('/api/waha-sessions-bulk', (req, res) => {
+    if (res.locals.role !== AccountRole.Owner) { res.status(403).json({ code: 'Forbidden' }); return }
+    void (async () => {
+      const { action, count } = req.body ?? {}
+      if (action !== 'start' && action !== 'stop') return invalid()
+      const workspace = res.locals.workspace as WorkspaceUuid
+      const [entries, config] = await Promise.all([workspaceBindings(store, workspace), workspaceConfig(workspace)])
+      if (entries.length === 0 || count !== entries.length) throw new FeatureError(409, 'BindingsChanged')
+      const api = new WahaClient(config, request)
+      if (!supports(await wahaEngine(api, workspace + ':lifecycle'), 'sessionLifecycle')) return unsupported()
+      if (jobs.get(workspace + ':profile')?.done === false) throw new FeatureError(409, 'JobInProgress')
+      const job = jobs.start(workspace + ':lifecycle', entries, async (entry) => {
+        const current = await store.get(workspace, entry.socialId)
+        const session = sessionName(workspace, entry.socialId)
+        if (current?.data?.wahaSession !== session) throw new FeatureError(409, 'NotConnected')
+        const phone = maskedPhone(current.data.wahaPhone) ?? 'unpaired'
+        const label = 'WhatsApp session ' + action + ' · ' + phone
+        try {
+          const result = await withWahaControlKey(config, request, session, async (scoped) =>
+            await scoped.feature<{ status?: string }>('/api/sessions/' + session + '/' + action, 'POST', {}, true))
+          const remote = safeSessionStatus(result?.status ?? (await api.status(session))?.status)
+          if (remote !== 'UNKNOWN') await store.updateWaha(session, remote)
+          await audit(res, label + ' · success')
+        } catch (err) {
+          await audit(res, label + ' · failed')
+          throw err
+        }
       })
       res.json({ job })
     })().catch((err) => wahaFailure(res, err))
@@ -141,7 +183,7 @@ export function registerWahaAdmin ({ app, store, request, workspaceConfig, emplo
       const engine = String(metadata?.engine ?? '').toUpperCase()
       await audit(res, 'checked WAHA service status')
       res.json({
-        healthy: health !== undefined && (('status' in health && health.status === 'ok') || ('message' in health && health.message === 'pong')),
+        healthy: (health as { status?: string } | undefined)?.status === 'ok' || (health as { message?: string } | undefined)?.message === 'pong',
         version: /^(?:[0-9]+(?:[.][0-9]+){1,3}(?:[-+][A-Za-z0-9.-]{1,35})?|mock)$/.test(version) ? version : undefined,
         engine: ['NOWEB', 'GOWS', 'WEBJS', 'WPP', 'MOCK'].includes(engine) ? engine : undefined,
         uptime: typeof status?.uptime === 'number' && Number.isFinite(status.uptime) && status.uptime >= 0 ? status.uptime : undefined,
