@@ -1,5 +1,7 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import WahaControls from './WahaControls.svelte'
+  import { WorkSurface } from '@hcengineering/ui'
   import whatsapp from '@hcengineering/whatsapp'
   import { onMount } from 'svelte'
   import { Label } from '@hcengineering/ui'
@@ -60,21 +62,23 @@
   }
 </script>
 
+<WorkSurface>
+<WahaControls>
 <section class="groups">
-  {#if !standalone}<button aria-expanded={open} on:click={() => { open = !open; if (open) void loadGroups() }}><Label label={s.AuraplexGroups} /></button>{/if}
+  {#if !standalone}<button class="work-surface-button" aria-expanded={open} on:click={() => { open = !open; if (open) void loadGroups() }}><Label label={s.AuraplexGroups} /></button>{/if}
   {#if open}
     {#if employees.length > 0}
-      <select bind:value={employee} on:change={loadGroups}>
+      <select class="waha-field" bind:value={employee} on:change={loadGroups}>
         <option value=""><Label label={s.AuraplexMyGroups} /></option>
         {#each employees as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
       </select>
     {/if}
-    <select bind:value={group} on:change={loadMessages}>
+    <select class="waha-field" bind:value={group} on:change={loadMessages}>
       <option value=""><Label label={s.AuraplexChooseGroup} /></option>
       {#each groups as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
     </select>
     {#if standalone && employee === ''}<WahaGroupManagement {group} on:change={loadGroups} />{/if}
-    <button on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
+    <button class="work-surface-button" on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
     {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
     <ol>{#each messages as message (message.id)}
       <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<p>{message.body}</p>
@@ -84,17 +88,19 @@
     {/each}</ol>
     {#if group && employee === ''}
       <form on:submit|preventDefault={() => send()}>
-        <label><Label label={s.Reply} /><textarea bind:value={text} maxlength="4096" /></label>
+        <label><Label label={s.Reply} /><textarea class="waha-field" bind:value={text} maxlength="4096" /></label>
         <label><Label label={s.AddWahaAttachment} /><input type="file" on:change={(event) => {
           const file = event.currentTarget.files?.[0]
           if (file) void send(file)
         }} /></label>
-        <button disabled={busy}><Label label={s.Send} /></button>
+        <button class="work-surface-button" disabled={busy}><Label label={s.Send} /></button>
       </form>
       {#if standalone}<WahaActions scope={{ group }} {engine} />{/if}
     {/if}
   {/if}
 </section>
+</WahaControls>
+</WorkSurface>
 <style>
   .groups { padding: .6rem 1.4rem; color: var(--theme-caption-color); }
   ol { max-height: 24rem; overflow: auto; }

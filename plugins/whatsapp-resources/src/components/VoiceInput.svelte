@@ -2,7 +2,8 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte'
   import whatsapp from '@hcengineering/whatsapp'
-  import { Label } from '@hcengineering/ui'
+  import MicIcon from './WahaMicIcon.svelte'
+  import { IconStop, Label } from '@hcengineering/ui'
 
   export let disabled = false
   const dispatch = createEventDispatcher<{ file: File }>()
@@ -58,20 +59,20 @@
 
 <div class="voice">
   {#if recording}
-    <button type="button" on:click={stop}><Label label={whatsapp.string.AuraplexStopRecording} /></button>
+    <button class="work-surface-button waha-icon" type="button" on:click={stop}><IconStop size="small" /><span class="waha-sr-only"><Label label={whatsapp.string.AuraplexStopRecording} /></span></button>
   {:else if preview}
     <audio controls src={preview} />
-    <button type="button" {disabled} on:click={() => { if (file) dispatch('file', file); clear() }}><Label label={whatsapp.string.AuraplexSendRecording} /></button>
-    <button type="button" on:click={clear}><Label label={whatsapp.string.AuraplexDiscardRecording} /></button>
+    <button class="work-surface-button" type="button" {disabled} on:click={() => { if (file) dispatch('file', file); clear() }}><Label label={whatsapp.string.AuraplexSendRecording} /></button>
+    <button class="work-surface-button" type="button" on:click={clear}><Label label={whatsapp.string.AuraplexDiscardRecording} /></button>
   {:else}
-    <button type="button" {disabled} on:click={start}><Label label={whatsapp.string.AuraplexRecord} /></button>
+    <button class="work-surface-button waha-icon" type="button" {disabled} on:click={start}><MicIcon /><span class="waha-sr-only"><Label label={whatsapp.string.AuraplexRecord} /></span></button>
   {/if}
   {#if error}<span role="alert"><Label label={whatsapp.string.AuraplexMicError} /></span>{/if}
 </div>
 
 <style>
   .voice { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
-  button { padding: .45rem; border: 1px solid var(--theme-divider-color); border-radius: .35rem; color: var(--theme-caption-color); }
+
   audio { max-width: 100%; }
   [role='alert'] { color: var(--theme-error-color); }
 </style>

@@ -41,7 +41,7 @@
 
 <section class="work-surface-card batch">
   <h2>{L('名片批量查号码', 'Check business card numbers')}</h2>
-  <label>{L('搜索名片', 'Search cards')} <input type="search" bind:value={search} /></label>
+  <label>{L('搜索名片', 'Search cards')} <input class="waha-field" type="search" bind:value={search} /></label>
   <button class="work-surface-button work-surface-primary" disabled={busy || selected.size === 0} on:click={run}>
     {L('查 WhatsApp', 'Check WhatsApp')} · {selected.size}
   </button>

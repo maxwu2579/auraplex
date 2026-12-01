@@ -51,11 +51,11 @@
       {#if loaded && !available}<p>{L('此账号未提供 WhatsApp Business 标签。', 'This account does not provide WhatsApp Business labels.')}</p>{/if}
       {#if enabled}
         <div class="controls">
-          <select bind:value={labelId} aria-label={L('选择标签', 'Select label')}>
+          <select class="waha-field" bind:value={labelId} aria-label={L('选择标签', 'Select label')}>
             <option value="">{L('新标签', 'New label')}</option>
             {#each labels as label (label.id)}<option value={label.id}>{label.name}</option>{/each}
           </select>
-          <input bind:value={name} maxlength="100" aria-label={L('标签名称', 'Label name')} />
+          <input class="waha-field" bind:value={name} maxlength="100" aria-label={L('标签名称', 'Label name')} />
           <button class="work-surface-button" disabled={!name.trim() || busy} on:click={() => run(labelId ? 'rename' : 'create')}>
             {labelId ? L('改名', 'Rename') : L('创建', 'Create')}
           </button>
@@ -67,7 +67,7 @@
       {/if}
     {:else}
       <label>{L('对话标签', 'Chat labels')}
-        <select multiple bind:value={selected} size="4">
+        <select class="waha-field" multiple bind:value={selected} size="4">
           {#each labels as label (label.id)}<option value={label.id}>{label.name}</option>{/each}
         </select>
       </label>

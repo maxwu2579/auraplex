@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import WahaControls from './WahaControls.svelte'
   import { languageStore } from '@hcengineering/ui'
   import contact, { type Channel, type Contact, formatName } from '@hcengineering/contact'
   import { createQuery } from '@hcengineering/presentation'
@@ -96,10 +97,11 @@
   $: unsupportedText = L('当前 WhatsApp 服务不支持', 'Unavailable on this WhatsApp service')
 </script>
 
+<WahaControls>
 <div class="actions" class:message-actions={id !== undefined} class:open
   on:pointerdown={(event) => { if (event.pointerType === 'touch') press = setTimeout(() => { open = true }, 450) }}
   on:pointerup={() => clearTimeout(press)} on:pointercancel={() => clearTimeout(press)}>
-  <button type="button" aria-expanded={open} on:click={() => { open = !open }}>
+  <button class="work-surface-button" type="button" aria-expanded={open} on:click={() => { open = !open }}>
     {id === undefined ? L('更多发送方式', 'More message types') : L('消息操作', 'Message actions')}
   </button>
   {#if open}
@@ -107,18 +109,18 @@
       {#each actions as [key, label] (key)}
         {@const inWindow = key !== 'edit' || (sentOn > 0 && Date.now() - sentOn <= 15 * 60000)}
         <span title={!allowed(key, engine) ? unsupportedText : undefined}>
-          <button type="button" disabled={!allowed(key, engine) || !inWindow} on:click={() => choose(key)}>{label}</button>
+          <button class="work-surface-button" type="button" disabled={!allowed(key, engine) || !inWindow} on:click={() => choose(key)}>{label}</button>
         </span>
       {/each}
     </div>
     {#if action !== '' && action !== 'pollResults'}
       <div class="fields">
         {#if ['reply', 'reaction', 'edit', 'poll', 'event', 'location'].includes(action)}
-          <label>{L('内容 / 标题', 'Text / title')} <input bind:value={text} maxlength="4096" /></label>
+          <label>{L('内容 / 标题', 'Text / title')} <input class="waha-field" bind:value={text} maxlength="4096" /></label>
         {/if}
         {#if action === 'forward' || action === 'contact'}
           <label>{action === 'forward' ? L('转发到', 'Forward to') : L('选择联系人', 'Choose a contact')}
-            <select bind:value={destination}><option value="">—</option>
+            <select class="waha-field" bind:value={destination}><option value="">—</option>
               {#each channels.filter((row) => action === 'contact'
                 ? [contact.channelProvider.Whatsapp, contact.channelProvider.Phone].includes(row.provider)
                 : row.provider === contact.channelProvider.Whatsapp) as row (row._id)}
@@ -131,25 +133,25 @@
           </label>
         {/if}
         {#if action === 'poll'}
-          <label>{L('选项（每行一个，2–12 个）', 'Options (one per line, 2–12)')}<textarea bind:value={address} /></label>
+          <label>{L('选项（每行一个，2–12 个）', 'Options (one per line, 2–12)')}<textarea class="waha-field" bind:value={address} /></label>
         {/if}
         {#if action === 'event'}
-          <label>{L('时间', 'Time')} <input type="datetime-local" bind:value={at} /></label>
-          <label>{L('地点', 'Place')} <input bind:value={address} /></label>
+          <label>{L('时间', 'Time')} <input class="waha-field" type="datetime-local" bind:value={at} /></label>
+          <label>{L('地点', 'Place')} <input class="waha-field" bind:value={address} /></label>
         {/if}
         {#if action === 'location'}
           <a href="https://www.openstreetmap.org/" target="_blank" rel="noreferrer">{L('到地图上找位置', 'Find the point on the map')}</a>
-          <label>{L('粘贴地图当前位置链接', 'Paste the map link')} <input type="url" on:change={(event) => useMapLink(event.currentTarget.value)} /></label>
-          <label>{L('纬度', 'Latitude')} <input inputmode="decimal" bind:value={latitude} /></label>
-          <label>{L('经度', 'Longitude')} <input inputmode="decimal" bind:value={longitude} /></label>
+          <label>{L('粘贴地图当前位置链接', 'Paste the map link')} <input class="waha-field" type="url" on:change={(event) => useMapLink(event.currentTarget.value)} /></label>
+          <label>{L('纬度', 'Latitude')} <input class="waha-field" inputmode="decimal" bind:value={latitude} /></label>
+          <label>{L('经度', 'Longitude')} <input class="waha-field" inputmode="decimal" bind:value={longitude} /></label>
         {/if}
         {#if action === 'pin'}
-          <label>{L('置顶状态', 'Pin status')} <select bind:value={text}><option value="">{L('置顶 24 小时', 'Pin for 24 hours')}</option><option value="unpin">{L('取消置顶', 'Unpin')}</option></select></label>
+          <label>{L('置顶状态', 'Pin status')} <select class="waha-field" bind:value={text}><option value="">{L('置顶 24 小时', 'Pin for 24 hours')}</option><option value="unpin">{L('取消置顶', 'Unpin')}</option></select></label>
         {/if}
         {#if action === 'star'}
-          <label>{L('星标状态', 'Star status')} <select bind:value={text}><option value="">{L('添加', 'Star')}</option><option value="unstar">{L('移除', 'Unstar')}</option></select></label>
+          <label>{L('星标状态', 'Star status')} <select class="waha-field" bind:value={text}><option value="">{L('添加', 'Star')}</option><option value="unstar">{L('移除', 'Unstar')}</option></select></label>
         {/if}
-        <button type="button" disabled={busy} on:click={submit}>{L('确认', 'Confirm')}</button>
+        <button class="work-surface-button" type="button" disabled={busy} on:click={submit}>{L('确认', 'Confirm')}</button>
       </div>
     {/if}
     {#if action === 'pollResults'}
@@ -158,6 +160,7 @@
     {#if message}<p role="status">{message}</p>{/if}
   {/if}
 </div>
+</WahaControls>
 
 <style>
   .buttons { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .3rem; }

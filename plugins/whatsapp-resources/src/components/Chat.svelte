@@ -16,11 +16,13 @@
 
 -->
 <script lang="ts">
+  import WahaControls from './WahaControls.svelte'
+  import { WorkSurface } from '@hcengineering/ui'
   import contact, { type Channel } from '@hcengineering/contact'
   import { SortingOrder, generateId, getCurrentAccount } from '@hcengineering/core'
   import { createQuery, getClient } from '@hcengineering/presentation'
   import { InboxNotificationsClientImpl } from '@hcengineering/notification-resources'
-  import { Button, Dialog, Label, Scroller } from '@hcengineering/ui'
+  import { Button, Dialog, IconAttachment, Label, Scroller } from '@hcengineering/ui'
   import { createEventDispatcher, onMount } from 'svelte'
   import whatsapp, {
     REPLY_WINDOW_MS,
@@ -232,6 +234,8 @@
   )
 </script>
 
+<WorkSurface>
+<WahaControls>
 <svelte:component this={embedded ? EmbeddedThread : Dialog} isFullSize on:fullsize on:close={() => dispatch('close')}>
   <svelte:fragment slot="title"
     ><span><Label label={whatsapp.string.Messages} /> · {channel.value}{#if presence} · {['typing', 'composing'].includes(presence) ? ($languageStore === 'zh' ? '正在输入…' : 'Typing…') : ($languageStore === 'zh' ? '在线' : 'Online')}{/if}</span></svelte:fragment
@@ -276,11 +280,6 @@
   {#if attachmentError}<p class="error" role="alert"><Label label={whatsapp.string.Failed} /></p>{/if}
   <div class="composer" class:embedded on:dragover|preventDefault
     on:drop|preventDefault={(event) => upload(event.dataTransfer?.files[0])}>
-    {#if connection?.provider === 'waha' && connection.connected}
-      <input type="file" hidden bind:this={fileInput} on:change={(event) => upload(event.currentTarget.files?.[0])} />
-      <Button label={whatsapp.string.AddWahaAttachment} disabled={busy} on:click={() => fileInput?.click()} />
-      <VoiceInput disabled={busy} on:file={(event) => upload(event.detail)} />
-    {/if}
     {#if attachmentTooLarge}<p class="error" role="alert">
       <Label label={whatsapp.string.WahaLimitError} params={{ limit: connection?.mediaLimitMb ?? 20 }} />
     </p>{/if}
@@ -289,13 +288,22 @@
     {:else if connection?.connected !== true}
     {:else if windowOpen}
       <label for="whatsapp-reply"><Label label={whatsapp.string.Reply} /></label>
-      <textarea
+      <div class="compose-row">
+        {#if connection?.provider === 'waha' && connection.connected}
+          <input type="file" hidden bind:this={fileInput} on:change={(event) => upload(event.currentTarget.files?.[0])} />
+          <button type="button" class="work-surface-button waha-icon" disabled={busy} on:click={() => fileInput?.click()}>
+            <IconAttachment size="small" /><span class="waha-sr-only"><Label label={whatsapp.string.AddWahaAttachment} /></span>
+          </button>
+          <VoiceInput disabled={busy} on:file={(event) => upload(event.detail)} />
+        {/if}
+      <textarea class="waha-field"
         id="whatsapp-reply"
         bind:value={draft}
         maxlength={4096}
         rows={3}
         disabled={busy || connection?.connected !== true}
       />
+      </div>
     {:else}
       <p class="notice" role="status">
         <Label label={lastIncoming === undefined ? whatsapp.string.NeverWrote : whatsapp.string.WindowClosed} />
@@ -310,7 +318,7 @@
           <p><Label label={whatsapp.string.NoTemplates} /></p>
         {:else}
           <label for="whatsapp-template"><Label label={whatsapp.string.ChooseTemplate} /></label>
-          <select id="whatsapp-template" bind:value={templateKey} disabled={busy}>
+          <select class="waha-field" id="whatsapp-template" bind:value={templateKey} disabled={busy}>
             {#each templates as template (keyOf(template))}
               <option value={keyOf(template)}>{template.name} ({template.language})</option>
             {/each}
@@ -319,7 +327,7 @@
             <label for={'whatsapp-param-' + i}>
               <Label label={whatsapp.string.TemplateParameter} params={{ n: i + 1 }} />
             </label>
-            <input
+            <input class="waha-field"
               id={'whatsapp-param-' + i}
               class:invalid={value !== '' && !isValidTemplateParameter(value)}
               bind:value={parameters[i]}
@@ -357,6 +365,8 @@
     {#if embedded && connection?.provider === 'waha'}<WahaActions scope={{ channel: channel._id }} {engine} />{/if}
   </div>
 </svelte:component>
+</WahaControls>
+</WorkSurface>
 
 <style>
   .messages {
@@ -418,6 +428,8 @@
     color: var(--theme-content-color);
     font: inherit;
   }
+  .compose-row { display: flex; align-items: center; gap: .45rem; }
+  .compose-row textarea { flex: 1; min-width: 0; }
   .actions {
     display: flex;
     justify-content: flex-end;

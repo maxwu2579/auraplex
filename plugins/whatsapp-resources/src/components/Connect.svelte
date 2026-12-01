@@ -15,6 +15,8 @@
 //
 -->
 <script lang="ts">
+  import WahaControls from './WahaControls.svelte'
+  import { WorkSurface } from '@hcengineering/ui'
   import { createEventDispatcher, onDestroy } from 'svelte'
   import { Button, Label, languageStore } from '@hcengineering/ui'
   import type { IntlString } from '@hcengineering/platform'
@@ -116,6 +118,8 @@
   void init()
 </script>
 
+<WorkSurface>
+<WahaControls>
 <form class="whatsapp-connect" on:submit|preventDefault={save}>
   <h2><Label label={whatsapp.string.Whatsapp} /></h2>
   <p><Label label={whatsapp.string.SupervisionBindingHint} /></p>
@@ -136,12 +140,12 @@
       <p role="status"><Label label={whatsapp.string.WahaDisconnected} /></p>
     {/if}
     {#if standalone && !state.connected && state.status !== 'UNCONFIGURED'}
-      <button type="button" aria-expanded={pair} on:click={() => { pair = !pair; pairCode = '' }}>{L('用验证码配对', 'Pair with a code')}</button>
+      <button class="work-surface-button" type="button" aria-expanded={pair} on:click={() => { pair = !pair; pairCode = '' }}>{L('用验证码配对', 'Pair with a code')}</button>
       {#if pair}
-        <label>{L('手机号（含国家区号）', 'Phone number with country code')}<input type="tel" bind:value={number} /></label>
-        <button type="button" disabled={busy || !number.trim()} on:click={requestCode}>{L('取得验证码', 'Get pairing code')}</button>
+        <label>{L('手机号（含国家区号）', 'Phone number with country code')}<input class="waha-field" type="tel" bind:value={number} /></label>
+        <button class="work-surface-button" type="button" disabled={busy || !number.trim()} on:click={requestCode}>{L('取得验证码', 'Get pairing code')}</button>
         {#if pairCode}
-          <p role="status"><strong>{pairCode.slice(0, 4)}-{pairCode.slice(4)}</strong> · {L('手机打开「已连接的设备」→「用电话号码连接」，输入此码。', 'Open Linked devices → Link with phone number on your phone and enter this code.')}</p>
+          <p role="status"><strong class="pair-code">{pairCode.slice(0, 4)}-{pairCode.slice(4)}</strong> {L('手机打开「已连接的设备」→「用电话号码连接」，输入此码。', 'Open Linked devices → Link with phone number on your phone and enter this code.')}</p>
         {/if}
         {#if pairFailure}<p role="alert">{L('暂时取不到验证码，请等候后重试或用二维码。', 'Could not get a code. Wait and retry or use the QR code.')}</p>{/if}
       {/if}
@@ -156,7 +160,7 @@
   {:else if state !== undefined}
   <label>
     <span><Label label={whatsapp.string.PhoneNumberId} /></span>
-    <input
+    <input class="waha-field"
       name="phoneNumberId"
       bind:value={phoneNumberId}
       inputmode="numeric"
@@ -167,7 +171,7 @@
   </label>
   <label>
     <span><Label label={whatsapp.string.WabaId} /></span>
-    <input
+    <input class="waha-field"
       name="wabaId"
       bind:value={wabaId}
       inputmode="numeric"
@@ -178,7 +182,7 @@
   </label>
   <label>
     <span><Label label={whatsapp.string.AccessToken} /></span>
-    <input
+    <input class="waha-field"
       name="accessToken"
       type="password"
       bind:value={token}
@@ -192,7 +196,7 @@
   {#if webhook !== ''}
     <label>
       <span><Label label={whatsapp.string.Webhook} /></span>
-      <input aria-label="Webhook" value={webhook} readonly />
+      <input class="waha-field" aria-label="Webhook" value={webhook} readonly />
     </label>
   {/if}
   {#if error !== undefined}<p class="error" role="alert"><Label label={error} /></p>{/if}
@@ -214,8 +218,11 @@
     <Button label={whatsapp.string.Cancel} on:click={() => dispatch('close')} />
   {/if}
 </form>
+</WahaControls>
+</WorkSurface>
 
 <style>
+  .pair-code { display: block; margin-block: .6rem; font-size: 1.8rem; letter-spacing: .14em; color: var(--theme-heading); }
   .waha-qr { width: min(16rem, 100%); height: auto; }
   .whatsapp-connect {
     width: min(28rem, 90vw);

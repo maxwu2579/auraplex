@@ -81,55 +81,56 @@
 </script>
 
 <div class="management">
-  <button type="button" on:click={() => { create = !create; name = ''; members = [] }}>{L('建群', 'Create group')}</button>
+  <button class="work-surface-button" type="button" on:click={() => { create = !create; name = ''; members = [] }}>{L('建群', 'Create group')}</button>
   {#if error}<p role="alert">{L('无法完成群操作，请检查权限或当前连接。', 'Group action failed. Check permissions and the connection.')}</p>{/if}
   {#if create || info.admin}
     <div class="controls">
-      {#if create}<label>{L('群名', 'Group name')} <input bind:value={name} maxlength="160" /></label>{/if}
+      {#if create}<label>{L('群名', 'Group name')} <input class="waha-field" bind:value={name} maxlength="160" /></label>{/if}
       <label>{L('选择客户或同事（最多 20 人）', 'Select customers or colleagues (up to 20)')}
-        <select multiple bind:value={members} size="5">
+        <select class="waha-field" multiple bind:value={members} size="5">
           {#each channels as channel (channel._id)}<option value={channel._id}>{names[channel.attachedTo] ?? ''} · {channel.value}</option>{/each}
         </select>
       </label>
-      <button type="button" disabled={busy || members.length === 0 || members.length > 20 || (create && !name.trim())}
+      <button class="work-surface-button" type="button" disabled={busy || members.length === 0 || members.length > 20 || (create && !name.trim())}
         on:click={() => apply(create ? 'create' : 'add', { people: members, text: name })}>{create ? L('确认建群', 'Create') : L('加人', 'Add members')}</button>
     </div>
   {/if}
   {#if group && !create && info.admin}
     <div class="controls">
-      <label>{L('群名', 'Group name')} <input bind:value={name} maxlength="160" /></label>
-      <button type="button" disabled={busy} on:click={() => apply('subject', { text: name })}>{L('保存群名', 'Save name')}</button>
-      <label>{L('群简介', 'Description')} <textarea bind:value={description} maxlength="1024" /></label>
-      <button type="button" disabled={busy} on:click={() => apply('description', { text: description })}>{L('保存简介', 'Save description')}</button>
+      <label>{L('群名', 'Group name')} <input class="waha-field" bind:value={name} maxlength="160" /></label>
+      <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply('subject', { text: name })}>{L('保存群名', 'Save name')}</button>
+      <label>{L('群简介', 'Description')} <textarea class="waha-field" bind:value={description} maxlength="1024" /></label>
+      <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply('description', { text: description })}>{L('保存简介', 'Save description')}</button>
       <label>{L('换群头像（PNG / JPEG）', 'Change group picture (PNG / JPEG)')}<input type="file" accept="image/png,image/jpeg" on:change={(e) => photo(e.currentTarget.files?.[0])} /></label>
-      <button type="button" disabled={busy} on:click={() => apply('invite')}>{L('复制邀请链接', 'Copy invitation link')}</button>
-      <button type="button" disabled={busy} on:click={() => apply('resetInvite')}>{L('重置邀请链接', 'Reset invitation link')}</button>
-      {#if invite}<input value={invite} readonly aria-label={L('邀请链接', 'Invitation link')} />{/if}
+      <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply('invite')}>{L('复制邀请链接', 'Copy invitation link')}</button>
+      <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply('resetInvite')}>{L('重置邀请链接', 'Reset invitation link')}</button>
+      {#if invite}<input class="waha-field" value={invite} readonly aria-label={L('邀请链接', 'Invitation link')} />{/if}
       {#each [['messageAdmin', L('只有管理员能发消息', 'Only admins can send messages')], ['infoAdmin', L('只有管理员能改资料', 'Only admins can edit group info')], ['approval', L('需要入群审批', 'Require join approval')]] as [key, label] (key)}
-        <label><input type="checkbox" checked={checked(key)} disabled={busy}
+        <label class="group-setting"><input type="checkbox" checked={checked(key)} disabled={busy}
           on:change={(e) => apply(key, { enabled: e.currentTarget.checked })} /> {label}</label>
       {/each}
     </div>
-    <ul>
+    <ul class="people">
       {#each info.members ?? [] as member (member.id)}
-        <li>{member.id} · {member.role === 'participant' ? L('成员', 'Member') : L('管理员', 'Admin')}
+        <li><span>{member.id} · {member.role === 'participant' ? L('成员', 'Member') : L('管理员', 'Admin')}</span>
           {#if member.role !== 'superadmin'}
-            <button type="button" disabled={busy} on:click={() => apply(member.role === 'admin' ? 'demote' : 'promote', { member: member.id })}>{member.role === 'admin' ? L('撤管理员', 'Demote') : L('设管理员', 'Promote')}</button>
-            <button type="button" disabled={busy} on:click={() => apply('remove', { member: member.id })}>{L('踢人', 'Remove')}</button>
+            <div class="row-actions">
+            <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply(member.role === 'admin' ? 'demote' : 'promote', { member: member.id })}>{member.role === 'admin' ? L('撤管理员', 'Demote') : L('设管理员', 'Promote')}</button>
+            <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply('remove', { member: member.id })}>{L('踢人', 'Remove')}</button></div>
           {/if}
         </li>
       {/each}
     </ul>
     <h4>{L('待审批', 'Join requests')}</h4>
-    <ul>{#each info.applicants ?? [] as member (member)}
-      <li>{member}
-        <button type="button" disabled={busy} on:click={() => apply('approve', { member })}>{L('同意', 'Approve')}</button>
-        <button type="button" disabled={busy} on:click={() => apply('reject', { member })}>{L('拒绝', 'Reject')}</button>
+    <ul class="people">{#each info.applicants ?? [] as member (member)}
+      <li><span>{member}</span><div class="row-actions">
+        <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply('approve', { member })}>{L('同意', 'Approve')}</button>
+        <button class="work-surface-button" type="button" disabled={busy} on:click={() => apply('reject', { member })}>{L('拒绝', 'Reject')}</button></div>
       </li>
     {:else}<li>—</li>{/each}</ul>
   {/if}
   {#if group && !create}
-    <button type="button" disabled={busy} on:click={() => { if (confirm(L('确定退群？', 'Leave this group?'))) void apply('leave') }}>{L('退群', 'Leave group')}</button>
+    <button class="work-surface-button" type="button" disabled={busy} on:click={() => { if (confirm(L('确定退群？', 'Leave this group?'))) void apply('leave') }}>{L('退群', 'Leave group')}</button>
   {/if}
 </div>
 
@@ -137,6 +138,12 @@
   .management { margin-block: .5rem; padding: var(--theme-card-padding); border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); background: var(--theme-surface); }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .5rem; }
   label { max-width: 100%; }
-  button, input, select, textarea { color: var(--theme-text); background: var(--theme-surface); border: 1px solid var(--theme-control-border); border-radius: .35rem; padding: .3rem; }
+  .people { list-style: none; padding: 0; }
+  .people li, .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+  .people li { justify-content: space-between; padding: .4rem 0; border-bottom: 1px solid var(--theme-line); }
+  .people li span { overflow-wrap: anywhere; }
+  .row-actions { margin-inline-start: auto; }
+  .group-setting { display: flex; gap: .45rem; align-items: center; }
+  label:has(.waha-field) { display: grid; gap: .25rem; }
   [role='alert'] { color: var(--theme-danger); }
 </style>

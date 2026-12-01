@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import WahaControls from './WahaControls.svelte'
   import { onMount } from 'svelte'
   import contact, { formatName, type Channel, type Contact, type Organization } from '@hcengineering/contact'
   import { AccountRole, SortingOrder, getCurrentAccount, type OperationDomain, type Ref } from '@hcengineering/core'
@@ -220,24 +221,25 @@
   const calls = 'departments:component:WhatsAppCalls' as AnyComponent
 </script>
 
+<WahaControls>
 <WorkSurface>
   <div class="workspace work-page" class:chat-page={tab === 'chats'}>
     <h1><Label label={s.Whatsapp} /></h1>
     <nav class="work-surface-tabs">
-      <button aria-pressed={tab === 'chats'} on:click={() => openTab('chats')}><Label label={s.WorkspaceChats} /></button>
-      <button aria-pressed={tab === 'groups'} on:click={() => openTab('groups')}><Label label={s.AuraplexGroups} /></button>
-      {#if queueAllowed}<button aria-pressed={tab === 'unassigned'} on:click={() => openTab('unassigned')}><Label label={s.WorkspaceUnassigned} /></button>{/if}
-      <button aria-pressed={tab === 'calls'} on:click={() => openTab('calls')}><Label label={s.WorkspaceCalls} /></button>
-      <button aria-pressed={tab === 'number'} on:click={() => openTab('number')}><Label label={s.WorkspaceMyNumber} /></button>
-      {#if me.role === AccountRole.Owner}<button aria-pressed={tab === 'connections'} on:click={() => openTab('connections')}><Label label={s.Connections} /></button>{/if}
-      <button aria-pressed={tab === 'cards'} on:click={() => openTab('cards')}>{L('名片查号码', 'Check cards')}</button>
+      <button class="work-surface-button" aria-pressed={tab === 'chats'} on:click={() => openTab('chats')}><Label label={s.WorkspaceChats} /></button>
+      <button class="work-surface-button" aria-pressed={tab === 'groups'} on:click={() => openTab('groups')}><Label label={s.AuraplexGroups} /></button>
+      {#if queueAllowed}<button class="work-surface-button" aria-pressed={tab === 'unassigned'} on:click={() => openTab('unassigned')}><Label label={s.WorkspaceUnassigned} /></button>{/if}
+      <button class="work-surface-button" aria-pressed={tab === 'calls'} on:click={() => openTab('calls')}><Label label={s.WorkspaceCalls} /></button>
+      <button class="work-surface-button" aria-pressed={tab === 'number'} on:click={() => openTab('number')}><Label label={s.WorkspaceMyNumber} /></button>
+      {#if me.role === AccountRole.Owner}<button class="work-surface-button" aria-pressed={tab === 'connections'} on:click={() => openTab('connections')}><Label label={s.Connections} /></button>{/if}
+      <button class="work-surface-button" aria-pressed={tab === 'cards'} on:click={() => openTab('cards')}>{L('名片查号码', 'Check cards')}</button>
     </nav>
 
     {#if tab === 'cards'}
       <WahaCardBatch initialCard={String($location.query?.card ?? '')} />
     {:else if tab === 'chats' || tab === 'groups'}
       {#if tab === 'chats' && supervisors.length > 0}
-        <select bind:value={employee} on:change={selectEmployee}>
+        <select class="waha-field" bind:value={employee} on:change={selectEmployee}>
           <option value=""><Label label={s.WorkspaceMyNumber} /></option>
           {#each supervisors as person (person.id)}
             {#if person.id !== me.uuid}<option value={person.id}>{formatName(person.name)}</option>{/if}
@@ -257,14 +259,14 @@
         {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
         <div class="chat-layout" class:has-profile={!!(customer && channel)} class:has-selection={!!selected} class:profile-open={!!(showProfile && customer && channel)}>
           <aside class="work-surface-card conversations">
-            <label><Label label={s.WorkspaceSearch} /><input type="search" bind:value={search} /></label>
+            <label><Label label={s.WorkspaceSearch} /><input class="waha-field" type="search" bind:value={search} /></label>
             {#if !employee && connection?.provider === 'waha'}
               <button class="work-surface-button" aria-pressed={archivedOnly} on:click={() => { archivedOnly = !archivedOnly; selected = '' }}>
                 {archivedOnly ? L('返回对话', 'Back to chats') : L('已归档', 'Archived')}
               </button>
             {/if}
             {#if !employee && phoneLabels.length > 0}<label>{L('按手机标签筛选', 'Filter by phone label')}
-              <select bind:value={phoneLabel} on:change={() => filterPhoneLabel(phoneLabel)}>
+              <select class="waha-field" bind:value={phoneLabel} on:change={() => filterPhoneLabel(phoneLabel)}>
                 <option value="">{L('全部', 'All')}</option>
                 {#each phoneLabels as label (label.id)}<option value={label.id}>{label.name}</option>{/each}
               </select>
@@ -368,6 +370,7 @@
     {/if}
   </div>
 </WorkSurface>
+</WahaControls>
 
 <style>
   .workspace { display: flex; flex: 1; flex-direction: column; gap: .55rem; width: 100%; height: 100%; min-height: 0; padding: var(--theme-card-padding); overflow: auto; }
