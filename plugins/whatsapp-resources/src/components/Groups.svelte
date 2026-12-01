@@ -2,12 +2,13 @@
 <script lang="ts">
   import WahaControls from './WahaControls.svelte'
   import { WorkSurface } from '@hcengineering/ui'
-  import whatsapp from '@hcengineering/whatsapp'
+  import whatsapp, { type WhatsappMessageDisplay } from '@hcengineering/whatsapp'
   import { onMount } from 'svelte'
   import { Label, languageStore } from '@hcengineering/ui'
   import WahaGroupManagement from './WahaGroupManagement.svelte'
+  import WahaMessageDetails from './WahaMessageDetails.svelte'
   import WahaMessageTrigger from './WahaMessageTrigger.svelte'
-  import { quotePreview, type MessageDraft } from '../messageActions'
+  import { newestPin, quotePreview, revokedPlaceholder, type MessageDraft } from '../messageActions'
   import { tick } from 'svelte'
   import WahaActions from './WahaActions.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
@@ -17,14 +18,17 @@
   export let standalone = false
   let employees: Array<{ id: string, name: string }> = []
   let groups: Array<{ id: string, name: string }> = []
-  let messages: Array<{ id: string, timestamp: number, fromMe: boolean, sender: string, body: string, hasMedia: boolean }> = []
+  let messages: Array<WhatsappMessageDisplay & { id: string, timestamp: number, fromMe: boolean, sender: string, body: string, hasMedia: boolean }> = []
   let group = ''
   let employee = ''
   let open = standalone
   let engine = ''
+  let now = Date.now()
   onMount(() => {
+    const timer = setInterval(() => { now = Date.now() }, 30_000)
     if (standalone) void loadGroups()
     void request<{ engine: string }>('workspace-feature', 'POST', { op: 'capabilities' }).then((value) => { engine = value.engine }).catch(() => {})
+    return () => clearInterval(timer)
   })
   let busy = false
   let error = false
@@ -99,6 +103,7 @@
       await loadMessages()
     } catch { error = true } finally { busy = false }
   }
+  $: pinned = newestPin(messages, now)
 </script>
 
 <WorkSurface>
@@ -119,11 +124,18 @@
     {#if standalone && employee === ''}<WahaGroupManagement {group} on:change={loadGroups} />{/if}
     <button class="work-surface-button" on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
     {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
+    {#if pinned}
+    <div class="pinned"><strong>{$languageStore === 'zh' ? '置顶消息' : 'Pinned message'}</strong>
+      <span>{quotePreview(pinned.body) || '📎'}</span>
+    </div>
+  {/if}
     <ol>{#each messages as message (message.id)}
-      <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<p>{message.body}</p>
-        {#if message.hasMedia}<WahaAttachment mediaId={message.id} scope={{ group, ...scope() }} deferred />{/if}
+      <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<WahaMessageDetails {message} show="quote" />
+        <p>{message.revoked || message.body === revokedPlaceholder ? ($languageStore === 'zh' ? '消息已撤回' : 'Message revoked') : message.body}</p>
+        {#if message.hasMedia && !message.revoked}<WahaAttachment mediaId={message.id} scope={{ group, ...scope() }} deferred />{/if}
         {#if standalone && employee === ''}<WahaMessageTrigger scope={{ group }} id={message.id} content={message.body} outgoing={message.fromMe}
-          sentOn={message.timestamp * 1000} {engine} on:compose={(event) => compose(event.detail)} on:applied={loadMessages} />{/if}
+          sentOn={message.timestamp * 1000} poll={message.poll} revoked={message.revoked} {engine} on:compose={(event) => compose(event.detail)} on:applied={loadMessages} />{/if}
+        <WahaMessageDetails {message} show="badges" />
       </li>
     {/each}</ol>
     {#if group && employee === ''}
@@ -143,7 +155,7 @@
         }} /></label>
         <button class="work-surface-button" disabled={busy}><Label label={s.Send} /></button>
       </form>
-      {#if standalone}<WahaActions scope={{ group }} {engine} />{/if}
+      {#if standalone}<WahaActions scope={{ group }} {engine} on:applied={loadMessages} />{/if}
     {/if}
   {/if}
 </section>
@@ -157,4 +169,7 @@
     border: 1px solid var(--theme-divider-color); border-radius: .35rem; padding: .4rem; }
   .compose-context { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem .55rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
   .compose-context span { overflow-wrap: anywhere; }
+  .pinned { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; padding: .5rem .75rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
+  .pinned strong { flex: none; }
+  .pinned span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 </style>

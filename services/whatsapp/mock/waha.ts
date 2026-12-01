@@ -162,7 +162,7 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
       const id = decodeURIComponent(parts[6]); const chat = decodeURIComponent(parts[4])
       const row = (history.get(pathSession.name) ?? []).find((row) => row.id === id && row.chatId === chat)
       if (row === undefined || !row.fromMe) { json(res, 403, {}); return }
-      row.body = method === 'PUT' ? (await read(req)).text : '[Revoked]'; if (method === 'DELETE') row.hasMedia = false
+      row.body = method === 'PUT' ? (await read(req)).text : '[Revoked]'; if (method === 'DELETE') { row.hasMedia = false; row.type = 'revoked' }
       json(res, 200, {}); return
     }
   }
@@ -227,6 +227,11 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     const payload = { id, fromMe: true, to: body.chatId, chatId: body.chatId,
       body: body.text ?? body.caption ?? body.title ?? body.poll?.name ?? body.contacts?.[0]?.fullName ??
         (history.get(session.name) ?? []).find((row) => row.id === body.messageId)?.body, timestamp: Math.floor(Date.now() / 1000) } as Record<string, any>
+    if (path === '/api/sendPoll') payload.type = 'poll'
+    if (typeof body.reply_to === 'string') {
+      const original = (history.get(session.name) ?? []).find((row) => row.id === body.reply_to && row.chatId === body.chatId)
+      if (original !== undefined) payload.replyTo = { body: original.body, hasMedia: original.hasMedia }
+    }
     if (typeof body.file?.data === 'string') {
       const file = randomUUID()
       files.set(file, { session: session.name, bytes: Buffer.from(body.file.data, 'base64'), type: body.file.mimetype })

@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import { readWahaDisplay } from './wahaDisplay'
 import { createHash, createHmac, timingSafeEqual } from 'crypto'
 import type { Config } from './config'
 import { SendError } from './graph'
@@ -262,7 +263,7 @@ export function parseWahaEvent (
   const content = payload.hasMedia === true ? [body, placeholder].filter(Boolean).join(' ') : body
   const timestamp = Number(payload.timestamp) * 1000
   if (content === '' || !Number.isFinite(timestamp) || timestamp <= 0) return result
-  result.messages.push({ session, outgoing, phoneNumberId: ownPhone, wamid: payload.id, phone, name: phone.endsWith('@lid') ? 'WhatsApp · ' + phone.slice(-8, -4) : phone, content, timestamp })
+  result.messages.push({ session, outgoing, phoneNumberId: ownPhone, wamid: payload.id, phone, name: phone.endsWith('@lid') ? 'WhatsApp · ' + phone.slice(-8, -4) : phone, content, timestamp, ...readWahaDisplay(payload) })
   return result
 }
 

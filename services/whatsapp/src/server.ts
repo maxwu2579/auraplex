@@ -29,6 +29,7 @@ import { MetaProvider, SendError, listTemplates } from './graph'
 import { publicSettings, runtimeConfig } from './serviceSettings'
 import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
 import { WahaClient, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
+import { readWahaDisplay, type GroupMessageDisplay } from './wahaDisplay'
 import { acceptPollVote, registerWahaWorkspace, type CheckableCard } from './wahaWorkspace'
 import { denied, FeatureError, Pacing, phoneNumber } from './wahaFeatures'
 import { parseWebhook, verifySignature, verifyChallenge, type WebhookBatch } from './webhook'
@@ -437,11 +438,16 @@ export function createApp (
           return { exists }
         } finally { await client.close() }
       },
-      recordSend: async (id, phone, content) => {
+      recordSend: async (id, phone, content, display) => {
         const own = entry.data?.wahaPhone
         if (receiver === undefined || typeof own !== 'string' || !/^[\w@.:-]{1,300}$/.test(id)) return
         await receiver.receive(await receiver.getClient(workspace), entry, { session: sessionName(workspace, entry.socialId),
-          outgoing: true, phoneNumberId: own, phone, wamid: id, name: phone, timestamp: Date.now(), content })
+          outgoing: true, phoneNumberId: own, phone, wamid: id, name: phone, timestamp: Date.now(), content, ...display })
+      },
+      annotate: async (id, display) => {
+        const system = await receiver?.getClient(workspace)
+        const doc = await system?.findOne(whatsapp.class.Message, { wamid: id, owner: res.locals.actor })
+        if (doc !== undefined) await system?.update(doc, display)
       },
       customerTags: async (id, labels) => {
         const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
@@ -467,7 +473,7 @@ export function createApp (
       }, change: async (id, content, revoke) => {
       const system = await receiver?.getClient(workspace)
       const doc = await system?.findOne(whatsapp.class.Message, { wamid: id, owner: res.locals.actor, direction: 'outgoing' })
-      if (doc !== undefined) await system?.update(doc, { content, ...(revoke ? { mediaAvailable: false, mediaDeferred: false } : {}) })
+      if (doc !== undefined) await system?.update(doc, { content, ...(revoke ? { revoked: true, mediaAvailable: false, mediaDeferred: false } : {}) })
     }, phone: async (id) => {
       const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
       const client = await createClient(endpoint, res.locals.token, undefined, 5000)
@@ -506,10 +512,12 @@ export function createApp (
         if (!write) {
           const messages = await api.historyMessages(session, group, 1, Math.floor(Date.now() / 1000), 0, 50)
           if (employee !== undefined && employee !== res.locals.actor) await receiver?.auditAccess(workspace, res.locals.actor, 'WhatsApp group supervision', group)
+          const display = (entry.data?.wahaGroupMessageDisplay ?? []) as GroupMessageDisplay[]
           return { messages: messages.map((message) => ({
             id: message.id, timestamp: Number(message.timestamp), fromMe: message.fromMe === true,
             sender: String(message.pushName ?? message.participant ?? message.author ?? message.from ?? '').slice(0, 160),
-            body: typeof message.body === 'string' ? message.body.slice(0, 4000) : '', hasMedia: message.hasMedia === true
+            body: typeof message.body === 'string' ? message.body.slice(0, 4000) : '', hasMedia: message.hasMedia === true,
+            ...readWahaDisplay(message), ...display.find((row) => row.group === group && row.id === message.id)?.display
           })) }
         }
         if (typeof text === 'string' && text.trim().length > 0 && text.length <= 4096) {

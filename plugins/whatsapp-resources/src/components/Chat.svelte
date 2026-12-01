@@ -34,8 +34,9 @@
     type WhatsappTemplate
   } from '@hcengineering/whatsapp'
 
+  import WahaMessageDetails from './WahaMessageDetails.svelte'
   import WahaMessageTrigger from './WahaMessageTrigger.svelte'
-  import { quotePreview, type MessageDraft } from '../messageActions'
+  import { newestPin, quotePreview, revokedPlaceholder, type MessageDraft } from '../messageActions'
   import { tick } from 'svelte'
   import WahaActions from './WahaActions.svelte'
   import { request } from '../api'
@@ -52,12 +53,16 @@
   let loaded = false
   let engine = ''
   let presence = ''
+  let knownPolls: string[] = []
   onMount(() => {
     if (!embedded) return
     let active = true
     const invoke = async (op: string, subscribe = false): Promise<void> => {
-      const result = await request<{ engine?: string, presence?: string }>('workspace-feature', 'POST', { op, channel: channel._id, subscribe }).catch(() => undefined)
-      if (active && op === 'capabilities') engine = result?.engine ?? ''
+      const result = await request<{ engine?: string, presence?: string, polls?: string[] }>('workspace-feature', 'POST', { op, channel: channel._id, subscribe }).catch(() => undefined)
+      if (active && op === 'capabilities') {
+        engine = result?.engine ?? ''
+        knownPolls = result?.polls ?? []
+      }
       if (active && op === 'presence') presence = result?.presence ?? ''
     }
     void invoke('capabilities')
@@ -264,6 +269,7 @@
     },
     { sort: { sendOn: SortingOrder.Descending }, limit: 500 }
   )
+  $: pinned = newestPin(messages, now)
 </script>
 
 <WorkSurface>
@@ -272,6 +278,11 @@
   <svelte:fragment slot="title"
     ><span><Label label={whatsapp.string.Messages} /> · {channel.value}{#if presence} · {['typing', 'composing'].includes(presence) ? ($languageStore === 'zh' ? '正在输入…' : 'Typing…') : ($languageStore === 'zh' ? '在线' : 'Online')}{/if}</span></svelte:fragment
   >
+  {#if pinned}
+    <div class="pinned"><strong>{$languageStore === 'zh' ? '置顶消息' : 'Pinned message'}</strong>
+      <span>{quotePreview(pinned.content) || '📎'}</span>
+    </div>
+  {/if}
   <div class="thread-scroll" class:embedded>
   <Scroller bottomStart autoscroll>
     <div class="messages" class:embedded>
@@ -281,8 +292,9 @@
             <div class="tag"><Label label={whatsapp.string.Template} /> · {message.templateName}</div>
           {/if}
           {#if message.automatic}<span class="tag"><Label label={whatsapp.string.Automatic} /></span>{/if}
-          <p>{message.content}</p>
-          {#if message.mediaAvailable && message.wamid}
+          <WahaMessageDetails {message} show="quote" />
+          <p>{message.revoked || message.content === revokedPlaceholder ? ($languageStore === 'zh' ? '消息已撤回' : 'Message revoked') : message.content}</p>
+          {#if message.mediaAvailable && message.wamid && !message.revoked}
             <WahaAttachment mediaId={message.wamid} deferred={message.mediaDeferred ?? false} />
           {/if}
           {#if message.direction === 'outgoing'}
@@ -301,8 +313,9 @@
           <time datetime={new Date(message.sendOn).toISOString()}>{new Date(message.sendOn).toLocaleString()}</time>
           {#if embedded && connection?.provider === 'waha' && message.wamid}
             <WahaMessageTrigger scope={{ channel: channel._id }} id={message.wamid} content={message.content} outgoing={message.direction === 'outgoing'}
-              sentOn={message.sendOn} {engine} on:compose={(event) => compose(event.detail)} />
+              sentOn={message.sendOn} poll={message.poll || knownPolls.includes(message.wamid)} revoked={message.revoked} {engine} on:compose={(event) => compose(event.detail)} />
           {/if}
+          <WahaMessageDetails {message} show="badges" />
         </article>
       {:else}
         <p class="empty"><Label label={whatsapp.string.NoMessages} /></p>
@@ -523,4 +536,7 @@
 
   .compose-context { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem .55rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
   .compose-context span { overflow-wrap: anywhere; }
+  .pinned { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; padding: .5rem .75rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
+  .pinned strong { flex: none; }
+  .pinned span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 </style>

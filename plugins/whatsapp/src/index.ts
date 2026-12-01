@@ -23,7 +23,17 @@ export const whatsappId = 'whatsapp' as Plugin
 export const whatsappIntegrationKind = 'whatsapp' as IntegrationKind
 export type MessageStatus = 'pending' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed' | 'received'
 
-export interface WhatsappMessage extends AttachedDoc {
+export interface WhatsappMessageDisplay {
+  quote?: string
+  reaction?: string
+  starred?: boolean
+  pinnedUntil?: Timestamp
+  pinnedOn?: Timestamp
+  poll?: boolean
+  revoked?: boolean
+}
+
+export interface WhatsappMessage extends AttachedDoc, WhatsappMessageDisplay {
   automatic?: boolean
   owner?: import('@hcengineering/core').AccountUuid
   content: string

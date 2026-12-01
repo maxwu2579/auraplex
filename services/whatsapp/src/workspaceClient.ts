@@ -192,11 +192,19 @@ export class WorkspaceReceiver {
 
   async receive (client: TxOperations, integration: Integration, message: IncomingMessage): Promise<boolean> {
     const id = stableId<WhatsappMessage>('message', message.session ?? message.phoneNumberId, message.wamid)
+    const display = {
+      ...(message.quote !== undefined ? { quote: message.quote } : {}),
+      ...(message.poll === true ? { poll: true } : {}),
+      ...(message.revoked === true ? { revoked: true, mediaAvailable: false, mediaDeferred: false } : {})
+    }
     const existing = await client.findOne(whatsapp.class.Message, { _id: id })
     if (existing !== undefined) {
-      if ((message.mediaAvailable === true && existing.mediaAvailable !== true) || (message.automatic === true && existing.automatic !== true)) {
+      if ((message.mediaAvailable === true && existing.mediaAvailable !== true && existing.revoked !== true) ||
+        (message.automatic === true && existing.automatic !== true) ||
+        (display.quote !== undefined && display.quote !== existing.quote) ||
+        (display.poll === true && existing.poll !== true) || (display.revoked === true && existing.revoked !== true)) {
         await client.update(existing, { ...(message.mediaAvailable === true ? { mediaAvailable: true } : {}),
-          ...(message.automatic === true ? { automatic: true } : {}) })
+          ...(message.automatic === true ? { automatic: true } : {}), ...display })
       }
       return false
     }
@@ -211,7 +219,11 @@ export class WorkspaceReceiver {
     // Auraplex: wait for a concurrent service send to persist its provider ID before recording its echo.
     const echo = { owner, phoneNumberId: message.phoneNumberId, phone: message.phone, direction: 'outgoing' as const }
     if (message.outgoing === true) {
-      if (await client.findOne(whatsapp.class.Message, { ...echo, wamid: message.wamid }) !== undefined) return false
+      const sent = await client.findOne(whatsapp.class.Message, { ...echo, wamid: message.wamid })
+      if (sent !== undefined) {
+        if (Object.keys(display).length > 0) await client.update(sent, display)
+        return false
+      }
       if (await client.findOne(whatsapp.class.Message, { ...echo, status: 'sending' }) !== undefined) {
         throw new Error('Waiting for outgoing message ID')
       }
@@ -301,6 +313,7 @@ export class WorkspaceReceiver {
         phone: message.phone,
         phoneNumberId: message.phoneNumberId,
         sendOn: message.timestamp,
+        ...display,
         wamid: message.wamid
       },
       id

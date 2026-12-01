@@ -15,7 +15,9 @@
 
 import { createHmac, timingSafeEqual } from 'crypto'
 
-export interface IncomingMessage {
+import type { WhatsappMessageDisplay } from '@hcengineering/whatsapp'
+
+export interface IncomingMessage extends WhatsappMessageDisplay {
   session?: string
   outgoing?: boolean
   automatic?: boolean

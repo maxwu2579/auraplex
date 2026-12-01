@@ -6,6 +6,8 @@ import type { ConnectionStore } from './integrations'
 import { manageLabels } from './wahaLabels'
 import { manageGroup } from './wahaGroups'
 import { avatar } from './wahaAvatar'
+import type { WhatsappMessageDisplay } from '@hcengineering/whatsapp'
+import { updateGroupDisplay } from './wahaDisplay'
 import type { Config } from './config'
 import { WahaClient, sessionName } from './waha'
 import { denied, FeatureError, field, invalid, messagePath, Pacing, phoneNumber, supports, unsupported, wahaEngine } from './wahaFeatures'
@@ -21,7 +23,8 @@ interface Access {
   customerTags: (channel: string, labels?: string[]) => Promise<string[]>
   addressBook: (channel: string) => Promise<{ name: string, phone: string } | undefined>
   checkCard: (id: string, check: (phone: string) => Promise<boolean>) => Promise<{ exists: boolean }>
-  recordSend: (id: string, phone: string, content: string) => Promise<void>
+  recordSend: (id: string, phone: string, content: string, display?: WhatsappMessageDisplay) => Promise<void>
+  annotate: (id: string, display: WhatsappMessageDisplay) => Promise<void>
   change: (id: string, content: string, revoke: boolean) => Promise<void>
 }
 
@@ -57,10 +60,10 @@ export function registerWahaWorkspace (
       if (input == null || typeof input !== 'object' || Array.isArray(input)) return invalid()
       if ('employee' in input || 'session' in input || 'owner' in input) return denied()
       const op = field(input.op)
-      const { entry, settings, workspace, phone, change, addressBook, checkCard, customerTags, recordSend } = await context(res, !reads.has(op) && !(op === 'labels' && ['status', 'chat', 'match'].includes(input.action)))
+      const { entry, settings, workspace, phone, change, addressBook, checkCard, customerTags, recordSend, annotate } = await context(res, !reads.has(op) && !(op === 'labels' && ['status', 'chat', 'match'].includes(input.action)))
       const session = sessionName(workspace, entry.socialId)
       const engine = await wahaEngine(new WahaClient(settings, request), session)
-      if (op === 'capabilities') { res.json({ engine }); return }
+      if (op === 'capabilities') { res.json({ engine, polls: storedPolls(entry.data?.wahaPolls).map((poll) => poll.id) }); return }
       if (op === 'chatState') {
         res.json({ archived: Object.keys(entry.data?.wahaArchived ?? {}), unread: Object.keys(entry.data?.wahaUnread ?? {}) })
         return
@@ -95,17 +98,25 @@ export function registerWahaWorkspace (
         const base = '/api/' + session
         const chatPath = base + '/chats/' + encodeURIComponent(chatId)
         const args = { session, chatId }
-        const send = async (path: string, data: object, summary?: string): Promise<{ id?: string }> => {
+        const display = async (id: string, patch: WhatsappMessageDisplay): Promise<void> => {
+          if (input.group === undefined) await annotate(id, patch)
+          else await store.mutateWahaData(entry, (data) => ({
+            wahaGroupMessageDisplay: updateGroupDisplay(data.wahaGroupMessageDisplay ?? [], chatId, id, patch)
+          }))
+        }
+        const send = async (path: string, data: object, summary?: string, metadata?: WhatsappMessageDisplay): Promise<{ id?: string }> => {
           paces.reserve(session + ':outgoing', 1000)
           const value = await api.feature<{ id?: string }>(path, 'POST', data)
           if (summary !== undefined && chatId.endsWith('@c.us') && typeof value?.id === 'string') {
-            await recordSend(value.id, chatId.split('@')[0], summary).catch(() => {})
+            await recordSend(value.id, chatId.split('@')[0], summary, metadata).catch(() => {})
+          } else if (input.group !== undefined && metadata !== undefined && typeof value?.id === 'string') {
+            await display(value.id, metadata)
           }
           return value
         }
-        const message = async (): Promise<{ id: string, timestamp?: number, fromMe?: boolean }> => {
+        const message = async (): Promise<{ id: string, timestamp?: number, fromMe?: boolean, body?: string, hasMedia?: boolean }> => {
           const id = field(input.id, 300)
-          const result = await api.feature<{ id?: string, fromMe?: boolean, timestamp?: number, from?: string, to?: string }>(messagePath(chatPath, id))
+          const result = await api.feature<{ id?: string, fromMe?: boolean, timestamp?: number, from?: string, to?: string, body?: string, hasMedia?: boolean }>(messagePath(chatPath, id))
           if (result.id !== id || !(id.includes('_' + chatId + '_') || result.from === chatId || result.to === chatId)) return denied()
           return { ...result, id }
         }
@@ -139,6 +150,8 @@ export function registerWahaWorkspace (
             const item = await message()
             paces.reserve(session + ':outgoing', 1000)
             await api.feature(messagePath(chatPath, item.id) + (input.enabled === false ? '/unpin' : '/pin'), 'POST', { duration: 86400 })
+            const pinnedOn = Date.now()
+            await display(item.id, { pinnedOn, pinnedUntil: input.enabled === false ? 0 : pinnedOn + 86_400_000 })
             return {}
           }
           case 'presence': {
@@ -150,13 +163,18 @@ export function registerWahaWorkspace (
             const response = await api.feature<{ presences?: Array<{ lastKnownPresence?: string }> }>(path)
             return { presence: response.presences?.[0]?.lastKnownPresence }
           }
-          case 'reply':
-            return await send('/api/sendText', { ...args, text: field(input.text, 4096), reply_to: (await message()).id })
+          case 'reply': {
+            const original = await message()
+            const text = field(input.text, 4096)
+            const quote = original.body?.trim().slice(0, 240) || (original.hasMedia === true ? '📎' : '…')
+            return await send('/api/sendText', { ...args, text, reply_to: original.id }, text, { quote })
+          }
           case 'reaction': {
             const item = await message()
             const reaction = input.text === '' ? '' : field(input.text, 18)
             paces.reserve(session + ':outgoing', 1000)
             await api.feature('/api/reaction', 'PUT', { session, messageId: item.id, reaction })
+            await display(item.id, { reaction })
             return {}
           }
           case 'forward':
@@ -170,11 +188,16 @@ export function registerWahaWorkspace (
             const text = op === 'edit' ? field(input.text, 4096) : '（已撤回 / Revoked）'
             await api.feature(messagePath(chatPath, item.id), op === 'edit' ? 'PUT' : 'DELETE', op === 'edit' ? { text } : undefined)
             if (input.group === undefined) await change(item.id, text, op === 'revoke')
+            else if (op === 'revoke') await display(item.id, { revoked: true })
             return {}
           }
-          case 'star':
-            await api.feature('/api/star', 'PUT', { ...args, messageId: (await message()).id, star: input.enabled !== false })
+          case 'star': {
+            const item = await message()
+            const starred = input.enabled !== false
+            await api.feature('/api/star', 'PUT', { ...args, messageId: item.id, star: starred })
+            await display(item.id, { starred })
             return {}
+          }
           case 'location': {
             const latitude = Number(input.latitude)
             const longitude = Number(input.longitude)
@@ -195,7 +218,7 @@ export function registerWahaWorkspace (
             const options: string[] = input.options.map((value: unknown) => field(value, 100))
             if (new Set(options).size !== options.length) return invalid()
             const question = field(input.text)
-            const result = await send('/api/sendPoll', { ...args, poll: { name: question, options, multipleAnswers: false } }, question)
+            const result = await send('/api/sendPoll', { ...args, poll: { name: question, options, multipleAnswers: false } }, question, { poll: true })
             if (typeof result?.id !== 'string') throw new FeatureError(409, 'Failed')
             await store.mutateWahaData(entry, (data) => ({ wahaPolls: [
               ...storedPolls(data.wahaPolls).slice(-19), { id: result.id, chatId, options, votes: {} }

@@ -36,6 +36,13 @@ export class TWhatsappMessage extends TAttachedDoc implements WhatsappMessage {
   @Hidden() automatic?: boolean
   @Hidden() mediaAvailable?: boolean
   @Hidden() mediaDeferred?: boolean
+  @Hidden() quote?: string
+  @Hidden() reaction?: string
+  @Hidden() starred?: boolean
+  @Hidden() pinnedUntil?: number
+  @Hidden() pinnedOn?: number
+  @Hidden() poll?: boolean
+  @Hidden() revoked?: boolean
 
   @Prop(TypeString(), whatsapp.string.Direction)
     direction!: WhatsappMessage['direction']

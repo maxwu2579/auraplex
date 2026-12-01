@@ -292,7 +292,7 @@ export class ConnectionStore {
         return
       }
       const data = { ...entry.data }
-      for (const field of ['wahaSession', 'wahaStatus', 'wahaPhone', 'wahaDisplayPhone', 'wahaConnectedOn', 'wahaArchived', 'wahaUnread', 'wahaLabelsEnabled', 'wahaPolls']) delete data[field]
+      for (const field of ['wahaSession', 'wahaStatus', 'wahaPhone', 'wahaDisplayPhone', 'wahaConnectedOn', 'wahaArchived', 'wahaUnread', 'wahaLabelsEnabled', 'wahaPolls', 'wahaGroupMessageDisplay']) delete data[field]
       await this.account.updateIntegration({ ...entry, data })
     })
   }
