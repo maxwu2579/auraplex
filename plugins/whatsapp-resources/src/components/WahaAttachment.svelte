@@ -6,6 +6,7 @@
   import { readWahaAttachment } from '../api'
 
   export let mediaId: string
+  export let sticker = false
   export let deferred = false
   export let scope: { employee: string, channel: string } | { group: string, employee?: string } | undefined = undefined
   let container: HTMLDivElement
@@ -36,7 +37,7 @@
   }
 
   onMount(() => {
-    if (deferred) return
+    if (deferred && !sticker) return
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
         observer.disconnect()
@@ -53,7 +54,7 @@
   })
 </script>
 
-<div bind:this={container} class="attachment">
+<div bind:this={container} class="attachment" class:sticker>
   {#if url !== undefined}
     {#if ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mime)}
       <a href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt={name} /></a>
@@ -63,8 +64,10 @@
     {:else if mime.startsWith('audio/')}
       <audio controls preload="metadata" src={url} />
     {/if}
-    <div><a href={url} download={name}>{name || '—'}</a> · {Math.ceil(size / 1024)} KB</div>
-    <a href={url} download={name}><Label label={whatsapp.string.WahaAttachment} /></a>
+    {#if !sticker}
+      <div><a href={url} download={name}>{name || '—'}</a> · {Math.ceil(size / 1024)} KB</div>
+      <a href={url} download={name}><Label label={whatsapp.string.WahaAttachment} /></a>
+    {/if}
   {:else if error || deferred}
     <Button label={whatsapp.string.WahaAttachment} on:click={load} />
   {/if}
@@ -73,6 +76,7 @@
 <style>
   img, video, audio { max-width: min(100%, 24rem); }
   img { max-height: 16rem; object-fit: contain; }
+  .sticker img { width: min(100%, 5.5rem); max-height: 5.5rem; }
   .attachment { overflow-wrap: anywhere; }
   a { color: var(--theme-link-color); }
 </style>

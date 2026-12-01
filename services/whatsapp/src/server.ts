@@ -437,6 +437,7 @@ export function createApp (
       if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: !write })).value !== true) return denied()
     } finally { await client.close() }
     return { entry, workspace, settings: await workspaceConfig(workspace),
+      media,
       profileTemplate: (await store.serviceSettings(workspace, 'profile-template')).companyProfile,
       employeeName: async () => await employeeName(workspace, entry.socialId),
       canBlock: res.locals.role === AccountRole.Owner || (await store.serviceSettings(workspace)).blockPolicy === 'staff',

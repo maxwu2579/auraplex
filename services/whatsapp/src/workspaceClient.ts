@@ -193,6 +193,7 @@ export class WorkspaceReceiver {
   async receive (client: TxOperations, integration: Integration, message: IncomingMessage): Promise<boolean> {
     const id = stableId<WhatsappMessage>('message', message.session ?? message.phoneNumberId, message.wamid)
     const display = {
+      ...(message.sticker === true ? { sticker: true } : {}),
       ...(message.quote !== undefined ? { quote: message.quote } : {}),
       ...(message.poll === true ? { poll: true } : {}),
       ...(message.revoked === true ? { revoked: true, mediaAvailable: false, mediaDeferred: false } : {})
@@ -202,6 +203,7 @@ export class WorkspaceReceiver {
       if ((message.mediaAvailable === true && existing.mediaAvailable !== true && existing.revoked !== true) ||
         (message.automatic === true && existing.automatic !== true) ||
         (display.quote !== undefined && display.quote !== existing.quote) ||
+        (display.sticker === true && existing.sticker !== true) ||
         (display.poll === true && existing.poll !== true) || (display.revoked === true && existing.revoked !== true)) {
         await client.update(existing, { ...(message.mediaAvailable === true ? { mediaAvailable: true } : {}),
           ...(message.automatic === true ? { automatic: true } : {}), ...display })

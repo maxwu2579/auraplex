@@ -36,6 +36,9 @@ export class TWhatsappMessage extends TAttachedDoc implements WhatsappMessage {
   @Hidden() automatic?: boolean
   @Hidden() mediaAvailable?: boolean
   @Hidden() mediaDeferred?: boolean
+  @Prop(TypeBoolean(), whatsapp.string.Message)
+  @Hidden()
+    sticker?: boolean
   @Prop(TypeString(), whatsapp.string.Message)
   @Hidden()
     quote?: string

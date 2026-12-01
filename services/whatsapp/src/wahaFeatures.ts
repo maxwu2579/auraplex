@@ -21,11 +21,12 @@ export function phoneNumber (value: unknown): string {
 }
 
 const engineMatrix: Record<string, readonly string[]> = {
+  stickerSend: ['WEBJS', 'NOWEB', 'WPP', 'GOWS'],
   customPreview: ['NOWEB', 'GOWS'],
   profile: ['WEBJS', 'NOWEB', 'WPP', 'GOWS'],
   serviceStatus: ['WEBJS', 'NOWEB', 'WPP', 'GOWS'],
   joinInvite: ['WEBJS', 'NOWEB', 'WPP', 'GOWS'],
-  block: ['WEBJS', 'NOWEB', 'WPP'],
+  block: ['WEBJS', 'WPP'],
   quota: ['WEBJS', 'WPP', 'NOWEB', 'GOWS'], timelock: ['WEBJS', 'NOWEB', 'GOWS'],
   forward: ['WEBJS', 'WPP', 'NOWEB'], star: ['WEBJS', 'WPP', 'NOWEB'],
   event: ['GOWS'], archive: ['WEBJS', 'WPP', 'NOWEB'], pin: ['WEBJS', 'NOWEB'],

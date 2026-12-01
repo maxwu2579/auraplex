@@ -8,7 +8,9 @@ export function readWahaDisplay (message: Record<string, unknown>): WhatsappMess
   const poll = ['poll', 'poll_creation'].includes(type) ||
     Object.keys(data?.message ?? {}).some((key) => /^pollCreationMessage(V[0-9]+)?$/.test(key))
   const revoked = ['revoked', 'revoke'].includes(type) || message.body === '[Revoked]' || message.body === '（已撤回 / Revoked）'
+  const sticker = type === 'sticker' || data?.message?.stickerMessage != null
   return {
+    ...(sticker ? { sticker: true } : {}),
     ...(reply != null ? { quote: typeof reply.body === 'string' && reply.body.trim() !== ''
       ? reply.body.slice(0, 240)
       : reply.hasMedia === true ? '📎' : '…' } : {}),

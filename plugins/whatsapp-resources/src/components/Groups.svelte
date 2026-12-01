@@ -192,7 +192,7 @@
     <ol>{#each messages as message (message.id)}
       <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<WahaMessageDetails {message} show="quote" />
         <p>{message.revoked || message.body === revokedPlaceholder ? ($languageStore === 'zh' ? '消息已撤回' : 'Message revoked') : message.body}</p>
-        {#if message.hasMedia && !message.revoked}<WahaAttachment mediaId={message.id} scope={{ group, ...scope() }} deferred />{/if}
+        {#if message.hasMedia && !message.revoked}<WahaAttachment sticker={message.sticker ?? false} mediaId={message.id} scope={{ group, ...scope() }} deferred />{/if}
         {#if standalone && employee === ''}<WahaMessageTrigger scope={{ group }} id={message.id} content={message.body} outgoing={message.fromMe}
           sentOn={message.timestamp * 1000} poll={message.poll} revoked={message.revoked} {engine} on:compose={(event) => compose(event.detail)} on:applied={loadMessages} />{/if}
         <WahaMessageDetails {message} show="badges" />

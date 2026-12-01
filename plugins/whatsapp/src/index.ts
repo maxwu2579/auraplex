@@ -24,6 +24,7 @@ export const whatsappIntegrationKind = 'whatsapp' as IntegrationKind
 export type MessageStatus = 'pending' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed' | 'received'
 
 export interface WhatsappMessageDisplay {
+  sticker?: boolean
   quote?: string
   reaction?: string
   starred?: boolean

@@ -82,6 +82,11 @@ export class WahaMedia {
     }
   }
 
+  async remove (session: string, id: string): Promise<void> {
+    const file = this.file(session, id)
+    await Promise.allSettled([unlink(file), unlink(file + '.json')])
+  }
+
   async read (session: string, id: string): Promise<Buffer | undefined> {
     return await readFile(this.file(session, id)).catch(() => undefined)
   }

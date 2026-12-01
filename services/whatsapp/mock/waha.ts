@@ -255,7 +255,7 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     json(res, sessions.has(body.session) && (scoped === undefined || scoped.session === body.session) ? 200 : 403, {})
     return
   }
-  if (['/api/sendLocation', '/api/sendContactVcard', '/api/sendPoll', '/api/send/link-custom-preview', '/api/forwardMessage', '/api/sendText', '/api/sendImage', '/api/sendVideo', '/api/sendVoice', '/api/sendFile'].includes(path) && method === 'POST') {
+  if (['/api/sendLocation', '/api/sendContactVcard', '/api/sendPoll', '/api/send/link-custom-preview', '/api/forwardMessage', '/api/sendText', '/api/sendImage', '/api/sendSticker', '/api/sendVideo', '/api/sendVoice', '/api/sendFile'].includes(path) && method === 'POST') {
     const body = await read(req)
     const session = sessions.get(body.session)
     if (scoped !== undefined && scoped.session !== body.session) { json(res, 403, {}); return }
@@ -266,6 +266,7 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
       body: body.text ?? body.caption ?? body.title ?? body.poll?.name ?? body.contacts?.[0]?.fullName ??
         (history.get(session.name) ?? []).find((row) => row.id === body.messageId)?.body, timestamp: Math.floor(Date.now() / 1000) } as Record<string, any>
     if (path === '/api/sendPoll') payload.type = 'poll'
+    if (path === '/api/sendSticker') payload.type = 'sticker'
     if (typeof body.reply_to === 'string') {
       const original = (history.get(session.name) ?? []).find((row) => row.id === body.reply_to && row.chatId === body.chatId)
       if (original !== undefined) payload.replyTo = { body: original.body, hasMedia: original.hasMedia }

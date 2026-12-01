@@ -1,5 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
+  import WahaSticker from './WahaSticker.svelte'
   import WahaControls from './WahaControls.svelte'
   import { languageStore } from '@hcengineering/ui'
   import contact, { type Channel, type Contact, formatName } from '@hcengineering/contact'
@@ -121,7 +122,7 @@
 
   $: actions = [
     ['location', L('位置', 'Location')], ['contact', L('联系人名片', 'Contact card')],
-    ['poll', L('投票', 'Poll')], ['event', L('活动邀请', 'Event')]
+    ['poll', L('投票', 'Poll')], ['sticker', L('贴纸', 'Sticker')], ['event', L('活动邀请', 'Event')]
   ]
   $: locationReady = validCoordinates(latitude, longitude) ||
     (latitude.trim() === '' && longitude.trim() === '' && text.trim() !== '')
@@ -140,7 +141,9 @@
       {/each}
     </div>
   {/if}
-    {#if action !== '' && action !== 'pollResults'}
+    {#if action === 'sticker'}
+      <WahaSticker {scope} on:close={() => { dispatch('applied'); dispatch('close', true) }} />
+    {:else if action !== '' && action !== 'pollResults'}
       <div class="fields">
         {#if ['poll', 'event'].includes(action)}
           <label>{L('内容 / 标题', 'Text / title')} <input class="waha-field" bind:value={text} maxlength="4096" /></label>

@@ -329,7 +329,7 @@
           <WahaMessageDetails {message} show="quote" />
           <p>{message.revoked || message.content === revokedPlaceholder ? ($languageStore === 'zh' ? '消息已撤回' : 'Message revoked') : message.content}</p>
           {#if message.mediaAvailable && message.wamid && !message.revoked}
-            <WahaAttachment mediaId={message.wamid} deferred={message.mediaDeferred ?? false} />
+            <WahaAttachment sticker={message.sticker ?? false} mediaId={message.wamid} deferred={message.mediaDeferred ?? false} />
           {/if}
           {#if message.direction === 'outgoing'}
             <div class="status" class:read={message.status === 'read'} aria-live="polite">

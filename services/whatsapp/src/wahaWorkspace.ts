@@ -8,6 +8,8 @@ import { manageGroup } from './wahaGroups'
 import { avatar } from './wahaAvatar'
 import type { WhatsappMessageDisplay } from '@hcengineering/whatsapp'
 import { inspectLink, outboundLink } from './wahaLinkPreview'
+import type { WahaMedia } from './wahaMedia'
+import { validImage } from './wahaProfile'
 import { applyProfile, readProfile, withWahaKey, type ProfileTemplate } from './wahaProfile'
 import { groupInvite } from './wahaInvite'
 import { quotaStatus, withinNewChatQuota } from './wahaQuota'
@@ -30,13 +32,14 @@ interface Access {
   recordSend: (id: string, phone: string, content: string, display?: WhatsappMessageDisplay) => Promise<void>
   profileTemplate?: ProfileTemplate
   employeeName: () => Promise<string>
+  media: WahaMedia
   canBlock: boolean
   audit: (action: string) => Promise<void>
   annotate: (id: string, display: WhatsappMessageDisplay) => Promise<void>
   change: (id: string, content: string, revoke: boolean) => Promise<void>
 }
 
-const reads = new Set(['inspectLink', 'profile', 'inviteInfo', 'blockState', 'quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
+const reads = new Set(['stickers', 'stickerImage', 'inspectLink', 'profile', 'inviteInfo', 'blockState', 'quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
 const paces = new Pacing()
 interface Poll { id: string, chatId: string, options: string[], votes: Record<string, { at: number, selected: number[] }> }
 const storedPolls = (value: unknown): Poll[] => Array.isArray(value) ? value : []
@@ -68,7 +71,7 @@ export function registerWahaWorkspace (
       if (input == null || typeof input !== 'object' || Array.isArray(input)) return invalid()
       if ('employee' in input || 'session' in input || 'owner' in input) return denied()
       const op = field(input.op)
-      const { entry, settings, workspace, phone, change, addressBook, checkCard, customerTags, recordSend, annotate, audit, canBlock, profileTemplate, employeeName } = await context(res, !reads.has(op) && !(op === 'labels' && ['status', 'chat', 'match'].includes(input.action)))
+      const { entry, settings, workspace, phone, change, addressBook, checkCard, customerTags, recordSend, annotate, audit, canBlock, profileTemplate, employeeName, media } = await context(res, !reads.has(op) && !(op === 'labels' && ['status', 'chat', 'match'].includes(input.action)))
       const session = sessionName(workspace, entry.socialId)
       const admin = new WahaClient(settings, request)
       const engine = await wahaEngine(admin, session)
@@ -82,7 +85,7 @@ export function registerWahaWorkspace (
         res.json({ blocked, canBlock, available: supports(engine, 'block') })
         return
       }
-      if (op !== 'quota' && !supports(engine, op === 'inviteInfo' ? 'joinInvite' : op === 'applyProfile' ? 'profile' : op === 'inspectLink' ? 'customPreview' : op)) return unsupported()
+      if (op !== 'quota' && !supports(engine, op === 'inviteInfo' ? 'joinInvite' : op === 'applyProfile' ? 'profile' : op === 'inspectLink' ? 'customPreview' : ['stickers', 'stickerImage'].includes(op) ? 'stickerSend' : op)) return unsupported()
 
       const value = await store.wahaRequest(entry, settings, request, async (scoped) => {
         const api = new WahaClient(scoped, request)
@@ -102,6 +105,16 @@ export function registerWahaWorkspace (
           if (typeof result.numberExists !== 'boolean') throw new FeatureError(409, 'Failed')
           return result.numberExists
         }
+        const recent = Array.isArray(entry.data?.wahaStickers) ? (entry.data.wahaStickers as string[]).filter((id) => /^sticker-[a-f0-9]{64}$/.test(id)).slice(0, 20) : []
+        if (op === 'stickers') return { stickers: recent }
+        const recentSticker = async (): Promise<Buffer> => {
+          const id = field(input.stickerId, 80)
+          if (!recent.includes(id)) return denied()
+          const bytes = await media.read(session, id)
+          if (bytes === undefined) return invalid()
+          return bytes
+        }
+        if (op === 'stickerImage') return { image: 'data:image/webp;base64,' + (await recentSticker()).toString('base64') }
         if (op === 'inspectLink') {
           paces.reserve(session + ':link-preview', 1000)
           const preview = await inspectLink(session, input.url)
@@ -183,6 +196,22 @@ export function registerWahaWorkspace (
           return { ...result, id }
         }
         switch (op) {
+          case 'stickerSend': {
+            const bytes = input.stickerId !== undefined ? await recentSticker() : validImage(input.data, 'image/webp', 500 * 1024)
+            const result = await send('/api/sendSticker', { ...args, file: { mimetype: 'image/webp', data: bytes.toString('base64') } },
+              '[贴纸 / Sticker]', { sticker: true }, true)
+            const key = 'sticker-' + createHash('sha256').update(bytes).digest('hex')
+            await media.write(session, key, bytes, { mimetype: 'image/webp', filename: 'sticker.webp' }).then(async () => {
+              await store.mutateWahaData(entry, (data) => {
+                const items = Array.isArray(data.wahaStickers) ? data.wahaStickers as string[] : []
+                const others = items.filter((id) => id !== key)
+                return { wahaStickers: [key, ...others.slice(0, 19)] }
+              })
+            }).catch(() => {})
+            for (const id of recent.filter((id) => id !== key).slice(19)) await media.remove(session, id)
+            await audit('sent sticker')
+            return result
+          }
           case 'customPreview': {
             const text = field(input.text, 4096)
             const preview = await outboundLink(session, input)
@@ -321,7 +350,7 @@ export function registerWahaWorkspace (
         }
       })
       // Upstream payloads may contain media URLs. Only allow the fields used by the UI.
-      const result = value as { id?: unknown, presence?: unknown, results?: unknown, quota?: object, invite?: object, profile?: object, preview?: object, image?: string, about?: string, exists?: boolean, group?: object, labels?: object }
+      const result = value as { id?: unknown, presence?: unknown, results?: unknown, quota?: object, invite?: object, profile?: object, preview?: object, stickers?: string[], image?: string, about?: string, exists?: boolean, group?: object, labels?: object }
       res.json({
         id: typeof result?.id === 'string' && /^[\w@.:-]{1,300}$/.test(result.id) ? result.id : undefined,
         presence: ['online', 'available', 'typing', 'composing'].includes(String(result?.presence)) ? result.presence : undefined,
@@ -334,6 +363,7 @@ export function registerWahaWorkspace (
         invite: result?.invite,
         profile: result?.profile,
         preview: result?.preview,
+        stickers: result?.stickers,
         results: Array.isArray(result?.results) ? result.results : undefined
       })
     })().catch((err) => {
