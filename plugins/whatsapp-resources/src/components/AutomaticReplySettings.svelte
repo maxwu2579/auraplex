@@ -57,7 +57,8 @@
 </WorkSurface>
 
 <style>
-  form { max-width: 38rem; padding: .75rem; margin: .75rem 0; }
+  /* Sits directly in the settings page column: never shrink (it overlapped the service settings) and keep a side gap. */
+  form { flex-shrink: 0; max-width: 38rem; padding: .75rem; margin: .75rem var(--spacing-3, .75rem); }
   label { display: block; margin: .4rem 0; }
   input, textarea { color: var(--theme-caption-color); background: var(--theme-button-default); }
   textarea { display: block; width: 100%; min-height: 3rem; }

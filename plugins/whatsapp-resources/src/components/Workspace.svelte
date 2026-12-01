@@ -401,6 +401,9 @@
   .conversation-row > button:first-child { align-items: center; justify-content: flex-start; gap: .4rem; }
   .organize { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: .25rem; }
   .conversations span { overflow-wrap: anywhere; }
+  /* Blocked tag stays on one line and does not squeeze the name into two lines. */
+  .conversation-row .work-surface-tag { flex-shrink: 0; white-space: nowrap; }
+  .conversation-row > button:first-child > span:not(.work-surface-tag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .conversations input { width: 100%; }
   .unread, [role='alert'] { color: var(--theme-error-color); }
   button[aria-pressed='true'] { color: var(--theme-link-color); }
