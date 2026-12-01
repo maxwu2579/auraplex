@@ -47,10 +47,10 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     return await response.json().catch(() => ({})) as T
   }
 
-  async createSessionKey (session: string): Promise<{ id: string, key: string }> {
+  async createSessionKey (session: string, controlOnly = false): Promise<{ id: string, key: string }> {
     const result = await this.call('/api/keys', 'POST', {
       session, isAdmin: false, isActive: true,
-      actions: { read: true, send: true, control: false, setting: false, app: false, delete: false }
+      actions: { read: !controlOnly, send: !controlOnly, control: controlOnly, setting: false, app: false, delete: false }
     })
     if (!result.ok) throw new Error('WAHA key creation failed')
     const key = await result.json() as { id?: unknown, key?: unknown }
@@ -148,6 +148,12 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
       }
       if (!res.ok) throw new Error('WAHA unavailable')
     }
+  }
+
+  async pairCode (session: string, phoneNumber: string): Promise<string> {
+    const result = await this.feature<{ code?: unknown }>('/api/' + session + '/auth/request-code', 'POST', { phoneNumber })
+    if (typeof result.code !== 'string' || !/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(result.code)) throw new FeatureError(409, 'Failed')
+    return result.code.replace('-', '').toUpperCase()
   }
 
   async qr (session: string): Promise<string | undefined> {

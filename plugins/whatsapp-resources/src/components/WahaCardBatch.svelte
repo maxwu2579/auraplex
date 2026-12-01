@@ -16,7 +16,7 @@
   let busy = false
   let stopped = false
   $: L = (zh: string, en: string): string => $languageStore === 'zh' ? zh : en
-  $: if (initialCard) selected = new Set([initialCard])
+  $: if (initialCard) selected = new Set(initialCard.split(',').filter(Boolean).slice(0, 50))
   $: query.query('prospects:class:Prospect' as Ref<Class<Card>>, search === '' ? {} : { $search: search },
     (rows) => { cards = rows }, { limit: 100, sort: { name: SortingOrder.Ascending } })
   onDestroy(() => { stopped = true })

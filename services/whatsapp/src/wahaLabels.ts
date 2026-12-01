@@ -14,7 +14,8 @@ export function editableLabels (value: unknown): Label[] {
 export async function manageLabels (
   api: WahaClient, session: string, current: boolean, input: Record<string, unknown>,
   getChat: () => Promise<string>, setSync: (enabled: boolean) => Promise<void>,
-  reserve: () => void
+  reserve: () => void,
+  customerTags?: (labels?: string[]) => Promise<string[]>
 ): Promise<object> {
   const action = field(input.action)
   const path = '/api/' + session + '/labels'
@@ -38,6 +39,23 @@ export async function manageLabels (
   if (action === 'chat') {
     const chat = await getChat()
     return { labels: editableLabels(await api.feature(path + '/chats/' + encodeURIComponent(chat))) }
+  }
+  if ((action === 'import' || action === 'export') && customerTags !== undefined) {
+    const chat = await getChat()
+    const target = path + '/chats/' + encodeURIComponent(chat)
+    const remote = editableLabels(await api.feature(target))
+    const local = await customerTags()
+    reserve()
+    if (action === 'export') {
+      const names = [...new Set([...local, ...remote.map((row) => row.name)].map((name) => name.trim().slice(0, 48)).filter(Boolean))]
+      await customerTags(names.slice(0, 12))
+    } else {
+      for (const name of local) if (!labels.some((row) => row.name === name)) await api.feature(path, 'POST', { name, color: 1 })
+      const latest = editableLabels(await api.feature(path))
+      const ids = [...new Set([...remote.map((row) => row.id), ...latest.filter((row) => local.includes(row.name)).map((row) => row.id)])]
+      await api.feature(target, 'PUT', { labels: ids.map((id) => ({ id })) })
+    }
+    return {}
   }
   if (action === 'assign') {
     const ids = input.ids

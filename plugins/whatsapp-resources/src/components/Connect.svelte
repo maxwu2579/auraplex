@@ -16,12 +16,13 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte'
-  import { Button, Label } from '@hcengineering/ui'
+  import { Button, Label, languageStore } from '@hcengineering/ui'
   import type { IntlString } from '@hcengineering/platform'
   import type { Integration } from '@hcengineering/account-client'
   import whatsapp from '@hcengineering/whatsapp'
-  import { ConnectionError, getConnection, getWahaQr, saveConnection, startWahaConnection, type ConnectionState } from '../api'
+  import { request, ConnectionError, getConnection, getWahaQr, saveConnection, startWahaConnection, type ConnectionState } from '../api'
 
+  export let standalone = false
   export let integration: Integration | undefined = undefined
   let phoneNumberId = integration?.data?.phoneNumberId ?? ''
   let wabaId = integration?.data?.wabaId ?? ''
@@ -50,6 +51,26 @@
     } finally {
       if (!disposed && retry) timer = setTimeout(() => { void poll() }, 3000)
     }
+  }
+
+  let pair = false
+  let number = ''
+  let pairCode = ''
+  let pairFailure = false
+  $: L = (zh: string, en: string): string => $languageStore === 'zh' ? zh : en
+  $: if (state?.connected) pairCode = ''
+  async function requestCode (): Promise<void> {
+    busy = true
+    pairFailure = false
+    pairCode = ''
+    try {
+      if (state?.status !== 'SCAN_QR_CODE') {
+        if (timer !== undefined) clearTimeout(timer)
+        state = await startWahaConnection()
+        void poll()
+      }
+      pairCode = (await request<{ code: string }>('pair-code', 'POST', { phone: number })).code
+    } catch { pairFailure = true } finally { busy = false }
   }
 
   let busy = true
@@ -113,6 +134,17 @@
       <p role="status"><Label label={whatsapp.string.WahaWaiting} /></p>
     {:else if state.status}
       <p role="status"><Label label={whatsapp.string.WahaDisconnected} /></p>
+    {/if}
+    {#if standalone && !state.connected && state.status !== 'UNCONFIGURED'}
+      <button type="button" aria-expanded={pair} on:click={() => { pair = !pair; pairCode = '' }}>{L('用验证码配对', 'Pair with a code')}</button>
+      {#if pair}
+        <label>{L('手机号（含国家区号）', 'Phone number with country code')}<input type="tel" bind:value={number} /></label>
+        <button type="button" disabled={busy || !number.trim()} on:click={requestCode}>{L('取得验证码', 'Get pairing code')}</button>
+        {#if pairCode}
+          <p role="status"><strong>{pairCode.slice(0, 4)}-{pairCode.slice(4)}</strong> · {L('手机打开「已连接的设备」→「用电话号码连接」，输入此码。', 'Open Linked devices → Link with phone number on your phone and enter this code.')}</p>
+        {/if}
+        {#if pairFailure}<p role="alert">{L('暂时取不到验证码，请等候后重试或用二维码。', 'Could not get a code. Wait and retry or use the QR code.')}</p>{/if}
+      {/if}
     {/if}
     {#if error !== undefined}<p class="error" role="alert"><Label label={error} /></p>{/if}
     <div class="buttons">

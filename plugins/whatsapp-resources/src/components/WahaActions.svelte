@@ -17,6 +17,14 @@
   let address = ''
   let latitude = ''
   let longitude = ''
+  function useMapLink (value: string): void {
+    try {
+      const url = new URL(value)
+      if (url.protocol !== 'https:' || !['openstreetmap.org', 'www.openstreetmap.org'].includes(url.hostname)) return
+      const points = url.hash.match(/^#map=\d+\/(-?[\d.]+)\/(-?[\d.]+)/)
+      if (points !== null) { latitude = points[1]; longitude = points[2] }
+    } catch {}
+  }
   let at = ''
   let destination = ''
   let results: Array<{ option: string, count: number }> = []
@@ -130,6 +138,8 @@
           <label>{L('地点', 'Place')} <input bind:value={address} /></label>
         {/if}
         {#if action === 'location'}
+          <a href="https://www.openstreetmap.org/" target="_blank" rel="noreferrer">{L('到地图上找位置', 'Find the point on the map')}</a>
+          <label>{L('粘贴地图当前位置链接', 'Paste the map link')} <input type="url" on:change={(event) => useMapLink(event.currentTarget.value)} /></label>
           <label>{L('纬度', 'Latitude')} <input inputmode="decimal" bind:value={latitude} /></label>
           <label>{L('经度', 'Longitude')} <input inputmode="decimal" bind:value={longitude} /></label>
         {/if}

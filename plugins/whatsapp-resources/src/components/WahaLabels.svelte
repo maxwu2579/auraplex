@@ -73,6 +73,8 @@
       </label>
       <button class="work-surface-button" disabled={busy} on:click={() => run('assign')}>{L('保存标签', 'Save labels')}</button>
       <button class="work-surface-button" disabled={busy} on:click={load}>{L('刷新', 'Refresh')}</button>
+      <button class="work-surface-button" disabled={busy} on:click={() => run('import')}>{L('复制公司标签到手机', 'Copy company labels to phone')}</button>
+      <button class="work-surface-button" disabled={busy} on:click={() => run('export')}>{L('复制手机标签到公司', 'Copy phone labels to company')}</button>
     {/if}
     {#if error}<p role="alert">{L('标签操作失败', 'Label action failed')}</p>{/if}
   </section>

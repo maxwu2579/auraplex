@@ -30,7 +30,7 @@ import { publicSettings, runtimeConfig } from './serviceSettings'
 import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
 import { WahaClient, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
 import { acceptPollVote, registerWahaWorkspace, type CheckableCard } from './wahaWorkspace'
-import { denied, phoneNumber } from './wahaFeatures'
+import { denied, FeatureError, Pacing, phoneNumber } from './wahaFeatures'
 import { parseWebhook, verifySignature, verifyChallenge, type WebhookBatch } from './webhook'
 
 export function createApp (
@@ -123,7 +123,7 @@ export function createApp (
     const status = remote?.status ?? 'STOPPED'
     const hooks = remote?.config?.webhooks
     if (status === 'WORKING' && Array.isArray(hooks) && hooks.length > 0 &&
-      !hooks.some((hook) => Array.isArray(hook?.events) && hook.events.includes('call.received'))) {
+      !hooks.some((hook) => Array.isArray(hook?.events) && hook.events.includes('call.received') && hook.events.includes('poll.vote'))) {
       await waha.refreshWebhook(session).catch(() => {})
     }
     const me = status === 'WORKING' ? remote?.me ?? await waha?.me(session) : undefined
@@ -191,7 +191,7 @@ export function createApp (
         return
       }
       const waha = new WahaClient(settings, request)
-      if (body.event === 'poll.vote') { acceptPollVote(body.session, body.payload); res.sendStatus(200); return }
+      if (body.event === 'poll.vote') { await acceptPollVote(store, integration, body.payload); accepted(); return }
       if (body.event === 'session.status') {
         await refreshWaha(body.session, waha)
         accepted()
@@ -437,6 +437,24 @@ export function createApp (
           return { exists }
         } finally { await client.close() }
       },
+      recordSend: async (id, phone, content) => {
+        const own = entry.data?.wahaPhone
+        if (receiver === undefined || typeof own !== 'string' || !/^[\w@.:-]{1,300}$/.test(id)) return
+        await receiver.receive(await receiver.getClient(workspace), entry, { session: sessionName(workspace, entry.socialId),
+          outgoing: true, phoneNumberId: own, phone, wamid: id, name: phone, timestamp: Date.now(), content })
+      },
+      customerTags: async (id, labels) => {
+        const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
+        const client = await createClient(endpoint, res.locals.token, undefined, 5000)
+        try {
+          const ch = await client.findOne(contact.class.Channel, { _id: id as Ref<Channel>, provider: contact.channelProvider.Whatsapp })
+          if (ch === undefined) return denied()
+          const domain = 'customer-work' as OperationDomain
+          const result = await client.domainRequest<{ labels?: string[] }>(domain, labels === undefined
+            ? { op: 'history', customer: ch.attachedTo } : { op: 'tags', customer: ch.attachedTo, labels })
+          return result.value?.labels ?? []
+        } finally { await client.close() }
+      },
       addressBook: async (id) => {
         const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
         const client = await createClient(endpoint, res.locals.token, undefined, 5000)
@@ -663,6 +681,34 @@ export function createApp (
       onWorking?.()
       res.json({ scheduled: true })
     })().catch(() => res.sendStatus(503))
+  })
+
+  const pairingRate = new Pacing()
+  app.post('/api/pair-code', (req, res) => {
+    void (async () => {
+      if (waha === undefined || receiver === undefined) return denied()
+      if (typeof req.body !== 'object' || req.body == null || Object.keys(req.body).some((key) => key !== 'phone')) return denied()
+      const phone = phoneNumber(req.body.phone)
+      const workspace = res.locals.workspace as WorkspaceUuid
+      const session = sessionName(workspace, res.locals.socialId)
+      const entry = await store.get(workspace, res.locals.socialId)
+      if (entry?.data?.wahaSession !== session || !await receiver.ownsIntegration(entry, res.locals.actor)) return denied()
+      const client = await createClient(await getTransactorEndpoint(res.locals.token, 'internal', 5000), res.locals.token, undefined, 5000)
+      try { if ((await client.domainRequest('whatsapp-media' as OperationDomain, {})).value !== true) return denied() }
+      finally { await client.close() }
+      const settings = await workspaceConfig(workspace)
+      const admin = new WahaClient(settings, request)
+      if ((await admin.status(session))?.status !== 'SCAN_QR_CODE') throw new FeatureError(409, 'NotReady')
+      pairingRate.reserve(session, 30000)
+      const scoped = await admin.createSessionKey(session, true)
+      try {
+        const code = await new WahaClient({ ...settings, wahaApiKey: scoped.key }, request).pairCode(session, phone)
+        res.json({ code })
+      } finally { await admin.removeSessionKey(scoped.id).catch(() => {}) }
+    })().catch((err) => {
+      if (err instanceof FeatureError) res.status(err.status).json({ code: err.code })
+      else res.status(503).json({ code: 'Unavailable' })
+    })
   })
 
   app.get('/api/qr', (_req, res) => {

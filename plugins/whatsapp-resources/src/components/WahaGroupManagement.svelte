@@ -68,6 +68,9 @@
       }
     } catch { error = true } finally { busy = false }
   }
+  function checked (key: string): boolean {
+    return key === 'messageAdmin' ? info.messageAdmin === true : key === 'infoAdmin' ? info.infoAdmin === true : info.approval === true
+  }
   async function photo (file: File | undefined): Promise<void> {
     if (file === undefined) return
     if (file.size > 600000 || !['image/png','image/jpeg'].includes(file.type)) { error = true; return }
@@ -103,7 +106,7 @@
       <button type="button" disabled={busy} on:click={() => apply('resetInvite')}>{L('重置邀请链接', 'Reset invitation link')}</button>
       {#if invite}<input value={invite} readonly aria-label={L('邀请链接', 'Invitation link')} />{/if}
       {#each [['messageAdmin', L('只有管理员能发消息', 'Only admins can send messages')], ['infoAdmin', L('只有管理员能改资料', 'Only admins can edit group info')], ['approval', L('需要入群审批', 'Require join approval')]] as [key, label] (key)}
-        <label><input type="checkbox" checked={info[key as 'messageAdmin'] === true} disabled={busy}
+        <label><input type="checkbox" checked={checked(key)} disabled={busy}
           on:change={(e) => apply(key, { enabled: e.currentTarget.checked })} /> {label}</label>
       {/each}
     </div>

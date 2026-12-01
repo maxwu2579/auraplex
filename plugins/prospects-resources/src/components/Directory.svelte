@@ -60,9 +60,16 @@
   $: industryColumn = columnsByKey.get('industry')
   let search = ''
   let whatsappFilter = ''
+  let whatsappSelection = new Set<string>()
+  $: canOpenWhatsApp = $departmentModuleLevel('whatsapp') !== 'none'
+  function chooseWhatsAppCard (id: string, checked: boolean): void {
+    if (checked && whatsappSelection.size < 50) whatsappSelection.add(id)
+    else if (!checked) whatsappSelection.delete(id)
+    whatsappSelection = new Set(whatsappSelection)
+  }
   function openWhatsApp (): void {
     const loc = getCurrentLocation()
-    navigate({ path: [...loc.path.slice(0, 2), 'whatsapp-inbox'], query: { cards: '1' } })
+    navigate({ path: [...loc.path.slice(0, 2), 'whatsapp-inbox'], query: { cards: '1', card: [...whatsappSelection].join(',') } })
   }
   let status = ''
   let source = ''
@@ -322,7 +329,7 @@
       >
     </section>{/if}
   <div class="filters">
-    <button on:click={openWhatsApp}>{$chinese ? '在 WhatsApp 打开' : 'Open in WhatsApp'}</button>
+    {#if canOpenWhatsApp}<button on:click={openWhatsApp}>{$chinese ? '在 WhatsApp 打开' : 'Open in WhatsApp'}{#if whatsappSelection.size} · {whatsappSelection.size}{/if}</button>{/if}
     <label>WhatsApp <select bind:value={whatsappFilter}>
       <option value="">{$chinese ? '全部' : 'All'}</option>
       <option value="yes">{$chinese ? '有' : 'Yes'}</option>
@@ -375,6 +382,7 @@
     <table>
       <thead>
         <tr>
+          {#if canOpenWhatsApp}<th>WhatsApp</th>{/if}
           {#each columns as column (column.field.key)}
             <th><button on:click={() => order(column.field.key)}>{column.label}</button></th>
           {/each}
@@ -385,6 +393,9 @@
       <tbody>
         {#each visible as item (item._id)}
           <tr>
+            {#if canOpenWhatsApp}<td><input type="checkbox" aria-label={item.name || 'WhatsApp'} checked={whatsappSelection.has(item._id)}
+              disabled={!whatsappSelection.has(item._id) && whatsappSelection.size >= 50}
+              on:change={(event) => chooseWhatsAppCard(item._id, event.currentTarget.checked)} /></td>{/if}
             {#each columns as column (column.field.key)}
               <td>
                 {#if column.field.key === 'name'}
@@ -411,7 +422,7 @@
                 }} disabled={!moduleCanEdit}><Label label={prospects.string.PageEdit} /></button
               ><ProspectLeadAction value={item} templateFields={template?.fields} canEdit={moduleCanEdit} />{#if moduleCanEdit && isOwnerOrMaintainer()}<button on:click={() => remove(item)}><Label label={prospects.string.PageDelete} /></button>{/if}</td
             ></tr
-          >{:else}<tr><td colspan={columns.length + 2}>{all.length === 0 ? $t('还没有名片。点右上角"手动新增"拍照或上传名片正面，可以一次选多张。') : $t('没有符合条件的记录。')}</td></tr>{/each}</tbody
+          >{:else}<tr><td colspan={columns.length + (canOpenWhatsApp ? 3 : 2)}>{all.length === 0 ? $t('还没有名片。点右上角"手动新增"拍照或上传名片正面，可以一次选多张。') : $t('没有符合条件的记录。')}</td></tr>{/each}</tbody
       >
     </table>
   </div>

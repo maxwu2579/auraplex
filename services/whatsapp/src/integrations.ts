@@ -231,11 +231,16 @@ export class ConnectionStore {
   }
 
   async saveWahaHistory (entry: Integration, data: Record<string, unknown>): Promise<void> {
+    await this.mutateWahaData(entry, () => data)
+  }
+
+  async mutateWahaData (entry: Integration, mutate: (data: Record<string, any>) => Record<string, unknown> | undefined): Promise<void> {
     await this.serialize(async () => {
       if (entry.workspaceUuid == null) return
       const latest = await this.get(entry.workspaceUuid, entry.socialId)
       if (latest?.data?.wahaSession !== entry.data?.wahaSession || latest == null) return
-      await this.account.updateIntegration({ ...latest, data: { ...latest.data, ...data } })
+      const patch = mutate(latest.data ?? {})
+      if (patch !== undefined) await this.account.updateIntegration({ ...latest, data: { ...latest.data, ...patch } })
     })
   }
 
@@ -287,7 +292,7 @@ export class ConnectionStore {
         return
       }
       const data = { ...entry.data }
-      for (const field of ['wahaSession', 'wahaStatus', 'wahaPhone', 'wahaDisplayPhone', 'wahaConnectedOn', 'wahaArchived', 'wahaUnread', 'wahaLabelsEnabled']) delete data[field]
+      for (const field of ['wahaSession', 'wahaStatus', 'wahaPhone', 'wahaDisplayPhone', 'wahaConnectedOn', 'wahaArchived', 'wahaUnread', 'wahaLabelsEnabled', 'wahaPolls']) delete data[field]
       await this.account.updateIntegration({ ...entry, data })
     })
   }

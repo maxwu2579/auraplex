@@ -9,7 +9,7 @@ interface Session {
   config: { webhooks: Array<{ url: string, hmac: { key: string } }> }
 }
 const sessions = new Map<string, Session>()
-const keys = new Map<string, { id: string, key: string, session: string }>()
+const keys = new Map<string, { id: string, key: string, session: string, control: boolean }>()
 const labelsBySession = new Map<string, Map<string, { id: string, name: string, color: number, type: number }>>()
 const chatLabels = new Map<string, string[]>()
 const groupState = new Map<string, { subject: string, description: string, members: Array<{ id: string, role: string }>, settings: Record<string, boolean>, applicants: string[], invite: string }>()
@@ -61,9 +61,9 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
   }
   if (path === '/api/keys' && method === 'POST' && supplied === key) {
     const body = await read(req)
-    if (!sessions.has(body.session) || body.isAdmin !== false || body.actions?.control !== false ||
+    if (!sessions.has(body.session) || body.isAdmin !== false || typeof body.actions?.control !== 'boolean' ||
       body.actions?.setting !== false || body.actions?.delete !== false) { json(res, 422, {}); return }
-    const created = { id: randomUUID(), key: randomUUID(), session: body.session }
+    const created = { id: randomUUID(), key: randomUUID(), session: body.session, control: body.actions.control === true }
     keys.set(created.id, created)
     json(res, 201, created); return
   }
@@ -81,6 +81,12 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     json(res, 200, path.endsWith('/about') ? { about: 'Mock customer' } : { numberExists: /^155501/.test(url.searchParams.get('phone') ?? '') }); return
   }
   const pathSession = sessions.get(parts[2])
+  if (pathSession !== undefined && scoped?.control === true && scoped.session === pathSession.name && parts[3] === 'auth' && parts[4] === 'request-code' && method === 'POST') {
+    const body = await read(req)
+    if (pathSession.status !== 'SCAN_QR_CODE' || !/^155501\d{5}$/.test(body.phoneNumber)) { json(res, 409, {}); return }
+    json(res, 200, { code: 'DEMO-CODE' }); return
+  }
+  if (scoped?.control === true) { json(res, 403, {}); return }
   if (pathSession !== undefined && (scoped === undefined || scoped.session === pathSession.name)) {
     if (parts[3] === 'chats' && parts[5] === 'picture') { json(res, 200, { testPng: png.toString('base64') }); return }
     if (parts[3] === 'chats' && method === 'POST' && ['read','unread','archive','unarchive','pin','unpin'].some((op) => parts.at(-1) === op)) {

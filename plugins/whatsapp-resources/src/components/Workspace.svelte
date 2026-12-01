@@ -344,7 +344,7 @@
     {:else if tab === 'number'}
       <AutomaticReplySettings />
       {#if connection?.connected && connection.provider === 'waha'}<WahaLabels />{/if}
-      {#key connectionVersion}<Connect on:close={refreshConnection} />{/key}
+      {#key connectionVersion}<Connect standalone on:close={refreshConnection} />{/key}
       {#if connection?.connected || connection?.phoneNumberId || connection?.status === 'SCAN_QR_CODE'}
         {#if confirmUnlink}
           <p><Label label={s.WorkspaceConfirmUnlink} /></p>
