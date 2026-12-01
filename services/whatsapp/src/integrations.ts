@@ -218,6 +218,18 @@ export class ConnectionStore {
     await this.account.deleteIntegrationSecret(key)
   }
 
+  async setWahaChatFlag (entry: Integration, key: 'wahaArchived' | 'wahaUnread', channel: string, value: boolean): Promise<void> {
+    await this.serialize(async () => {
+      if (entry.workspaceUuid == null) return
+      const latest = await this.get(entry.workspaceUuid, entry.socialId)
+      if (latest == null || latest.data?.wahaSession !== entry.data?.wahaSession) return
+      const flags = { ...(latest.data?.[key] ?? {}) }
+      if (value) flags[channel] = true
+      else delete flags[channel]
+      await this.account.updateIntegration({ ...latest, data: { ...latest.data, [key]: flags } })
+    })
+  }
+
   async saveWahaHistory (entry: Integration, data: Record<string, unknown>): Promise<void> {
     await this.serialize(async () => {
       if (entry.workspaceUuid == null) return

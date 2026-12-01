@@ -67,7 +67,7 @@
         destinationGroup: destination.startsWith('group:') ? destination.slice(6) : undefined,
         phone: row?.value, latitude, longitude, address, at: at !== '' ? new Date(at).valueOf() : 0,
         options: address.split('\n').map((item) => item.trim()).filter(Boolean),
-        enabled: action !== 'star' || text !== 'unstar'
+        enabled: !['unstar', 'unpin'].includes(text)
       })
       results = result.results ?? []
       message = L('已完成', 'Done')
@@ -132,6 +132,9 @@
         {#if action === 'location'}
           <label>{L('纬度', 'Latitude')} <input inputmode="decimal" bind:value={latitude} /></label>
           <label>{L('经度', 'Longitude')} <input inputmode="decimal" bind:value={longitude} /></label>
+        {/if}
+        {#if action === 'pin'}
+          <label>{L('置顶状态', 'Pin status')} <select bind:value={text}><option value="">{L('置顶 24 小时', 'Pin for 24 hours')}</option><option value="unpin">{L('取消置顶', 'Unpin')}</option></select></label>
         {/if}
         {#if action === 'star'}
           <label>{L('星标状态', 'Star status')} <select bind:value={text}><option value="">{L('添加', 'Star')}</option><option value="unstar">{L('移除', 'Unstar')}</option></select></label>

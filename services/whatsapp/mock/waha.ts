@@ -74,6 +74,10 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
   }
   const pathSession = sessions.get(parts[2])
   if (pathSession !== undefined && (scoped === undefined || scoped.session === pathSession.name)) {
+    if (parts[3] === 'chats' && parts[5] === 'picture') { json(res, 200, { testPng: png.toString('base64') }); return }
+    if (parts[3] === 'chats' && method === 'POST' && ['read','unread','archive','unarchive','pin','unpin'].some((op) => parts.at(-1) === op)) {
+      json(res, 200, {}); return
+    }
     if (parts[3] === 'presence') { json(res, 200, { presences: [{ lastKnownPresence: 'composing' }] }); return }
     if (parts[3] === 'events' && method === 'POST') {
       const body = await read(req); const id = 'fake-' + randomUUID()

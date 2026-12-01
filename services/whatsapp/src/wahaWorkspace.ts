@@ -2,6 +2,7 @@
 import type { Response } from 'express'
 import type { WorkspaceUuid } from '@hcengineering/core'
 import type { ConnectionStore } from './integrations'
+import { avatar } from './wahaAvatar'
 import type { Config } from './config'
 import { WahaClient, sessionName } from './waha'
 import { denied, FeatureError, field, invalid, messagePath, Pacing, phoneNumber, supports, unsupported, wahaEngine } from './wahaFeatures'
@@ -15,7 +16,7 @@ interface Access {
   change: (id: string, content: string, revoke: boolean) => Promise<void>
 }
 
-const reads = new Set(['capabilities', 'presence', 'pollResults'])
+const reads = new Set(['capabilities', 'presence', 'pollResults', 'avatar', 'chatState'])
 const paces = new Pacing()
 interface Poll { chatId: string, options: string[], votes: Map<string, { at: number, selected: string[] }> }
 const polls = new Map<string, Poll>()
@@ -44,6 +45,10 @@ export function registerWahaWorkspace (
       const session = sessionName(workspace, entry.socialId)
       const engine = await wahaEngine(new WahaClient(settings, request), session)
       if (op === 'capabilities') { res.json({ engine }); return }
+      if (op === 'chatState') {
+        res.json({ archived: Object.keys(entry.data?.wahaArchived ?? {}), unread: Object.keys(entry.data?.wahaUnread ?? {}) })
+        return
+      }
       if (!supports(engine, op)) return unsupported()
 
       const value = await store.wahaRequest(entry, settings, request, async (scoped) => {
@@ -73,9 +78,24 @@ export function registerWahaWorkspace (
           return { ...result, id }
         }
         switch (op) {
+          case 'avatar':
+            return { image: await avatar(api, request, session + ':' + chatId, chatPath + '/picture', engine === 'MOCK') }
           case 'seen':
-            await api.feature('/api/sendSeen', 'POST', args)
+          case 'unread':
+          case 'archive': {
+            const enabled = input.enabled !== false
+            const path = op === 'seen' ? '/messages/read' : op === 'unread' ? '/unread' : enabled ? '/archive' : '/unarchive'
+            await api.feature(chatPath + path, 'POST', {})
+            if (input.group === undefined) await store.setWahaChatFlag(entry, op === 'archive' ? 'wahaArchived' : 'wahaUnread',
+              field(input.channel, 512), op !== 'seen' && enabled)
             return {}
+          }
+          case 'pin': {
+            const item = await message()
+            paces.reserve(session + ':outgoing', 1000)
+            await api.feature(messagePath(chatPath, item.id) + (input.enabled === false ? '/unpin' : '/pin'), 'POST', { duration: 86400 })
+            return {}
+          }
           case 'presence': {
             const path = base + '/presence/' + encodeURIComponent(chatId)
             if (input.subscribe === true) {
@@ -144,10 +164,11 @@ export function registerWahaWorkspace (
         }
       })
       // Upstream payloads may contain media URLs. Only allow the fields used by the UI.
-      const result = value as { id?: unknown, presence?: unknown, results?: unknown }
+      const result = value as { id?: unknown, presence?: unknown, results?: unknown, image?: string }
       res.json({
         id: typeof result?.id === 'string' && /^[\w@.:-]{1,300}$/.test(result.id) ? result.id : undefined,
         presence: ['online', 'available', 'typing', 'composing'].includes(String(result?.presence)) ? result.presence : undefined,
+        image: result?.image,
         results: Array.isArray(result?.results) ? result.results : undefined
       })
     })().catch((err) => {

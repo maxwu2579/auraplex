@@ -13,6 +13,7 @@
   import Connect from './Connect.svelte'
   import Groups from './Groups.svelte'
   import Connections from './Connections.svelte'
+  import WahaAvatar from './WahaAvatar.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
 
   type Tab = 'chats' | 'groups' | 'unassigned' | 'calls' | 'number' | 'connections'
@@ -37,6 +38,33 @@
   let supervisors: Array<{ id: string, name: string }> = []
   let employee = ''
   let selected = ''
+  let archivedOnly = false
+  let archived = new Set<string>()
+  let manuallyUnread = new Set<string>()
+  let menu = ''
+  let engine = ''
+  $: L = (zh: string, en: string): string => $languageStore === 'zh' ? zh : en
+
+  async function loadChatState (): Promise<void> {
+    const state = await request<{ archived: string[], unread: string[] }>('workspace-feature', 'POST', { op: 'chatState' }).catch(() => undefined)
+    if (state !== undefined) {
+      archived = new Set(state.archived)
+      manuallyUnread = new Set(state.unread)
+    }
+    engine = (await request<{ engine: string }>('workspace-feature', 'POST', { op: 'capabilities' }).catch(() => undefined))?.engine ?? ''
+  }
+
+  async function organize (op: string, channel: string): Promise<void> {
+    error = false
+    try {
+      await request('workspace-feature', 'POST', { op, channel, enabled: !archived.has(channel) })
+      const doc = channels.find((row) => row._id === channel)
+      if (op === 'seen' && doc !== undefined) await InboxNotificationsClientImpl.getClient().forceReadDoc(doc)
+      if (op === 'archive' && selected === channel) selected = ''
+      await loadChatState()
+      menu = ''
+    } catch { error = true }
+  }
   let showProfile = false
   let search = ''
   let error = false
@@ -68,6 +96,7 @@
     try {
       connection = await getConnection()
       connectionError = false
+      if (connection.connected && connection.provider === 'waha') void loadChatState()
     } catch {
       connectionError = true
     } finally {
@@ -114,7 +143,7 @@
     return counts
   }, new Map<string, number>())
   $: visible = (employee ? otherConversations : ownConversations)
-    .filter((row) => (row.name + ' ' + row.phone).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+    .filter((row) => (employee || archived.has(row.channel) === archivedOnly) && (row.name + ' ' + row.phone).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
     .sort((a, b) => (employee ? 0 : (unread.get(b.channel) ?? 0) - (unread.get(a.channel) ?? 0)) || b.sendOn - a.sendOn)
   $: channel = employee ? undefined : channels.find(({ _id }) => _id === selected)
   $: customer = customers.find(({ _id }) => _id === channel?.attachedTo)
@@ -154,7 +183,11 @@
     showProfile = false
     otherMessages = []
     error = false
-    if (!employee) return
+    if (!employee) {
+      manuallyUnread.delete(channel)
+      manuallyUnread = new Set(manuallyUnread)
+      return
+    }
     try {
       const result = await request<SupervisedMessage[]>('supervision/messages?' + new URLSearchParams({ employee, channel }).toString())
       if (version === readVersion) otherMessages = result
@@ -203,11 +236,34 @@
         <div class="chat-layout" class:has-profile={!!(customer && channel)} class:has-selection={!!selected} class:profile-open={!!(showProfile && customer && channel)}>
           <aside class="work-surface-card conversations">
             <label><Label label={s.WorkspaceSearch} /><input type="search" bind:value={search} /></label>
-            {#each visible as row (row.channel)}
-              <button class="work-surface-button" aria-pressed={selected === row.channel} on:click={() => read(row.channel)}>
-                <span>{row.name}</span>
-                {#if !employee && unread.get(row.channel)}<strong class="unread">{unread.get(row.channel)}</strong>{/if}
+            {#if !employee && connection?.provider === 'waha'}
+              <button class="work-surface-button" aria-pressed={archivedOnly} on:click={() => { archivedOnly = !archivedOnly; selected = '' }}>
+                {archivedOnly ? L('返回对话', 'Back to chats') : L('已归档', 'Archived')}
               </button>
+            {/if}
+            {#each visible as row (row.channel)}
+              <div class="conversation-row">
+              <button class="work-surface-button" aria-pressed={selected === row.channel} on:click={() => read(row.channel)}>
+                {#if !employee && connection?.provider === 'waha'}<WahaAvatar channel={row.channel} name={row.name} />{/if}
+                <span>{row.name}</span>
+                {#if !employee && (unread.get(row.channel) || manuallyUnread.has(row.channel))}<strong class="unread">{unread.get(row.channel) || '•'}</strong>{/if}
+              </button>
+              {#if !employee && connection?.provider === 'waha'}
+                <button class="work-surface-button" aria-label={L('整理对话', 'Organize chat')} aria-expanded={menu === row.channel}
+                  on:click={() => { menu = menu === row.channel ? '' : row.channel }}>⋯</button>
+                {#if menu === row.channel}
+                  <div class="organize">
+                    <button class="work-surface-button" on:click={() => organize('seen', row.channel)}>{L('标为已读', 'Mark read')}</button>
+                    <button class="work-surface-button" on:click={() => organize('unread', row.channel)}>{L('标为未读', 'Mark unread')}</button>
+                    <span title={engine === 'GOWS' ? L('当前 WhatsApp 服务不支持', 'Unavailable on this WhatsApp service') : undefined}>
+                      <button class="work-surface-button" disabled={engine === '' || engine === 'GOWS'} on:click={() => organize('archive', row.channel)}>
+                        {archived.has(row.channel) ? L('取消归档', 'Unarchive') : L('归档', 'Archive')}
+                      </button>
+                    </span>
+                  </div>
+                {/if}
+              {/if}
+              </div>
             {:else}
               <p><Label label={s.NoMessages} /></p>
             {/each}
@@ -297,6 +353,9 @@
   .compact-actions { display: none; }
   .conversations { display: flex; flex-direction: column; gap: .35rem; }
   .conversations button { display: flex; justify-content: space-between; text-align: start; }
+  .conversation-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem; }
+  .conversation-row > button:first-child { align-items: center; justify-content: flex-start; gap: .4rem; }
+  .organize { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: .25rem; }
   .conversations span { overflow-wrap: anywhere; }
   .conversations input { width: 100%; }
   .unread, [role='alert'] { color: var(--theme-error-color); }
