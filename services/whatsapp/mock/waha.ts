@@ -104,6 +104,14 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
   }
   if (scoped?.control === true) { json(res, 403, {}); return }
   if (pathSession !== undefined && (scoped === undefined || scoped.session === pathSession.name)) {
+    if (parts[3] === 'groups' && ['join-info', 'join'].includes(parts[4])) {
+      const code = method === 'GET' ? url.searchParams.get('code') : (await read(req)).code
+      if (typeof code !== 'string' || !/^[a-zA-Z0-9_-]{16,64}$/.test(code)) { json(res, 400, {}); return }
+      if (parts[4] === 'join-info') { json(res, 200, { subject: 'Mock invited group', size: 12, testPng: png.toString('base64') }); return }
+      const id = '155501234568@g.us'
+      groupState.set(pathSession.name + ':' + id, { subject: 'Mock invited group', description: '', members: [], settings: {}, applicants: [], invite: code })
+      json(res, 200, { id }); return
+    }
     if (parts[3] === 'chats' && parts[5] === 'picture') { json(res, 200, { testPng: png.toString('base64') }); return }
     if (parts[3] === 'chats' && method === 'POST' && ['read','unread','archive','unarchive','pin','unpin'].some((op) => parts.at(-1) === op)) {
       json(res, 200, {}); return

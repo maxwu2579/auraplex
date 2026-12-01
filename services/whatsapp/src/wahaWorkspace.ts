@@ -7,6 +7,7 @@ import { manageLabels } from './wahaLabels'
 import { manageGroup } from './wahaGroups'
 import { avatar } from './wahaAvatar'
 import type { WhatsappMessageDisplay } from '@hcengineering/whatsapp'
+import { groupInvite } from './wahaInvite'
 import { quotaStatus, withinNewChatQuota } from './wahaQuota'
 import { updateGroupDisplay } from './wahaDisplay'
 import type { Config } from './config'
@@ -31,7 +32,7 @@ interface Access {
   change: (id: string, content: string, revoke: boolean) => Promise<void>
 }
 
-const reads = new Set(['blockState', 'quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
+const reads = new Set(['inviteInfo', 'blockState', 'quota', 'capabilities', 'presence', 'pollResults', 'avatar', 'chatState', 'about'])
 const paces = new Pacing()
 interface Poll { id: string, chatId: string, options: string[], votes: Record<string, { at: number, selected: number[] }> }
 const storedPolls = (value: unknown): Poll[] => Array.isArray(value) ? value : []
@@ -77,7 +78,7 @@ export function registerWahaWorkspace (
         res.json({ blocked, canBlock, available: supports(engine, 'block') })
         return
       }
-      if (op !== 'quota' && !supports(engine, op)) return unsupported()
+      if (op !== 'quota' && !supports(engine, op === 'inviteInfo' ? 'joinInvite' : op)) return unsupported()
 
       const value = await store.wahaRequest(entry, settings, request, async (scoped) => {
         const api = new WahaClient(scoped, request)
@@ -96,6 +97,11 @@ export function registerWahaWorkspace (
           const result = await api.feature<{ numberExists?: boolean }>('/api/contacts/check-exists?' + new URLSearchParams({ session, phone: number }))
           if (typeof result.numberExists !== 'boolean') throw new FeatureError(409, 'Failed')
           return result.numberExists
+        }
+        if (op === 'inviteInfo' || op === 'joinInvite') {
+          const invite = await groupInvite(api, request, session, input, engine === 'MOCK')
+          await audit(op === 'joinInvite' ? 'joined group by invitation' : 'previewed group invitation')
+          return { invite }
         }
         if (op === 'block') {
           if (!canBlock) return denied()
@@ -285,7 +291,7 @@ export function registerWahaWorkspace (
         }
       })
       // Upstream payloads may contain media URLs. Only allow the fields used by the UI.
-      const result = value as { id?: unknown, presence?: unknown, results?: unknown, quota?: object, image?: string, about?: string, exists?: boolean, group?: object, labels?: object }
+      const result = value as { id?: unknown, presence?: unknown, results?: unknown, quota?: object, invite?: object, image?: string, about?: string, exists?: boolean, group?: object, labels?: object }
       res.json({
         id: typeof result?.id === 'string' && /^[\w@.:-]{1,300}$/.test(result.id) ? result.id : undefined,
         presence: ['online', 'available', 'typing', 'composing'].includes(String(result?.presence)) ? result.presence : undefined,
@@ -295,6 +301,7 @@ export function registerWahaWorkspace (
         group: result?.group,
         labels: result?.labels,
         quota: result?.quota,
+        invite: result?.invite,
         results: Array.isArray(result?.results) ? result.results : undefined
       })
     })().catch((err) => {

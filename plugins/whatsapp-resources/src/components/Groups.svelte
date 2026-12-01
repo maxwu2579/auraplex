@@ -4,6 +4,7 @@
   import whatsapp, { type WhatsappMessageDisplay } from '@hcengineering/whatsapp'
   import { onMount, tick } from 'svelte'
   import { IconAttachment, Label, WorkSurface, languageStore } from '@hcengineering/ui'
+  import WahaInvite from './WahaInvite.svelte'
   import WahaGroupManagement from './WahaGroupManagement.svelte'
   import WahaMessageDetails from './WahaMessageDetails.svelte'
   import WahaMessageTrigger from './WahaMessageTrigger.svelte'
@@ -133,6 +134,17 @@
       <option value=""><Label label={s.AuraplexChooseGroup} /></option>
       {#each groups as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
     </select>
+    {#if standalone && employee === ''}
+      <WahaInvite {engine} on:joined={async (event) => {
+        await loadGroups(false)
+        if (event.detail !== undefined && employee === '' && groups.some((item) => item.id === event.detail)) {
+          cancelCompose()
+          group = event.detail
+          messages = []
+          await loadMessages()
+        }
+      }} />
+    {/if}
     {#if standalone && employee === ''}<WahaGroupManagement {group} on:listChanged={() => loadGroups(false)}
       on:renamed={(event) => {
         const { id, name } = event.detail

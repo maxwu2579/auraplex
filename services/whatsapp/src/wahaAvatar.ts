@@ -15,7 +15,19 @@ export async function avatar (
   }
   const value = (async () => {
     const data = await api.feature<{ url?: string, testPng?: string }>(path)
-    if (mock && typeof data.testPng === 'string' && /^[a-z0-9+/=]{1,2000}$/i.test(data.testPng)) return 'data:image/png;base64,' + data.testPng
+    return await safeAvatar(data, request, mock)
+  })().catch(() => {
+    entries.delete(cacheKey)
+    return undefined
+  })
+  entries.set(cacheKey, { value, expires: Date.now() + 86400000 })
+  return await value
+}
+
+export async function safeAvatar (
+  data: { url?: string, testPng?: string }, request: typeof fetch, mock: boolean
+): Promise<string | undefined> {
+  if (mock && typeof data.testPng === 'string' && /^[a-z0-9+/=]{1,2000}$/i.test(data.testPng)) return 'data:image/png;base64,' + data.testPng
     if (!data.url) return undefined
     const url = new URL(data.url)
     if (url.protocol !== 'https:' || url.username || url.password || url.port ||
@@ -37,10 +49,4 @@ export async function avatar (
       chunks.push(part.value)
     }
     return 'data:' + mime + ';base64,' + Buffer.concat(chunks).toString('base64')
-  })().catch(() => {
-    entries.delete(cacheKey)
-    return undefined
-  })
-  entries.set(cacheKey, { value, expires: Date.now() + 86400000 })
-  return await value
 }
