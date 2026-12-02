@@ -115,7 +115,16 @@ export async function uploadFile (
   const workspace = getCurrentWorkspaceUuid()
 
   const storage = getFileStorage()
-  await storage.uploadFile(token, workspace, uuid, file)
+  // Auraplex: the file store sometimes answers 500 once; retry the same file id twice before giving up.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await storage.uploadFile(token, workspace, uuid, file)
+      break
+    } catch (err) {
+      if (attempt >= 2) throw err
+      await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)))
+    }
+  }
 
   const metadata = (await getFileMetadata(file, uuid)) ?? {}
 
