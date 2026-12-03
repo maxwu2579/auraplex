@@ -115,7 +115,7 @@
           <label>{$t('联系人')}<input maxlength="500" bind:value={contact} /></label>
           <label>{$t('日期')}<input type="date" required bind:value={quoteDate} /></label>
           <label>{$t('有效期（天）')}<input type="number" min="1" max="3650" required bind:value={validDays} /></label>
-          <label>{$t('币种')}<input required maxlength="3" pattern="[A-Za-z]{3}" bind:value={currency} /></label>
+          <label>{$t('币种')}<input required maxlength="3" pattern={'[A-Za-z]{3}'} bind:value={currency} /></label>
           <label>{$t('状态')}<select bind:value={status}><option value="draft">{$t('草稿')}</option>
             <option value="sent">{$t('已发送')}</option></select></label>
         </div>

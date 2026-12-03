@@ -48,7 +48,7 @@
     <div class="fields">
       <label>{$t('参考价')}<input type="number" min="0" max="1000000" step="0.01" required value={amount}
         disabled={saving || done > 0} on:input={(event) => (amount = event.currentTarget.value)} /></label>
-      <label>{$t('币种')}<input minlength="3" maxlength="3" pattern="[A-Za-z]{3}" required bind:value={currency} disabled={saving || done > 0} /></label>
+      <label>{$t('币种')}<input minlength="3" maxlength="3" pattern={'[A-Za-z]{3}'} required bind:value={currency} disabled={saving || done > 0} /></label>
       <label>{$t('参考价年份')}<input type="number" min="1900" max="9999" required bind:value={year} disabled={saving || done > 0} /></label>
     </div>
     {#if done > 0}<p role="status">{$t('已保存 {done} / {total}').replace('{done}', String(done)).replace('{total}', String(items.length))}</p>{/if}
