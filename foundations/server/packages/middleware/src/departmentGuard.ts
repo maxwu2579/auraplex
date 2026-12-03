@@ -1,6 +1,7 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import core, {
   AccountRole,
+  hasAccountRole,
   TxFactory,
   dashboardCards, dashboardLayout, dashboardListDestinations, dashboardScope,
   type DashboardCardId, type DashboardTile,
@@ -69,6 +70,7 @@ import {
 import { ruleDepartments, validRule, type RuleLike } from './ruleShape'
 import { canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPaymentBlocksAction, type OrderLike, type RoleOf } from './orderPolicy'
 import { isOwner, isSystem } from './utils'
+import { materialClass } from './materialRemoval'
 import {
   applicationRelatedClasses,
   approveRequestClass,
@@ -1074,6 +1076,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const cud = tx as TxCUD<Doc>
     if (cud._class === core.class.TxMixin &&
       (cud as TxMixin<Doc, Doc>).mixin === 'departments:mixin:DepartmentAutoMembers') forbidden()
+    if (cud._class === core.class.TxRemoveDoc) await this.checkMaterialRemoval(ctx, cud)
     await this.checkApplicationVisibility(ctx, cud)
     await this.checkApplications(ctx, cud)
     if (cud.objectClass === moduleSettings || cud.objectClass === moduleGrant) {
@@ -1162,6 +1165,23 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const permission = await this.classify(ctx, cud)
     if (permission === undefined) forbidden()
     this.require(ctx, target, permission)
+  }
+
+  private async checkMaterialRemoval (ctx: MeasureContext<SessionData>, tx: TxCUD<Doc>): Promise<void> {
+    if (tx.objectClass !== materialClass) {
+      // Storage deletes by id within a domain, so verify that another class cannot delete a material.
+      const hierarchy = this.context.hierarchy
+      if (typeof hierarchy.findDomain === 'function' && hierarchy.hasClass(materialClass) &&
+        hierarchy.findDomain(tx.objectClass) === hierarchy.findDomain(materialClass) &&
+        await this.findOne(ctx, materialClass, tx.objectId) !== undefined) forbidden()
+      return
+    }
+    const { account } = ctx.contextData
+    if (isOwner(account, ctx) || account.role === AccountRole.Maintainer) return
+    if (!hasAccountRole(account, AccountRole.User) || !this.departments.some((department) =>
+      !department.archived &&
+      (department.members.admin.includes(account.uuid) || department.members.supervisor.includes(account.uuid))
+    )) forbidden()
   }
 
   private require (

@@ -18,9 +18,9 @@
 <script lang="ts">
   import { chinese, t } from '../trStore'
   import attachment, { type Photo } from '@hcengineering/attachment'
-  import core, { generateId, isOwnerOrMaintainer } from '@hcengineering/core'
+  import core, { AccountRole, generateId, getCurrentAccount, hasAccountRole, isOwnerOrMaintainer, type Class, type Doc, type Ref } from '@hcengineering/core'
   import { type IntlString } from '@hcengineering/platform'
-  import { createQuery, getBlobRef, getClient, uploadFile } from '@hcengineering/presentation'
+  import { createQuery, departmentModuleLevel, getBlobRef, getClient, uploadFile } from '@hcengineering/presentation'
   import { Label } from '@hcengineering/ui'
   import materials, {
     formatQuantity,
@@ -36,6 +36,7 @@
   import LowStockSettingsDialog from './LowStockSettingsDialog.svelte'
   import { createWorkbook, datedFilename, downloadWorkbook, formatDateTime } from '../xlsx'
   import { recordExport } from '../audit'
+  import { bomProductCounts, deleteMaterials, type DeletionResult } from '../materialDeletion'
 
   type Draft = Pick<
   Material,
@@ -58,6 +59,96 @@
   const client = getClient()
   const query = createQuery()
   const photoQuery = createQuery()
+  const account = getCurrentAccount()
+  const companyManager = account.role === AccountRole.Owner || account.role === AccountRole.Maintainer
+  const departmentClass = 'hr:class:Department' as Ref<Class<Doc & {
+    'departments:mixin:DepartmentAccess'?: { archived?: boolean, administrators?: string[], supervisors?: string[] }
+  }>>
+  let departmentManager = false
+  if (!companyManager && hasAccountRole(account, AccountRole.User) && client.getHierarchy().hasClass(departmentClass)) {
+    createQuery().query(departmentClass, {}, (docs) => {
+      departmentManager = docs.some((doc) => {
+        const access = doc['departments:mixin:DepartmentAccess']
+        return access?.archived !== true &&
+          (access?.administrators?.includes(account.uuid) === true || access?.supervisors?.includes(account.uuid) === true)
+      })
+    })
+  }
+  $: mayDelete = (companyManager || departmentManager) && $departmentModuleLevel('materials') === 'edit'
+
+  let checked = new Set<Ref<Material>>()
+  let selectedRows: Material[] = []
+  let allChecked = false
+  let selectAll: HTMLInputElement | undefined
+  let preparingDeletion = false
+  let deleting = false
+  let deletionLoadFailed = false
+  let deletion: { items: Material[], blocked: Set<Ref<Material>>, references: Map<string, number> } | undefined
+  let deletionResult: DeletionResult<Material> | undefined
+  let deletedCount = 0
+  let deletable: Material[] = []
+  let skipped: Material[] = []
+  $: selectedRows = filtered.filter((item) => checked.has(item._id))
+  $: allChecked = filtered.length > 0 && selectedRows.length === filtered.length
+  $: if (selectAll !== undefined) selectAll.indeterminate = selectedRows.length > 0 && !allChecked
+  $: deletable = deletion?.items.filter((item) => !deletion?.blocked.has(item._id)) ?? []
+  $: skipped = deletionResult?.skipped ?? deletion?.items.filter((item) => deletion?.blocked.has(item._id)) ?? []
+
+  function setChecked (items: Material[], value: boolean): void {
+    const next = new Set(checked)
+    for (const item of items) {
+      if (value) next.add(item._id)
+      else next.delete(item._id)
+    }
+    checked = next
+  }
+
+  async function prepareDeletion (items: Material[]): Promise<void> {
+    if (!mayDelete || preparingDeletion || deletion !== undefined || items.length === 0) return
+    preparingDeletion = true
+    deletionLoadFailed = false
+    try {
+      const [movements, lines] = await Promise.all([
+        client.findAll(materials.class.StockMovement, { attachedTo: { $in: items.map((item) => item._id) } }, {
+          projection: { attachedTo: 1 }
+        }),
+        client.findAll(materials.class.BomLine, { code: { $in: [...new Set(items.map((item) => normalizeCode(item.code)))] } }, {
+          projection: { attachedTo: 1, code: 1, codeProblem: 1 }
+        })
+      ])
+      const blocked = new Set(movements.map((movement) => movement.attachedTo))
+      for (const item of items) {
+        if ((item.movements ?? 0) > 0) blocked.add(item._id)
+      }
+      deletedCount = 0
+      deletionResult = undefined
+      deletion = { items, blocked, references: bomProductCounts(lines) }
+    } catch {
+      deletionLoadFailed = true
+    } finally {
+      preparingDeletion = false
+    }
+  }
+
+  async function confirmDeletion (): Promise<void> {
+    const plan = deletion
+    if (plan === undefined || !mayDelete || deleting || deletionResult !== undefined || deletable.length === 0) return
+    deleting = true
+    try {
+      deletionResult = await deleteMaterials(plan.items, (item) => plan.blocked.has(item._id), async (item) => {
+        const ops = client.apply('materials-stock')
+        ops.match(materials.class.Material, { _id: item._id, code: item.code })
+        // The server removes the material's photos through the existing collection cascade.
+        await ops.remove(item)
+        if (!(await ops.commit()).result) throw new Error('Material changed')
+        setChecked([item], false)
+        deletedCount++
+      })
+      if (deletionResult.failed === undefined) setChecked(deletionResult.skipped, false)
+    } finally {
+      deleting = false
+    }
+  }
   let all: Material[] = []
   let photos: Photo[] = []
   let search = ''
@@ -347,7 +438,7 @@
     error = undefined
     try {
       const { uuid, metadata } = await uploadFile(file)
-      const ops = client.apply('materials-photo')
+      const ops = client.apply('materials-stock')
       ops.match(materials.class.Material, { _id: item._id })
       await ops.addCollection(attachment.class.Photo, item.space, item._id, item._class, 'photos', {
         name: file.name,
@@ -372,6 +463,11 @@
   <header>
     <h1><Label label={materials.string.Directory} /></h1>
     <div class="header-actions">
+      {#if mayDelete}
+        <button disabled={selectedRows.length === 0 || preparingDeletion} on:click={() => prepareDeletion(selectedRows)}>
+          {$t('删除所选')}
+        </button>
+      {/if}
       {#if isOwnerOrMaintainer()}
         <button on:click={() => (importing = true)}><Label label={materials.string.PageImportExcel} /></button>
         <button on:click={() => (editingRecipients = true)}><Label label={materials.string.PageRecipients} /></button>
@@ -408,10 +504,18 @@
       >
     {/if}
   </div>
+  {#if deletionLoadFailed}<p class="error" role="alert">{$t('无法读取删除检查结果，请重试')}</p>{/if}
   <div class="table-wrap work-panel">
     <table>
       <thead>
         <tr>
+          {#if mayDelete}
+            <th>
+              <input type="checkbox" bind:this={selectAll} checked={allChecked} disabled={filtered.length === 0}
+                aria-label={$t('全选当前筛选结果')} title={$t('全选当前筛选结果')}
+                on:change={(event) => setChecked(filtered, event.currentTarget.checked)} />
+            </th>
+          {/if}
           <th
             ><button
               class="sort"
@@ -467,7 +571,16 @@
       </thead>
       <tbody>
         {#each filtered as item (item._id)}
+          {@const hasMovements = (item.movements ?? 0) > 0}
           <tr>
+            {#if mayDelete}
+              <td>
+                <input type="checkbox" checked={checked.has(item._id)} disabled={hasMovements}
+                  aria-label={($t('选择物料 {code}')).replace('{code}', () => item.code)}
+                  title={hasMovements ? $t('有库存记录，不能删除') : undefined}
+                  on:change={(event) => setChecked([item], event.currentTarget.checked)} />
+              </td>
+            {/if}
             <td class="name" title={item.code}>{item.code}</td>
             <td class="name" title={item.name}>{item.name}</td>
             <td class="number" class:low={isLowStock(item)}>
@@ -500,16 +613,72 @@
                     edit(item)
                   }}><Label label={materials.string.Edit} /></button
                 >
+                {#if mayDelete}
+                  <button disabled={hasMovements || preparingDeletion}
+                    title={hasMovements ? $t('有库存记录，不能删除') : undefined}
+                    on:click={() => prepareDeletion([item])}>{$t('删除')}</button>
+                  {#if hasMovements}<span class="delete-reason">{$t('有库存记录，不能删除')}</span>{/if}
+                {/if}
               </div></td
             >
           </tr>
         {:else}
-          <tr><td colspan="9" class="empty"><Label label={all.length === 0 ? materials.string.EmptyDirectory : materials.string.NoResults} /></td></tr>
+          <tr><td colspan={mayDelete ? 10 : 9} class="empty"><Label label={all.length === 0 ? materials.string.EmptyDirectory : materials.string.NoResults} /></td></tr>
         {/each}
       </tbody>
     </table>
   </div>
 </div>
+{#if deletion !== undefined}
+  <div class="overlay" role="presentation">
+    <section class="editor work-panel" role="dialog" aria-modal="true" aria-labelledby="materials-delete-title">
+      <h2 id="materials-delete-title">{$t('删除 {count} 个物料').replace('{count}', String(deletable.length))}</h2>
+      {#if deletable.length > 0}
+        <ul>
+          {#each deletable.slice(0, 10) as item (item._id)}
+            <li>{item.code} · {item.name}</li>
+          {/each}
+        </ul>
+        {#if deletable.length > 10}<p>{$t('等 {count} 个').replace('{count}', String(deletable.length))}</p>{/if}
+        {#if deletion.references.size > 0}
+          <div class="bom-warnings">
+            {#each deletable as item (item._id)}
+              {@const references = deletion.references.get(normalizeCode(item.code)) ?? 0}
+              {#if references > 0}
+                <div>{item.code} · {$t('有 {count} 个产品用到它').replace('{count}', String(references))}</div>
+              {/if}
+            {/each}
+          </div>
+        {/if}
+        <p>{$t('删除后无法恢复，照片一起删除')}</p>
+      {/if}
+      {#if skipped.length > 0}
+        <p>{$t('跳过以下物料：有库存记录，不能删除')}</p>
+        <ul class="skipped-materials">
+          {#each skipped as item (item._id)}
+            <li>{item.code} · {item.name}</li>
+          {/each}
+        </ul>
+      {/if}
+      {#if deleting || deletionResult !== undefined}
+        <p role="status">{$t('已删除 {done} / {total}').replace('{done}', String(deletedCount)).replace('{total}', String(deletable.length))}</p>
+      {/if}
+      {#if deletionResult?.failed !== undefined}
+        <p class="error" role="alert">
+          {deletionResult.failed.code} · {deletionResult.failed.name} · {$t('删除失败，已停止。关闭窗口后可重试。')}
+        </p>
+      {/if}
+      <div class="actions">
+        <button disabled={deleting} on:click={() => (deletion = undefined)}>
+          {$t(deletionResult !== undefined || deletable.length === 0 ? '关闭' : '取消')}
+        </button>
+        {#if deletionResult === undefined && deletable.length > 0}
+          <button class="primary" disabled={deleting || !mayDelete} on:click={confirmDeletion}>{$t('确认删除')}</button>
+        {/if}
+      </div>
+    </section>
+  </div>
+{/if}
 {#if importing}<ImportDialog on:close={() => (importing = false)} />{/if}
 {#if editingRecipients}<LowStockSettingsDialog on:close={() => (editingRecipients = false)} />{/if}
 {#if stockTarget !== undefined}
@@ -766,6 +935,18 @@
   .row-actions button {
     padding: 0.3rem 0.55rem;
     font-size: 0.82rem;
+  }
+  .delete-reason {
+    align-self: center;
+    color: var(--theme-caption-color);
+    font-size: 0.78rem;
+    max-width: 8rem;
+    white-space: normal;
+  }
+  .bom-warnings,
+  .skipped-materials {
+    max-height: 9rem;
+    overflow: auto;
   }
   .photo {
     position: relative;

@@ -22,7 +22,7 @@ export async function saveImportedPhoto (
   bytes.set(image.bytes)
   const file = new File([bytes.buffer], image.name, { type: image.type })
   const { uuid, metadata } = await uploadWithRetry(file)
-  const ops = client.apply('materials-photo')
+  const ops = client.apply('materials-stock')
   ops.match(materials.class.Material, { _id: material })
   ops.notMatch(attachment.class.Photo, query)
   await ops.addCollection(attachment.class.Photo, core.space.Workspace, material, materials.class.Material, 'photos', {
