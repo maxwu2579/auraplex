@@ -22,6 +22,8 @@ import {
   Model,
   Prop,
   TypeNumber,
+  TypeRef,
+  TypeRecord,
   TypeBoolean,
   TypeString,
   TypeTimestamp,
@@ -36,6 +38,7 @@ import materials, {
   materialsId,
   type Material,
   type MovementKind,
+  type PurchaseOrder,
   type StockMovement,
   type Product,
   type BomLine,
@@ -83,6 +86,7 @@ export class TStockMovement extends TAttachedDoc implements StockMovement {
   @Prop(TypeNumber(), materials.string.Change) delta!: number
   @Prop(TypeNumber(), materials.string.Balance) balance!: number
   @Prop(TypeString(), materials.string.Purpose) purpose?: string
+  @Prop(TypeRef(materials.class.PurchaseOrder), materials.string.PurchaseOrders) purchaseOrder?: StockMovement['purchaseOrder']
   @Prop(TypeString(), materials.string.Reason) reason?: string
 }
 @Model(materials.class.Product, core.class.Doc, DOMAIN_MATERIALS)
@@ -109,8 +113,23 @@ export class TBomLine extends TAttachedDoc implements BomLine {
   @Prop(TypeString(), materials.string.BomSource) sourceSheet!: string
   @Prop(TypeNumber(), materials.string.BomSource) sourceRow!: number
 }
+@Model(materials.class.PurchaseOrder, core.class.Doc, DOMAIN_MATERIALS)
+@UX(materials.string.PurchaseOrders, materials.icon.Materials, undefined, 'number')
+export class TPurchaseOrder extends TDoc implements PurchaseOrder {
+  @Prop(TypeString(), materials.string.Code) number!: string
+  @Prop(TypeString(), materials.string.Code) @Index(IndexKind.Indexed) normalizedNumber!: string
+  @Prop(TypeString(), materials.string.Name) supplier!: string
+  @Prop(TypeString(), materials.string.Time) orderDate!: string
+  @Prop(TypeString(), materials.string.Notes) notes!: string
+  @Prop(ArrOf(TypeRecord()), materials.string.PageLines) lines!: PurchaseOrder['lines']
+  @Prop(TypeString(), materials.string.PageStatus) status!: PurchaseOrder['status']
+  @Prop(ArrOf(TypeRecord()), materials.string.History) history!: PurchaseOrder['history']
+  @Prop(TypeTimestamp(), materials.string.Time) receivedOn?: number
+  @Prop(TypeNumber(), materials.string.UpdatedOn) revision!: number
+  @Prop(Collection(attachment.class.Photo), materials.string.Photos) photos?: number
+}
 export function createModel (builder: Builder): void {
-  builder.createModel(TMaterial, TStockMovement, TProduct, TBomLine, TLowStockSettings)
+  builder.createModel(TMaterial, TStockMovement, TProduct, TBomLine, TLowStockSettings, TPurchaseOrder)
   builder.mixin(materials.class.Material, core.class.Class, view.mixin.ObjectPanel, {
     component: materials.component.MaterialPanel
   })
@@ -141,6 +160,12 @@ export function createModel (builder: Builder): void {
             label: materials.string.Shortages,
             icon: materials.icon.Materials,
             component: materials.component.Shortages
+          },
+          {
+            id: 'purchase-orders',
+            label: materials.string.PurchaseOrders,
+            icon: materials.icon.Materials,
+            component: materials.component.PurchaseOrders
           }
         ],
         spaces: []

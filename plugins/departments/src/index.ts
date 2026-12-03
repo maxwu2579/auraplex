@@ -132,7 +132,7 @@ export const defaultOrderStages: OrderFlowStage[] = [
   { id: 'training', name: '去客户工厂教', steps: [] }
 ]
 
-export type AuditKind = 'login' | 'view' | 'export' | 'search' | 'alert' | 'whatsapp'
+export type AuditKind = 'delete' | 'login' | 'view' | 'export' | 'search' | 'alert' | 'whatsapp'
 
 /**
  * Things Huly's change log does not keep: logins, pages opened, exports, and anomaly alerts.

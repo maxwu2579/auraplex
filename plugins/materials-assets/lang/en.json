@@ -1,5 +1,6 @@
 {
   "string": {
+    "PurchaseOrders": "Purchase orders",
     "Materials": "Materials",
     "Directory": "Material directory",
     "Create": "New material",

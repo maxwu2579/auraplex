@@ -17,7 +17,7 @@
 <script lang="ts">
   import { getName } from '@hcengineering/contact'
   import { getPersonByPersonId } from '@hcengineering/contact-resources'
-  import { SortingOrder } from '@hcengineering/core'
+  import { SortingOrder, type Ref } from '@hcengineering/core'
   import { type IntlString } from '@hcengineering/platform'
   import { createQuery, getClient } from '@hcengineering/presentation'
   import { Label } from '@hcengineering/ui'
@@ -25,9 +25,11 @@
     formatQuantity,
     type Material,
     type MovementKind,
-    type StockMovement
+    type StockMovement,
+    type PurchaseOrder
   } from '@hcengineering/materials'
   import { createEventDispatcher } from 'svelte'
+  import PurchaseEditor from './PurchaseEditor.svelte'
 
   export let material: Material
 
@@ -42,6 +44,7 @@
   const query = createQuery()
   let movements: StockMovement[] = []
   let loaded = false
+  let purchaseId: Ref<PurchaseOrder> | undefined
   let people: Record<string, string> = {}
 
   $: query.query(
@@ -101,7 +104,11 @@
                 {movement.delta > 0 ? '+' : ''}{formatQuantity(movement.delta)}
               </td>
               <td class="number">{formatQuantity(movement.balance)}</td>
-              <td class="text">{movement.reason ?? movement.purpose ?? ''}</td>
+              <td class="text">
+                {#if movement.purchaseOrder !== undefined}
+                  <button on:click={() => (purchaseId = movement.purchaseOrder)}>{movement.purpose ?? movement.purchaseOrder}</button>
+                {:else}{movement.reason ?? movement.purpose ?? ''}{/if}
+              </td>
               <td>{people[movement.createdBy ?? movement.modifiedBy] ?? ''}</td>
             </tr>
           {:else}
@@ -116,6 +123,8 @@
     </div>
   </section>
 </div>
+
+{#if purchaseId !== undefined}<PurchaseEditor orderId={purchaseId} on:close={() => (purchaseId = undefined)} />{/if}
 
 <style>
   .overlay {

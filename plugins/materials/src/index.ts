@@ -16,6 +16,8 @@
 import type { AccountUuid, AttachedDoc, Class, Doc, Ref } from '@hcengineering/core'
 import { plugin, type Asset, type IntlString, type Plugin } from '@hcengineering/platform'
 import type { AnyComponent } from '@hcengineering/ui'
+import type { PurchaseOrder } from './purchasing'
+export * from './purchasing'
 
 export const materialsId = 'materials' as Plugin
 export interface LowStockSettings extends Doc {
@@ -79,6 +81,7 @@ export interface StockMovement extends AttachedDoc<Material> {
   balance: number
   /** Purpose or document number, optional. */
   purpose?: string
+  purchaseOrder?: Ref<PurchaseOrder>
   /** Why an adjustment was made; required for adjust. */
   reason?: string
 }
@@ -158,6 +161,7 @@ export default plugin(materialsId, {
     LowStockSettings: '' as Ref<Class<LowStockSettings>>,
     StockMovement: '' as Ref<Class<StockMovement>>,
     Product: '' as Ref<Class<Product>>,
+    PurchaseOrder: '' as Ref<Class<PurchaseOrder>>,
     BomLine: '' as Ref<Class<BomLine>>
   },
   app: { Materials: '' as Ref<Doc> },
@@ -166,6 +170,7 @@ export default plugin(materialsId, {
   component: {
     Directory: '' as AnyComponent,
     Products: '' as AnyComponent,
+    PurchaseOrders: '' as AnyComponent,
     Shortages: '' as AnyComponent,
     MaterialPanel: '' as AnyComponent
   },
@@ -234,6 +239,7 @@ export default plugin(materialsId, {
     PageSkipped: '' as IntlString,
 
     Materials: '' as IntlString,
+    PurchaseOrders: '' as IntlString,
     Products: '' as IntlString,
     Shortages: '' as IntlString,
     BomLines: '' as IntlString,

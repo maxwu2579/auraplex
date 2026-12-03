@@ -1658,7 +1658,7 @@ abstract class PostgresAdapterBase implements DbAdapter {
     })
   }
 
-  upload (ctx: MeasureContext, domain: Domain, docs: Doc[], handleConflicts: boolean = true): Promise<void> {
+  upload (ctx: MeasureContext, domain: Domain, docs: Doc[], handleConflicts: boolean = true, transaction?: DBClient): Promise<void> {
     return ctx.with('upload', { domain }, async (ctx) => {
       const schemaFields = getSchemaAndFields(domain)
       const filedsWithData = [...schemaFields.fields, 'data']
@@ -1694,7 +1694,8 @@ abstract class PostgresAdapterBase implements DbAdapter {
           const query = `INSERT INTO ${tdomain} ("workspaceId", ${insertStr}) VALUES ${vals} ${
             handleConflicts ? `ON CONFLICT ("workspaceId", _id) DO UPDATE SET ${onConflictStr}` : ''
           };`
-          await this.mgr.retry(ctx.id, this.mgrId, async (client) => await client.execute(query, values.getValues()))
+          if (transaction !== undefined) await transaction.execute(query, values.getValues())
+          else await this.mgr.retry(ctx.id, this.mgrId, async (client) => await client.execute(query, values.getValues()))
         }
       } catch (err: any) {
         ctx.error('failed to upload', { err })
@@ -1703,7 +1704,7 @@ abstract class PostgresAdapterBase implements DbAdapter {
     })
   }
 
-  async clean (ctx: MeasureContext, domain: Domain, docs: Ref<Doc>[]): Promise<void> {
+  async clean (ctx: MeasureContext, domain: Domain, docs: Ref<Doc>[], transaction?: DBClient): Promise<void> {
     const tdomain = translateDomain(domain)
     const batchSize = 2500
     const query = `DELETE FROM ${tdomain} WHERE "workspaceId" = $1 AND _id = ANY($2::text[])`
@@ -1712,6 +1713,7 @@ abstract class PostgresAdapterBase implements DbAdapter {
       const part = docs.slice(i, i + batchSize)
       await ctx.with('clean', {}, () => {
         const params = [this.workspaceId, part]
+        if (transaction !== undefined) return transaction.execute(query, params)
         return this.mgr.retry(ctx.id, this.mgrId, (client) => client.execute(query, params))
       })
     }
@@ -1861,6 +1863,18 @@ export class PostgresAdapter extends PostgresAdapterBase {
   }
 
   async tx (ctx: MeasureContext, ...txes: Tx[]): Promise<TxResult[]> {
+    // Keep a purchase receipt's ledger entries and stock/order updates in one database transaction.
+    if (txes.length > 1 && txes.some((tx) => (tx as TxCUD<Doc>).objectClass === 'materials:class:PurchaseOrder')) {
+      let result: TxResult[] = []
+      await this.mgr.write(ctx.id, this.mgrId, async (client: DBClient) => {
+        result = await this.writeTransactions(ctx, txes, client)
+      })
+      return result
+    }
+    return await this.writeTransactions(ctx, txes)
+  }
+
+  private async writeTransactions (ctx: MeasureContext, txes: Tx[], transaction?: DBClient): Promise<TxResult[]> {
     const result: TxResult[] = []
 
     const h = this.hierarchy
@@ -1880,14 +1894,15 @@ export class PostgresAdapter extends PostgresAdapterBase {
 
       const domainFields = getSchemaAndFields(domain)
       if (ops.add.length > 0) {
-        const res = await this.insert(ctx, domain, ops.add)
-        if (Object.keys(res).length > 0) {
-          result.push(res)
+        if (transaction !== undefined) await this.upload(ctx, domain, ops.add, false, transaction)
+        else {
+          const res = await this.insert(ctx, domain, ops.add)
+          if (Object.keys(res).length > 0) result.push(res)
         }
       }
 
       if (ops.updates.length > 0) {
-        const res = await this.txUpdateDoc(ctx, domain, ops.updates, domainFields)
+        const res = await this.txUpdateDoc(ctx, domain, ops.updates, domainFields, transaction)
         for (const r of res) {
           if (Object.keys(r).length > 0) {
             result.push(r)
@@ -1896,6 +1911,7 @@ export class PostgresAdapter extends PostgresAdapterBase {
       }
       // TODO: Optimize mixins
       for (const mix of ops.mixins) {
+        if (transaction !== undefined) throw new Error('Purchase transactions cannot contain mixins')
         const res = await this.txMixin(ctx, mix, domainFields)
         if (Object.keys(res).length > 0) {
           result.push(res)
@@ -1905,7 +1921,8 @@ export class PostgresAdapter extends PostgresAdapterBase {
         await this.clean(
           ctx,
           domain,
-          ops.removes.map((it) => it.objectId)
+          ops.removes.map((it) => it.objectId),
+          transaction
         )
       }
     }
@@ -1917,7 +1934,8 @@ export class PostgresAdapter extends PostgresAdapterBase {
     ctx: MeasureContext,
     domain: Domain,
     txes: TxUpdateDoc<Doc>[],
-    schemaFields: SchemaAndFields
+    schemaFields: SchemaAndFields,
+    transaction?: DBClient
   ): Promise<TxResult[]> {
     const byOperator = groupByArray(txes, (it) => isOperator(it.operations))
 
@@ -1927,6 +1945,7 @@ export class PostgresAdapter extends PostgresAdapterBase {
     const result: TxResult[] = []
     const tdomain = translateDomain(domain)
     for (const tx of withOperator ?? []) {
+      if (transaction !== undefined) throw new Error('Purchase transactions cannot contain update operators')
       let doc: Doc | undefined
       const ops: any = { '%hash%': this.curHash(), ...tx.operations }
       result.push(
@@ -1970,7 +1989,7 @@ export class PostgresAdapter extends PostgresAdapterBase {
       )
     }
     if ((withoutOperator ?? [])?.length > 0) {
-      result.push(...(await this.updateDoc(ctx, domain, withoutOperator ?? [], schemaFields)))
+      result.push(...(await this.updateDoc(ctx, domain, withoutOperator ?? [], schemaFields, transaction)))
     }
     return result
   }
@@ -1979,7 +1998,8 @@ export class PostgresAdapter extends PostgresAdapterBase {
     ctx: MeasureContext,
     domain: Domain,
     txes: TxUpdateDoc<T>[],
-    schemaFields: SchemaAndFields
+    schemaFields: SchemaAndFields,
+    transaction?: DBClient
   ): Promise<TxResult[]> {
     return ctx.with('update jsonb_set', {}, async (_ctx) => {
       const operations: {
@@ -2047,22 +2067,28 @@ export class PostgresAdapter extends PostgresAdapterBase {
             FROM (values ${indexes.join(',')}) AS update_data(__id, ${part[0].fields.map((it) => `"_${it}"`).join(',')})
             WHERE "workspaceId" = $1::uuid AND "_id" = update_data.__id`
 
-            await this.mgr.retry(ctx.id, this.mgrId, (client) =>
-              _ctx.with('bulk-update', {}, () => client.execute(op, data))
-            )
+            const execute = async (client: DBClient): Promise<DBResult> =>
+              await _ctx.with('bulk-update', {}, () => client.execute(op, data))
+            if (transaction !== undefined) {
+              const updated = await execute(transaction)
+              if (updated.count !== part.length) throw new Error('A document changed during the purchase transaction')
+            } else await this.mgr.retry(ctx.id, this.mgrId, execute)
           }
         }
         const toRetrieve = operations.filter((it) => it.retrieve)
         if (toRetrieve.length > 0) {
-          await this.mgr.retry(ctx.id, this.mgrId, async (client) => {
+          const retrieve = async (client: DBClient): Promise<void> => {
             for (const op of toRetrieve) {
               const object = await this.findDoc(_ctx, client, op.objectClass, op.objectId)
               result.push({ object })
             }
-          })
+          }
+          if (transaction !== undefined) await retrieve(transaction)
+          else await this.mgr.retry(ctx.id, this.mgrId, retrieve)
         }
       } catch (err: any) {
         ctx.error('failed to update docs', { err })
+        if (transaction !== undefined) throw err
       }
       return result
     })

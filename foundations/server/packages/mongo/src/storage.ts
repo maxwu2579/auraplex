@@ -79,6 +79,7 @@ import {
   type AbstractCursor,
   type AnyBulkWriteOperation,
   type Collection,
+  type ClientSession,
   type Db,
   type Document,
   type Filter,
@@ -1252,6 +1253,15 @@ class MongoAdapter extends MongoAdapterBase {
   }
 
   async tx (ctx: MeasureContext, ...txes: Tx[]): Promise<TxResult[]> {
+    if (txes.length > 1 && txes.some((tx) => (tx as TxCUD<Doc>).objectClass === 'materials:class:PurchaseOrder')) {
+      const client = await this.client.getClient()
+      return await client.withSession(async (session) =>
+        await session.withTransaction(async () => await this.writeTransactions(ctx, txes, session)))
+    }
+    return await this.writeTransactions(ctx, txes)
+  }
+
+  private async writeTransactions (ctx: MeasureContext, txes: Tx[], session?: ClientSession): Promise<TxResult[]> {
     const result: TxResult[] = []
 
     const h = this.hierarchy
@@ -1326,18 +1336,19 @@ class MongoAdapter extends MongoAdapterBase {
         }
         const coll = this.db.collection<Doc>(domain)
 
-        promises.push(
-          addOperation(ctx, 'bulk-write', { domain, operations: ops.length }, (ctx) =>
+        const write = addOperation(ctx, 'bulk-write', { domain, operations: ops.length }, (ctx) =>
             ctx.with(
               'bulk-write',
               { domain },
               async () => {
                 try {
-                  await coll.bulkWrite(ops, {
-                    ordered: false
-                  })
+                  const written = await coll.bulkWrite(ops, { ordered: session !== undefined, session })
+                  if (session !== undefined && written.matchedCount < domainBulk.update.size) {
+                    throw new Error('A document changed during the purchase transaction')
+                  }
                 } catch (err: any) {
                   ctx.error('failed to perform bulk write', { error: err, txes: cutObjectArray(ops) })
+                  if (session !== undefined) throw err
                 }
               },
               {
@@ -1346,7 +1357,8 @@ class MongoAdapter extends MongoAdapterBase {
               }
             )
           )
-        )
+        if (session !== undefined) await write
+        else promises.push(write)
       }
       if (domainBulk.findUpdate.size > 0) {
         if (promises.length > 0) {
@@ -1364,7 +1376,7 @@ class MongoAdapter extends MongoAdapterBase {
               ctx,
               'find-result',
               {},
-              (ctx) => coll.find({ _id: { $in: Array.from(domainBulk.findUpdate) } }).toArray(),
+              (ctx) => coll.find({ _id: { $in: Array.from(domainBulk.findUpdate) } }, { session }).toArray(),
               { domain, _ids: domainBulk.findUpdate.size, queueTime: stTime - st }
             )
             result.push(...docs)
@@ -1378,6 +1390,7 @@ class MongoAdapter extends MongoAdapterBase {
       }
 
       if (domainBulk.raw.length > 0) {
+        if (session !== undefined) throw new Error('Purchase transactions cannot contain raw operations')
         if (promises.length > 0) {
           await Promise.all(promises)
           promises = []

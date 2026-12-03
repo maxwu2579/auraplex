@@ -1,5 +1,6 @@
 {
   "string": {
+    "PurchaseOrders": "采购单",
     "Materials": "物料",
     "Directory": "物料目录",
     "Create": "新建物料",
