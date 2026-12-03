@@ -31,6 +31,7 @@
   } from '@hcengineering/materials'
   import ImportDialog from './ImportDialog.svelte'
   import HistoryDialog from './HistoryDialog.svelte'
+  import PurchaseTrendDialog from './PurchaseTrendDialog.svelte'
   import PhotoDialog from './PhotoDialog.svelte'
   import StockDialog from './StockDialog.svelte'
   import LowStockSettingsDialog from './LowStockSettingsDialog.svelte'
@@ -182,6 +183,7 @@
   let ascending = true
   let stockTarget: { material: Material, kind: Exclude<MovementKind, 'opening'> } | undefined
   let historyTarget: Material | undefined
+  let trendTarget: Material | undefined
   let photoTarget: Material | undefined
 
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
@@ -608,6 +610,7 @@
                   ><Label label={materials.string.Adjust} /></button
                 >
                 <button on:click={() => (historyTarget = item)}><Label label={materials.string.History} /></button>
+                <button on:click={() => (trendTarget = item)} aria-label={$t('采购趋势')} title={$t('趋势')}>📈</button>
                 <button
                   on:click={() => {
                     edit(item)
@@ -686,6 +689,9 @@
 {/if}
 {#if photoTarget !== undefined}
   <PhotoDialog material={photoTarget} on:close={() => (photoTarget = undefined)} />
+{/if}
+{#if trendTarget !== undefined}
+  <PurchaseTrendDialog material={trendTarget} on:close={() => (trendTarget = undefined)} />
 {/if}
 {#if historyTarget !== undefined}
   <HistoryDialog material={historyTarget} on:close={() => (historyTarget = undefined)} />

@@ -3,6 +3,17 @@
 
 export const en: Record<string, string> = {
   是: 'Yes',
+  趋势: 'Trend',
+  采购趋势: 'Purchase trend',
+  月份范围: 'Month range',
+  '最近 12 个月': 'Last 12 months',
+  '最近 24 个月': 'Last 24 months',
+  月份: 'Month',
+  采购数量: 'Quantity purchased',
+  采购次数: 'Purchase orders',
+  平均单价: 'Average unit price',
+  显示平均单价: 'Show average unit price',
+  还没有采购记录: 'No purchase history yet',
   请先保存采购单的改动: 'Save changes to the purchase order first.',
   "采购单": 'Purchase orders',
   "新建采购单": 'New purchase order',

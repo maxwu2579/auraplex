@@ -18,6 +18,7 @@ import { plugin, type Asset, type IntlString, type Plugin } from '@hcengineering
 import type { AnyComponent } from '@hcengineering/ui'
 import type { PurchaseOrder } from './purchasing'
 export * from './purchasing'
+export { purchaseTrend, type PurchaseMonth, type TrendRange } from './purchaseTrend'
 
 export const materialsId = 'materials' as Plugin
 export interface LowStockSettings extends Doc {
