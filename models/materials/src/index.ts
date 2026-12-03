@@ -39,6 +39,7 @@ import materials, {
   type Material,
   type MovementKind,
   type PurchaseOrder,
+  type Quotation,
   type StockMovement,
   type Product,
   type BomLine,
@@ -74,6 +75,11 @@ export class TMaterial extends TDoc implements Material {
   @Prop(TypeTimestamp(), materials.string.LastMovement) lastMovementOn?: number
   @Prop(TypeTimestamp(), materials.string.LastImported) lastImportedOn?: number
   @Prop(Collection(materials.class.StockMovement), materials.string.Movements) movements?: number
+  @Prop(TypeNumber(), materials.string.ReferencePrice) referencePrice?: number
+  @Prop(TypeString(), materials.string.ReferencePrice) referenceCurrency?: string
+  @Prop(TypeNumber(), materials.string.ReferencePrice) referenceYear?: number
+  @Prop(TypeNumber(), materials.string.UpdatedOn) referenceRevision?: number
+  @Prop(ArrOf(TypeRecord()), materials.string.History) referencePriceHistory?: Material['referencePriceHistory']
 }
 
 @Model(materials.class.StockMovement, core.class.AttachedDoc, DOMAIN_MATERIALS)
@@ -128,8 +134,26 @@ export class TPurchaseOrder extends TDoc implements PurchaseOrder {
   @Prop(TypeNumber(), materials.string.UpdatedOn) revision!: number
   @Prop(Collection(attachment.class.Photo), materials.string.Photos) photos?: number
 }
+@Model(materials.class.Quotation, core.class.Doc, DOMAIN_MATERIALS)
+@UX(materials.string.Quotations, materials.icon.Materials, undefined, 'number')
+export class TQuotation extends TDoc implements Quotation {
+  @Prop(TypeString(), materials.string.Code) @Index(IndexKind.Indexed) number!: string
+  @Prop(TypeNumber(), materials.string.Time) @Index(IndexKind.Indexed) year!: number
+  @Prop(TypeNumber(), materials.string.Code) sequence!: number
+  @Prop(TypeString(), materials.string.Name) customer!: string
+  @Prop(TypeString(), materials.string.Name) contact!: string
+  @Prop(TypeString(), materials.string.Time) quoteDate!: string
+  @Prop(TypeNumber(), materials.string.Time) validDays!: number
+  @Prop(TypeString(), materials.string.Notes) notes!: string
+  @Prop(TypeString(), materials.string.ReferencePrice) currency!: string
+  @Prop(ArrOf(TypeRecord()), materials.string.PageLines) lines!: Quotation['lines']
+  @Prop(TypeRecord(), materials.string.ReferencePrice) discount?: Quotation['discount']
+  @Prop(TypeString(), materials.string.PageStatus) status!: Quotation['status']
+  @Prop(TypeAccountUuid(), materials.string.By) author!: Quotation['author']
+  @Prop(TypeNumber(), materials.string.UpdatedOn) revision!: number
+}
 export function createModel (builder: Builder): void {
-  builder.createModel(TMaterial, TStockMovement, TProduct, TBomLine, TLowStockSettings, TPurchaseOrder)
+  builder.createModel(TMaterial, TStockMovement, TProduct, TBomLine, TLowStockSettings, TPurchaseOrder, TQuotation)
   builder.mixin(materials.class.Material, core.class.Class, view.mixin.ObjectPanel, {
     component: materials.component.MaterialPanel
   })
@@ -166,6 +190,12 @@ export function createModel (builder: Builder): void {
             label: materials.string.PurchaseOrders,
             icon: materials.icon.Materials,
             component: materials.component.PurchaseOrders
+          },
+          {
+            id: 'quotations',
+            label: materials.string.Quotations,
+            icon: materials.icon.Materials,
+            component: materials.component.Quotations
           }
         ],
         spaces: []

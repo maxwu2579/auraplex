@@ -16,11 +16,12 @@ test('rolls back stock movement inserts when a purchase update fails', async () 
   const adapter = new PostgresAdapter(client, new ConnectionMgr(client), { url: () => 'fixture', close: () => {} },
     '00000000-0000-4000-8000-000000000001' as WorkspaceUuid, hierarchy, {} as ModelDb, 'fixture')
   const factory = new TxFactory(systemAccount.primarySocialId)
-  const purchase = 'materials:class:PurchaseOrder' as Ref<Class<Doc & { status: string }>>
+  type Purchase = Doc & { status: string }
+  const purchase = 'materials:class:PurchaseOrder' as Ref<Class<Purchase>>
   const movement = 'materials:class:StockMovement' as Ref<Class<Doc>>
   await expect(adapter.tx(new MeasureMetricsContext('fixture', {}),
     factory.createTxCreateDoc(movement, core.space.Workspace, {}, 'fixture-movement' as Ref<Doc>),
-    factory.createTxUpdateDoc(purchase, core.space.Workspace, 'fixture-purchase' as Ref<Doc>, { status: 'received' })))
+    factory.createTxUpdateDoc<Purchase>(purchase, core.space.Workspace, 'fixture-purchase' as Ref<Purchase>, { status: 'received' })))
     .rejects.toThrow(failure)
   expect(execute.mock.calls.map(([sql]) => sql.split(' ')[0].replace(';', ''))).toEqual(['BEGIN', 'INSERT', 'UPDATE', 'ROLLBACK'])
 })

@@ -72,6 +72,7 @@ import { canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPayme
 import { isOwner, isSystem } from './utils'
 import { materialClass } from './materialRemoval'
 import { materialsPurchase, purchaseClass, purchasePhotoClass, type MaterialsWrite } from './materialPurchases'
+import { quotationClass, saveQuotation, setReferencePrices, touchesReferencePrices } from './materialQuotations'
 import {
   applicationRelatedClasses,
   approveRequestClass,
@@ -401,6 +402,14 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   override async domainRequest (
     ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams
   ): Promise<DomainResult> {
+    if (domain === 'materials-reference-price') {
+      const access = await this.materialsWrite(ctx)
+      if (!this.isMaterialManager(ctx)) forbidden()
+      return { domain, value: await setReferencePrices(args, access) }
+    }
+    if (domain === 'materials-quotation') {
+      return { domain, value: await saveQuotation(args, await this.materialsWrite(ctx)) }
+    }
     if (domain === 'materials-purchase') {
       const access = await this.materialsWrite(ctx)
       return { domain, value: await materialsPurchase(args, { ...access, auditClass: auditEventClass,
@@ -1082,11 +1091,19 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const cud = tx as TxCUD<Doc>
     if (cud._class === core.class.TxMixin &&
       (cud as TxMixin<Doc, Doc>).mixin === 'departments:mixin:DepartmentAutoMembers') forbidden()
-    if (cud.objectClass === purchaseClass || cud.attachedToClass === purchaseClass) forbidden()
+    if (cud.objectClass === quotationClass || cud.objectClass === purchaseClass || cud.attachedToClass === purchaseClass) forbidden()
     const hierarchy = this.context.hierarchy
-    if (typeof hierarchy.findDomain === 'function' && hierarchy.hasClass(purchaseClass) &&
-      hierarchy.findDomain(cud.objectClass) === hierarchy.findDomain(purchaseClass) &&
-      await this.findOne(ctx, purchaseClass, cud.objectId) !== undefined) forbidden()
+    const inMaterialsDomain = cud.objectClass === materialClass ||
+      (typeof hierarchy.findDomain === 'function' && hierarchy.hasClass(materialClass) &&
+        hierarchy.findDomain(cud.objectClass) === hierarchy.findDomain(materialClass))
+    if (inMaterialsDomain) {
+      const payload = cud._class === core.class.TxCreateDoc ? (cud as TxCreateDoc<Doc>).attributes
+        : cud._class === core.class.TxUpdateDoc ? (cud as TxUpdateDoc<Doc>).operations
+          : cud._class === core.class.TxMixin ? (cud as TxMixin<Doc, Doc>).attributes : undefined
+      if (payload !== undefined && touchesReferencePrices(payload)) forbidden()
+      if ((hierarchy.hasClass(purchaseClass) && await this.findOne(ctx, purchaseClass, cud.objectId) !== undefined) ||
+        (hierarchy.hasClass(quotationClass) && await this.findOne(ctx, quotationClass, cud.objectId) !== undefined)) forbidden()
+    }
     const isPhotoDomain = cud.objectClass === purchasePhotoClass ||
       (typeof hierarchy.findDomain === 'function' && hierarchy.hasClass(purchasePhotoClass) &&
         hierarchy.findDomain(cud.objectClass) === hierarchy.findDomain(purchasePhotoClass))
@@ -1211,7 +1228,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     return {
       actor: account.uuid,
       factory: new TxFactory(account.primarySocialId),
-      findOne: async (cls, query) => (await this.next?.findAll(ctx, cls, query, { limit: 1 }))?.[0],
+      findOne: async (cls, query, options) => (await this.next?.findAll(ctx, cls, query, { ...options, limit: 1 }))?.[0],
       apply: async (batch) => {
         const result = await this.provideTx(ctx, [batch])
         return (Array.isArray(result) ? result[0] : result)?.success === true

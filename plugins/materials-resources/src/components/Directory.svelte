@@ -18,7 +18,7 @@
 <script lang="ts">
   import { chinese, t } from '../trStore'
   import attachment, { type Photo } from '@hcengineering/attachment'
-  import core, { AccountRole, generateId, getCurrentAccount, hasAccountRole, isOwnerOrMaintainer, type Class, type Doc, type Ref } from '@hcengineering/core'
+  import core, { generateId, isOwnerOrMaintainer, type Ref } from '@hcengineering/core'
   import { type IntlString } from '@hcengineering/platform'
   import { createQuery, departmentModuleLevel, getBlobRef, getClient, uploadFile } from '@hcengineering/presentation'
   import { Label } from '@hcengineering/ui'
@@ -32,6 +32,9 @@
   import ImportDialog from './ImportDialog.svelte'
   import HistoryDialog from './HistoryDialog.svelte'
   import PurchaseTrendDialog from './PurchaseTrendDialog.svelte'
+  import ReferencePriceDialog from './ReferencePriceDialog.svelte'
+  import ReferencePriceHistory from './ReferencePriceHistory.svelte'
+  import { materialManagers } from '../materialManagers'
   import PhotoDialog from './PhotoDialog.svelte'
   import StockDialog from './StockDialog.svelte'
   import LowStockSettingsDialog from './LowStockSettingsDialog.svelte'
@@ -60,22 +63,10 @@
   const client = getClient()
   const query = createQuery()
   const photoQuery = createQuery()
-  const account = getCurrentAccount()
-  const companyManager = account.role === AccountRole.Owner || account.role === AccountRole.Maintainer
-  const departmentClass = 'hr:class:Department' as Ref<Class<Doc & {
-    'departments:mixin:DepartmentAccess'?: { archived?: boolean, administrators?: string[], supervisors?: string[] }
-  }>>
-  let departmentManager = false
-  if (!companyManager && hasAccountRole(account, AccountRole.User) && client.getHierarchy().hasClass(departmentClass)) {
-    createQuery().query(departmentClass, {}, (docs) => {
-      departmentManager = docs.some((doc) => {
-        const access = doc['departments:mixin:DepartmentAccess']
-        return access?.archived !== true &&
-          (access?.administrators?.includes(account.uuid) === true || access?.supervisors?.includes(account.uuid) === true)
-      })
-    })
-  }
-  $: mayDelete = (companyManager || departmentManager) && $departmentModuleLevel('materials') === 'edit'
+  const managers = materialManagers()
+  $: mayDelete = $managers.supervisor && $departmentModuleLevel('materials') === 'edit'
+  let priceTargets: Material[] | undefined
+  $: liveSelected = selected === undefined ? undefined : (all.find((item) => item._id === selected?._id) ?? selected)
 
   let checked = new Set<Ref<Material>>()
   let selectedRows: Material[] = []
@@ -469,6 +460,7 @@
         <button disabled={selectedRows.length === 0 || preparingDeletion} on:click={() => prepareDeletion(selectedRows)}>
           {$t('删除所选')}
         </button>
+        <button disabled={selectedRows.length === 0} on:click={() => (priceTargets = selectedRows)}>{$t('设定参考价')}</button>
       {/if}
       {#if isOwnerOrMaintainer()}
         <button on:click={() => (importing = true)}><Label label={materials.string.PageImportExcel} /></button>
@@ -577,7 +569,7 @@
           <tr>
             {#if mayDelete}
               <td>
-                <input type="checkbox" checked={checked.has(item._id)} disabled={hasMovements}
+                <input type="checkbox" checked={checked.has(item._id)}
                   aria-label={($t('选择物料 {code}')).replace('{code}', () => item.code)}
                   title={hasMovements ? $t('有库存记录，不能删除') : undefined}
                   on:change={(event) => setChecked([item], event.currentTarget.checked)} />
@@ -682,6 +674,7 @@
     </section>
   </div>
 {/if}
+{#if priceTargets !== undefined}<ReferencePriceDialog items={priceTargets} on:close={() => (priceTargets = undefined)} />{/if}
 {#if importing}<ImportDialog on:close={() => (importing = false)} />{/if}
 {#if editingRecipients}<LowStockSettingsDialog on:close={() => (editingRecipients = false)} />{/if}
 {#if stockTarget !== undefined}
@@ -730,6 +723,16 @@
             ></textarea></label
           >
         </div>
+        {#if liveSelected !== undefined}
+          <div class="photos">
+            <ReferencePriceHistory material={liveSelected} />
+            {#if mayDelete}
+              <button type="button" on:click={() => { if (liveSelected !== undefined) priceTargets = [liveSelected] }}>
+                {$t('设定参考价')}
+              </button>
+            {/if}
+          </div>
+        {/if}
         <div class="photos">
           <h3><Label label={materials.string.Photos} /></h3>
           {#if selected !== undefined}

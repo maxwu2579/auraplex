@@ -1,0 +1,167 @@
+// Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import core, { generateId, SortingOrder, type AccountUuid, type Class, type Doc, type DocumentClassQuery,
+  type DomainParams, type Ref, type TxCUD } from '@hcengineering/core'
+import { materialClass, materialStockScope } from './materialRemoval'
+import { validDate, validQty, type MaterialsWrite } from './materialPurchases'
+
+interface ReferencePrice { amount: number, currency: string, year: number }
+interface Pricing extends Doc {
+  referencePrice?: number
+  referenceCurrency?: string
+  referenceYear?: number
+  referenceRevision?: number
+  referencePriceHistory?: Array<{ actor: AccountUuid, time: number, previous?: ReferencePrice, next: ReferencePrice }>
+}
+interface QuoteLine {
+  id: string
+  material?: Ref<Pricing>
+  code: string
+  name: string
+  quantity: number
+  unitPrice: number
+  referencePrice?: number
+  referenceCurrency?: string
+}
+interface Quote extends Doc {
+  number: string
+  year: number
+  sequence: number
+  customer: string
+  contact: string
+  quoteDate: string
+  validDays: number
+  notes: string
+  currency: string
+  lines: QuoteLine[]
+  discount: { kind: 'amount' | 'percent', value: number } | null
+  status: 'draft' | 'sent'
+  author: AccountUuid
+  revision: number
+}
+
+export const quotationClass = 'materials:class:Quotation' as Ref<Class<Quote>>
+const pricingClass = materialClass as Ref<Class<Pricing>>
+const quoteScope = 'materials-quotations'
+const priceFields = new Set(['referencePrice', 'referenceCurrency', 'referenceYear', 'referenceRevision', 'referencePriceHistory'])
+const text = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max
+const money = (value: unknown, max: number): value is number => typeof value === 'number' &&
+  value >= 0 && value <= max && Math.round(value * 100) / 100 === value
+const currency = (value: unknown): value is string => typeof value === 'string' && /^[A-Z]{3}$/.test(value)
+const validYear = (value: number): boolean => Number.isSafeInteger(value) && value >= 1900 && value <= 9999
+const idText = (value: unknown): value is string => text(value, 200) && value !== ''
+
+export function touchesReferencePrices (data: object): boolean {
+  const protectedKey = (key: string): boolean => priceFields.has(key.split('.')[0])
+  return Object.entries(data).some(([key, value]) =>
+    protectedKey(key) || (key.startsWith('$') && value != null && typeof value === 'object' &&
+      (Object.keys(value).some(protectedKey) ||
+        (key === '$rename' && Object.values(value).some((target) => typeof target === 'string' && protectedKey(target))))))
+}
+
+export function quotationNumber (year: number, sequence: number): string {
+  return 'QT-' + year + '-' + String(sequence).padStart(4, '0')
+}
+
+export async function setReferencePrices (args: DomainParams, access: MaterialsWrite): Promise<{ error?: string }> {
+  const { actor, factory, findOne, apply } = access
+  const { ids, amount, year } = args
+  const code = typeof args.currency === 'string' ? args.currency.trim().toUpperCase() : args.currency
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 ||
+    !ids.every(idText) || !money(amount, 1e6) || !validYear(year) || !currency(code)) return { error: 'invalid' }
+  const now = Date.now()
+  const next = { amount, currency: code, year }
+  const space = core.space.Workspace
+  const match: DocumentClassQuery<Doc>[] = []
+  const txes: TxCUD<Doc>[] = []
+  for (const value of new Set(ids)) {
+    const id = value as Ref<Pricing>
+    const item = await findOne(pricingClass, { _id: id, space })
+    if (item === undefined) return { error: 'materialMissing' }
+    const previous = item.referencePrice === undefined ? undefined : {
+      amount: item.referencePrice, currency: item.referenceCurrency ?? 'MYR', year: item.referenceYear ?? year
+    }
+    if (previous?.amount === amount && previous.currency === code && previous.year === year) continue
+    match.push({ _class: pricingClass, query: { _id: id, referenceRevision: item.referenceRevision ?? { $exists: false } } })
+    txes.push(factory.createTxUpdateDoc(pricingClass, space, id, {
+      referencePrice: amount, referenceCurrency: code, referenceYear: year,
+      referenceRevision: (item.referenceRevision ?? 0) + 1,
+      referencePriceHistory: [...(item.referencePriceHistory ?? []), { actor, time: now, previous, next }]
+    }))
+  }
+  if (txes.length === 0) return {}
+  return await apply(factory.createTxApplyIf(space, materialStockScope, match, [], txes, 'materials-reference-prices'))
+    ? {} : { error: 'conflict' }
+}
+
+export async function saveQuotation (args: DomainParams, access: MaterialsWrite): Promise<{ id?: Ref<Quote>, error?: string }> {
+  const { actor, factory, findOne, apply } = access
+  const { customer, contact, quoteDate, validDays, notes, status } = args
+  const code = typeof args.currency === 'string' ? args.currency.trim().toUpperCase() : args.currency
+  if (!text(customer, 500) || customer.trim() === '' || !text(contact, 500) || !validDate(quoteDate) ||
+    !Number.isSafeInteger(validDays) || validDays < 1 || validDays > 3650 || !text(notes, 5000) ||
+    !currency(code) || (status !== 'draft' && status !== 'sent') ||
+    !Array.isArray(args.lines) || args.lines.length === 0 || args.lines.length > 200 ||
+    (args.id !== undefined && !idText(args.id))) return { error: 'invalid' }
+  const year = Number(quoteDate.slice(0, 4))
+  if (!validYear(year)) return { error: 'invalid' }
+  const inputDiscount = args.discount
+  let discount: Quote['discount'] = null
+  if (inputDiscount != null) {
+    const { kind, value } = inputDiscount
+    if ((kind !== 'amount' && kind !== 'percent') || !money(value, kind === 'percent' ? 100 : 1e12)) return { error: 'invalid' }
+    discount = { kind, value }
+  }
+  const space = core.space.Workspace
+  const existing = args.id === undefined ? undefined : await findOne(quotationClass, { _id: args.id, space })
+  if (args.id !== undefined && (existing === undefined || existing.revision !== args.revision)) return { error: 'conflict' }
+  const previous = new Map(existing?.lines.map((line) => [line.id, line]))
+  const lines: QuoteLine[] = []
+  const lineIds = new Set<string>()
+  const linked = new Map<string, Pricing>()
+  for (const input of args.lines) {
+    if (input == null || !idText(input.id) || lineIds.has(input.id) || !text(input.name, 500) ||
+      input.name.trim() === '' || !text(input.code, 200) || !validQty(input.quantity) || input.quantity > 100000 ||
+      !money(input.unitPrice, 1e6) || (input.material !== undefined && !idText(input.material))) return { error: 'invalid' }
+    lineIds.add(input.id)
+    const line: QuoteLine = { id: input.id, code: input.code.trim(), name: input.name.trim(),
+      quantity: input.quantity, unitPrice: input.unitPrice }
+    if (input.material !== undefined) {
+      line.material = input.material
+      const old = previous.get(input.id)
+      if (old?.material === input.material && old !== undefined) {
+        line.referencePrice = old.referencePrice
+        line.referenceCurrency = old.referenceCurrency
+      } else {
+        const material = linked.get(input.material) ?? await findOne(pricingClass, { _id: input.material, space })
+        if (material === undefined) return { error: 'materialMissing' }
+        linked.set(input.material, material)
+        line.referencePrice = material.referencePrice
+        line.referenceCurrency = material.referencePrice === undefined ? undefined : (material.referenceCurrency ?? 'MYR')
+      }
+    }
+    lines.push(line)
+  }
+
+  const values = { customer: customer.trim(), contact: contact.trim(), quoteDate, validDays, notes: notes.trim(),
+    currency: code, lines, discount, status } as Pick<Quote, 'customer' | 'contact' | 'quoteDate' | 'validDays' | 'notes' |
+      'currency' | 'lines' | 'discount' | 'status'>
+  if (existing !== undefined) {
+    const tx = factory.createTxUpdateDoc(quotationClass, space, existing._id, { ...values, revision: existing.revision + 1 })
+    const batch = factory.createTxApplyIf(space, quoteScope,
+      [{ _class: quotationClass, query: { _id: existing._id, revision: existing.revision } }], [], [tx], 'materials-quotation')
+    return await apply(batch) ? { id: existing._id } : { error: 'conflict' }
+  }
+
+  // The scope makes notMatch and creation indivisible across clients; a competing save gets a fresh sequence.
+  const id = generateId<Quote>()
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const recent = await findOne(quotationClass, { year, space }, { sort: { sequence: SortingOrder.Descending } })
+    const sequence = (recent?.sequence ?? 0) + 1
+    const number = quotationNumber(year, sequence)
+    const tx = factory.createTxCreateDoc(quotationClass, space, { ...values, number, year, sequence, author: actor, revision: 0 }, id)
+    const batch = factory.createTxApplyIf(space, quoteScope, [], [{ _class: quotationClass, query: { number } }],
+      [tx], 'materials-quotation')
+    if (await apply(batch)) return { id }
+  }
+  return { error: 'conflict' }
+}

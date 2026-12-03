@@ -1,0 +1,15 @@
+// Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import { isFreeLine, quoteTotals } from '../quotation'
+
+test('rounds line subtotals and calculates percentage and fixed discounts with free items', () => {
+  const paid = [{ quantity: 1.25, unitPrice: 12.34 }, { quantity: 2, unitPrice: 5.23 }]
+  const free = { quantity: 3, unitPrice: 0 }
+  expect(isFreeLine(free)).toBe(true)
+  expect(isFreeLine(paid[0])).toBe(false)
+  expect(quoteTotals([...paid, free], { kind: 'percent', value: 10 })).toEqual({
+    amounts: [15.43, 10.46, 0], subtotal: 25.89, discount: 2.59, total: 23.3
+  })
+  expect(quoteTotals(paid, { kind: 'amount', value: 2 })).toMatchObject({ total: 23.89 })
+  expect(quoteTotals(paid, { kind: 'amount', value: 90 })).toMatchObject({ total: 0, discount: 25.89 })
+  expect(quoteTotals([free])).toEqual({ amounts: [0], subtotal: 0, discount: 0, total: 0 })
+})

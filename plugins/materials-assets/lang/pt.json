@@ -1,5 +1,7 @@
 {
   "string": {
+    "Quotations": "Quotations",
+    "ReferencePrice": "Reference price",
     "PurchaseOrders": "Purchase orders",
     "Materials": "Materials",
     "Directory": "Material directory",

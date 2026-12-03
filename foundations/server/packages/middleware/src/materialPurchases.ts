@@ -1,7 +1,7 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import core, {
   generateId, type AccountUuid, type AttachedDoc, type Class, type Data, type Doc, type DocumentClassQuery,
-  type DocumentQuery, type DomainParams, type Ref, type TxApplyIf, type TxCUD, type TxFactory
+  type DocumentQuery, type FindOptions, type DomainParams, type Ref, type TxApplyIf, type TxCUD, type TxFactory
 } from '@hcengineering/core'
 import { materialClass, materialStockScope, stockMovementClass } from './materialRemoval'
 
@@ -41,7 +41,7 @@ const movementClass = stockMovementClass as Ref<Class<Movement>>
 export interface MaterialsWrite {
   actor: AccountUuid
   factory: TxFactory
-  findOne: <T extends Doc>(cls: Ref<Class<T>>, query: DocumentQuery<T>) => Promise<T | undefined>
+  findOne: <T extends Doc>(cls: Ref<Class<T>>, query: DocumentQuery<T>, options?: FindOptions<T>) => Promise<T | undefined>
   apply: (batch: TxApplyIf) => Promise<boolean>
 }
 interface PurchaseAccess extends MaterialsWrite {

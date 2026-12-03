@@ -1,5 +1,7 @@
 {
   "string": {
+    "Quotations": "报价单",
+    "ReferencePrice": "参考价",
     "PurchaseOrders": "采购单",
     "Materials": "物料",
     "Directory": "物料目录",

@@ -17,6 +17,8 @@ import type { AccountUuid, AttachedDoc, Class, Doc, Ref } from '@hcengineering/c
 import { plugin, type Asset, type IntlString, type Plugin } from '@hcengineering/platform'
 import type { AnyComponent } from '@hcengineering/ui'
 import type { PurchaseOrder } from './purchasing'
+import type { Quotation, ReferencePriceChange } from './quotation'
+export * from './quotation'
 export * from './purchasing'
 export { purchaseTrend, type PurchaseMonth, type TrendRange } from './purchaseTrend'
 
@@ -43,6 +45,11 @@ export interface Material extends Doc {
   /** When a stock Excel import last saved this material; all rows of one import share the same time. */
   lastImportedOn?: number
   movements?: number
+  referencePrice?: number
+  referenceCurrency?: string
+  referenceYear?: number
+  referenceRevision?: number
+  referencePriceHistory?: ReferencePriceChange[]
 }
 
 /** Product BOM is addressed by normalized code rather than a fixed material reference. */
@@ -163,6 +170,7 @@ export default plugin(materialsId, {
     StockMovement: '' as Ref<Class<StockMovement>>,
     Product: '' as Ref<Class<Product>>,
     PurchaseOrder: '' as Ref<Class<PurchaseOrder>>,
+    Quotation: '' as Ref<Class<Quotation>>,
     BomLine: '' as Ref<Class<BomLine>>
   },
   app: { Materials: '' as Ref<Doc> },
@@ -172,6 +180,7 @@ export default plugin(materialsId, {
     Directory: '' as AnyComponent,
     Products: '' as AnyComponent,
     PurchaseOrders: '' as AnyComponent,
+    Quotations: '' as AnyComponent,
     Shortages: '' as AnyComponent,
     MaterialPanel: '' as AnyComponent
   },
@@ -241,6 +250,8 @@ export default plugin(materialsId, {
 
     Materials: '' as IntlString,
     PurchaseOrders: '' as IntlString,
+    Quotations: '' as IntlString,
+    ReferencePrice: '' as IntlString,
     Products: '' as IntlString,
     Shortages: '' as IntlString,
     BomLines: '' as IntlString,
