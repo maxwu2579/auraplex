@@ -190,7 +190,8 @@ export async function saveQuotation (args: DomainParams, access: MaterialsWrite)
   // The scope makes notMatch and creation indivisible across clients; a competing save gets a fresh sequence.
   const id = generateId<Quote>()
   const { initials } = await quotationSigner(access, actor)
-  const annual = { year, category: { $in: categories } }
+  // Each category (TRADING / MANUFACTURING / SERVICE) counts on its own and restarts every year.
+  const annual = { year, category }
   for (let attempt = 0; attempt < 12; attempt++) {
     const recent = await findOne(quotationClass, { ...annual, space }, { sort: { sequence: SortingOrder.Descending } })
     const sequence = (recent?.sequence ?? 0) + 1

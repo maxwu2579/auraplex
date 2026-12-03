@@ -97,13 +97,13 @@ test('blocks direct price and history writes while allowing employees to save qu
     .resolves.toMatchObject({ value: { id: expect.any(String) } })
 })
 
-test('concurrent saves retry numbering, restart for a new year, and retain the line’s price snapshot', async () => {
+test('concurrent saves number each category separately, restart for a new year, and retain the line’s price snapshot', async () => {
   const { access, find, rows } = fixture()
   const categories = ['SERVICE', 'TRADING', 'MANUFACTURING', 'SERVICE', 'TRADING']
   const results = await Promise.all(categories.map(async (category) => await saveQuotation({ ...quote, category }, access)))
   expect(results.every(({ id }) => id !== undefined)).toBe(true)
   expect(find(quotationClass, {}).map((row) => Reflect.get(row, 'number')).sort()).toEqual([
-    'ARQ2026-1-SERVICE-NA', 'ARQ2026-2-TRADING-NA', 'ARQ2026-3-MANUFACTURING-NA', 'ARQ2026-4-SERVICE-NA', 'ARQ2026-5-TRADING-NA'
+    'ARQ2026-1-MANUFACTURING-NA', 'ARQ2026-1-SERVICE-NA', 'ARQ2026-1-TRADING-NA', 'ARQ2026-2-SERVICE-NA', 'ARQ2026-2-TRADING-NA'
   ])
   const nextYear = await saveQuotation({ ...quote, quoteDate: '2027-01-01' }, access)
   expect(rows.get(nextYear.id as string)).toMatchObject({ number: 'ARQ2027-1-SERVICE-NA' })
