@@ -70,7 +70,7 @@ import {
 import { ruleDepartments, validRule, type RuleLike } from './ruleShape'
 import { canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPaymentBlocksAction, type OrderLike, type RoleOf } from './orderPolicy'
 import { isOwner, isSystem } from './utils'
-import { materialClass } from './materialRemoval'
+import { auditEventClass, materialClass, materialRemovalPermissions } from './materialRemoval'
 import { materialsPurchase, purchaseClass, purchasePhotoClass, type MaterialsWrite } from './materialPurchases'
 import { quotationClass, saveQuotation, setReferencePrices, touchesReferencePrices } from './materialQuotations'
 import {
@@ -88,6 +88,8 @@ import {
   type RequestLike
 } from './applicationPolicy'
 
+export { auditEventClass } from './materialRemoval'
+
 // This package sits below the plugins, so their ids are spelled out here.
 export const departmentClass = 'hr:class:Department' as Ref<Class<Doc>>
 export const departmentAccessMixin = 'departments:mixin:DepartmentAccess' as Ref<Class<Doc>>
@@ -96,7 +98,6 @@ export const orderActionClass = 'departments:class:OrderAction' as Ref<Class<Doc
 export const orderFlowClass = 'departments:class:OrderFlow' as Ref<Class<Doc>>
 export const orderRuleClass = 'departments:class:OrderRule' as Ref<Class<Doc>>
 export const ruleRunClass = 'departments:class:RuleRun' as Ref<Class<Doc>>
-export const auditEventClass = 'departments:class:AuditEvent' as Ref<Class<Doc>>
 export const trackingSettingsClass = 'departments:class:TrackingSettings' as Ref<Class<Doc>>
 const auditKinds = ['login', 'view', 'export', 'search']
 const spaceFields = ['projectSpace', 'documentSpace', 'driveSpace'] as const
@@ -1210,6 +1211,10 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       return
     }
     if (!this.isMaterialManager(ctx)) forbidden()
+    materialRemovalPermissions.set(tx, async (includeSupervisors) => {
+      await this.load(ctx)
+      return this.isMaterialManager(ctx, includeSupervisors)
+    })
   }
 
   private isMaterialManager (ctx: MeasureContext<SessionData>, includeSupervisors = true): boolean {

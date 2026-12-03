@@ -46,6 +46,13 @@ export function receiptStatus (lines: Array<Pick<PurchaseLine, 'stockedOn'>>): R
   return stocked === lines.length ? 'stocked' : 'partial'
 }
 
+export function purchaseMaterialDeleted (
+  line: Pick<PurchaseLine, 'material'>,
+  available: ReadonlySet<Ref<Material>>
+): boolean {
+  return line.material !== undefined && !available.has(line.material)
+}
+
 export function currentDateInput (date = new Date()): string {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 }

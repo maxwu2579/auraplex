@@ -135,7 +135,7 @@
     return text
   }
   const comments = ['chunter:class:ChatMessage', 'chunter:class:ThreadMessage']
-  const auditText: Record<string, IntlString> = { login: departments.string.TrackingPageLogin, view: departments.string.TrackingPageOpen, export: departments.string.TrackingPageExport, search: departments.string.TrackingPageSearch, alert: departments.string.TrackingPageAlert, whatsapp: departments.string.TrackingPageWhatsapp }
+  const auditText: Record<string, IntlString> = { delete: departments.string.TrackingPageRemove, login: departments.string.TrackingPageLogin, view: departments.string.TrackingPageOpen, export: departments.string.TrackingPageExport, search: departments.string.TrackingPageSearch, alert: departments.string.TrackingPageAlert, whatsapp: departments.string.TrackingPageWhatsapp }
   const labels = new Map<string, string>()
   async function classLabel (_class: Ref<Class<Doc>>): Promise<string> {
     const cached = labels.get(_class)

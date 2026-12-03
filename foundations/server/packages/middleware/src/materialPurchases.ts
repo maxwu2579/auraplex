@@ -3,7 +3,7 @@ import core, {
   generateId, type AccountUuid, type AttachedDoc, type Class, type Data, type Doc, type DocumentClassQuery,
   type DocumentQuery, type FindOptions, type DomainParams, type Ref, type TxApplyIf, type TxCUD, type TxFactory
 } from '@hcengineering/core'
-import { materialClass, materialStockScope, stockMovementClass } from './materialRemoval'
+import { materialClass, materialStockScope, recordDelete, stockMovementClass } from './materialRemoval'
 
 type State = 'ordered' | 'shipping' | 'problem' | 'received'
 interface Line {
@@ -132,7 +132,8 @@ export async function materialsPurchase (args: DomainParams, access: PurchaseAcc
     if (args.op === 'delete') {
       if (!access.canDelete) forbid()
       if (args.revision !== existing.revision) return { error: 'conflict' }
-      txes.push(recordDelete(existing, actor, now, factory, access.auditClass),
+      const label = [existing.number, existing.supplier || '—', existing.lines.length, existing.status].join(' · ')
+      txes.push(recordDelete(existing, actor, now, factory, label, access.auditClass),
         factory.createTxRemoveDoc(purchaseClass, space, existing._id))
     } else if (args.op === 'photo') {
       const photo = args.photo
@@ -158,8 +159,14 @@ export async function materialsPurchase (args: DomainParams, access: PurchaseAcc
         match.push({ _class: purchasePhotoClass, query: proof })
       }
       if (args.op === 'stockLine') {
+        const line = lines.find((line) => line.id === args.line && line.stockedOn === undefined)
         if (existing.status !== 'received' || !text(args.material, 200) || args.material === '' ||
-          !lines.some((line) => line.id === args.line && line.stockedOn === undefined)) return { error: 'conflict' }
+          line === undefined) return { error: 'conflict' }
+        if (line.material !== undefined && line.material !== args.material) {
+          const previousLink = { _id: line.material, space }
+          if (await findOne(stockClass, previousLink) === undefined) return { error: 'materialMissing' }
+          match.push({ _class: stockClass, query: previousLink })
+        }
         lines = lines.map((line) => line.id === args.line ? { ...line, material: args.material as Ref<StockMaterial> } : line)
       }
       if (receive || args.op === 'stockLine') {
@@ -201,12 +208,4 @@ export async function materialsPurchase (args: DomainParams, access: PurchaseAcc
 
   const batch = factory.createTxApplyIf(space, materialStockScope, match, notMatch, txes, 'materials-purchase')
   return await apply(batch) ? { id: outputId } : { error: failure }
-}
-
-function recordDelete (order: Purchase, actor: AccountUuid, time: number, factory: TxFactory, cls: Ref<Class<Doc>>): TxCUD<Doc> {
-  return factory.createTxCreateDoc(cls, order.space, {
-    kind: 'delete', actor, count: 1, firstOn: time, lastOn: time,
-    objectId: order._id, objectClass: purchaseClass, objectSpace: order.space,
-    label: `${order.number} · ${order.supplier || '—'} · ${order.lines.length} · ${order.status}`
-  } as Data<Doc>)
 }

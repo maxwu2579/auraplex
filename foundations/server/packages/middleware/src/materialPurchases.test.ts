@@ -106,3 +106,19 @@ test.each([
   expect(byClass(auditEventClass)).toMatchObject([{ kind: 'delete', actor, label: 'PO-1 · Sample supplier · 3 · ordered',
     firstOn: expect.any(Number), objectId: id }])
 })
+
+test('a received purchase line cannot be stocked after its linked material is deleted', async () => {
+  const { command, byClass, rows } = fixture()
+  const { id } = await command(draft)
+  const purchase = rows.get(id as string) as Doc
+  Reflect.set(purchase, 'status', 'received')
+  rows.delete(material)
+  const replacement = 'replacement'
+  rows.set(replacement, { _class: materialClass, _id: replacement, space, stock: 0 } as unknown as Doc)
+
+  await expect(command({ op: 'stockLine', id, revision: 0, line: 'a', material: replacement }))
+    .resolves.toEqual({ error: 'materialMissing' })
+  expect(byClass(stockMovementClass)).toHaveLength(0)
+  expect(Reflect.get(purchase, 'lines')[0]).toMatchObject({ name: 'Fixture A', material })
+  expect(Reflect.get(purchase, 'lines')[0].stockedOn).toBeUndefined()
+})

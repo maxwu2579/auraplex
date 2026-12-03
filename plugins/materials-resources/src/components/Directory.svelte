@@ -63,8 +63,21 @@
   const client = getClient()
   const query = createQuery()
   const photoQuery = createQuery()
+  const movementQuery = createQuery()
   const managers = materialManagers()
   $: mayDelete = $managers.supervisor && $departmentModuleLevel('materials') === 'edit'
+  $: canDeleteWithActivity = mayDelete && $managers.administrator
+  let activity = new Set<Ref<Material>>()
+  let activityLoaded = false
+  $: if (mayDelete && !canDeleteWithActivity) {
+    movementQuery.query(materials.class.StockMovement, { kind: { $ne: 'opening' } }, (docs) => {
+      activity = new Set(docs.map((row) => row.attachedTo))
+      activityLoaded = true
+    }, { projection: { attachedTo: 1 } })
+  } else {
+    movementQuery.unsubscribe()
+    activityLoaded = false
+  }
   let priceTargets: Material[] | undefined
   $: liveSelected = selected === undefined ? undefined : (all.find((item) => item._id === selected?._id) ?? selected)
 
@@ -75,7 +88,8 @@
   let preparingDeletion = false
   let deleting = false
   let deletionLoadFailed = false
-  let deletion: { items: Material[], blocked: Set<Ref<Material>>, references: Map<string, number> } | undefined
+  let deletion: { items: Material[], realCounts: Map<Ref<Material>, number>, references: Map<string, number> } | undefined
+  let blocked = new Set<Ref<Material>>()
   let deletionResult: DeletionResult<Material> | undefined
   let deletedCount = 0
   let deletable: Material[] = []
@@ -83,8 +97,9 @@
   $: selectedRows = filtered.filter((item) => checked.has(item._id))
   $: allChecked = filtered.length > 0 && selectedRows.length === filtered.length
   $: if (selectAll !== undefined) selectAll.indeterminate = selectedRows.length > 0 && !allChecked
-  $: deletable = deletion?.items.filter((item) => !deletion?.blocked.has(item._id)) ?? []
-  $: skipped = deletionResult?.skipped ?? deletion?.items.filter((item) => deletion?.blocked.has(item._id)) ?? []
+  $: blocked = canDeleteWithActivity ? new Set() : new Set(deletion?.realCounts.keys())
+  $: deletable = deletion?.items.filter((item) => !blocked.has(item._id)) ?? []
+  $: skipped = deletionResult?.skipped ?? deletion?.items.filter((item) => blocked.has(item._id)) ?? []
 
   function setChecked (items: Material[], value: boolean): void {
     const next = new Set(checked)
@@ -101,20 +116,20 @@
     deletionLoadFailed = false
     try {
       const [movements, lines] = await Promise.all([
-        client.findAll(materials.class.StockMovement, { attachedTo: { $in: items.map((item) => item._id) } }, {
+        client.findAll(materials.class.StockMovement, {
+          attachedTo: { $in: items.map((item) => item._id) }, kind: { $ne: 'opening' }
+        }, {
           projection: { attachedTo: 1 }
         }),
         client.findAll(materials.class.BomLine, { code: { $in: [...new Set(items.map((item) => normalizeCode(item.code)))] } }, {
           projection: { attachedTo: 1, code: 1, codeProblem: 1 }
         })
       ])
-      const blocked = new Set(movements.map((movement) => movement.attachedTo))
-      for (const item of items) {
-        if ((item.movements ?? 0) > 0) blocked.add(item._id)
-      }
+      const realCounts = new Map<Ref<Material>, number>()
+      for (const { attachedTo } of movements) realCounts.set(attachedTo, (realCounts.get(attachedTo) ?? 0) + 1)
       deletedCount = 0
       deletionResult = undefined
-      deletion = { items, blocked, references: bomProductCounts(lines) }
+      deletion = { items, realCounts, references: bomProductCounts(lines) }
     } catch {
       deletionLoadFailed = true
     } finally {
@@ -127,10 +142,11 @@
     if (plan === undefined || !mayDelete || deleting || deletionResult !== undefined || deletable.length === 0) return
     deleting = true
     try {
-      deletionResult = await deleteMaterials(plan.items, (item) => plan.blocked.has(item._id), async (item) => {
+      const skippedAtConfirmation = blocked
+      deletionResult = await deleteMaterials(plan.items, (item) => skippedAtConfirmation.has(item._id), async (item) => {
         const ops = client.apply('materials-stock')
-        ops.match(materials.class.Material, { _id: item._id, code: item.code })
-        // The server removes the material's photos through the existing collection cascade.
+        ops.match(materials.class.Material, { _id: item._id, code: item.code, modifiedOn: item.modifiedOn })
+        // The server checks current activity and writes the audit and child deletions together.
         await ops.remove(item)
         if (!(await ops.commit()).result) throw new Error('Material changed')
         setChecked([item], false)
@@ -565,13 +581,13 @@
       </thead>
       <tbody>
         {#each filtered as item (item._id)}
-          {@const hasMovements = (item.movements ?? 0) > 0}
+          {@const needsAdministrator = !canDeleteWithActivity && activity.has(item._id)}
           <tr>
             {#if mayDelete}
               <td>
                 <input type="checkbox" checked={checked.has(item._id)}
                   aria-label={($t('选择物料 {code}')).replace('{code}', () => item.code)}
-                  title={hasMovements ? $t('有库存记录，不能删除') : undefined}
+                  title={needsAdministrator ? $t('有出入库记录，只有管理员可以删除') : undefined}
                   on:change={(event) => setChecked([item], event.currentTarget.checked)} />
               </td>
             {/if}
@@ -609,10 +625,10 @@
                   }}><Label label={materials.string.Edit} /></button
                 >
                 {#if mayDelete}
-                  <button disabled={hasMovements || preparingDeletion}
-                    title={hasMovements ? $t('有库存记录，不能删除') : undefined}
+                  <button disabled={needsAdministrator || (!canDeleteWithActivity && !activityLoaded) || preparingDeletion}
+                    title={needsAdministrator ? $t('有出入库记录，只有管理员可以删除') : undefined}
                     on:click={() => prepareDeletion([item])}>{$t('删除')}</button>
-                  {#if hasMovements}<span class="delete-reason">{$t('有库存记录，不能删除')}</span>{/if}
+                  {#if needsAdministrator}<span class="delete-reason">{$t('有出入库记录，只有管理员可以删除')}</span>{/if}
                 {/if}
               </div></td
             >
@@ -645,10 +661,19 @@
             {/each}
           </div>
         {/if}
-        <p>{$t('删除后无法恢复，照片一起删除')}</p>
+        <div class="stock-warnings">
+          {#each deletable as item (item._id)}
+            {@const realCount = deletion.realCounts.get(item._id) ?? 0}
+            {#if realCount > 0}
+              <p class="error">{item.code} · {$t('该物料有 {count} 条出入库记录，当前库存 {stock}，删除后记录一起删除且无法恢复')
+                .replace('{count}', String(realCount)).replace('{stock}', formatQuantity(item.stock))}</p>
+            {/if}
+          {/each}
+        </div>
+        <p>{$t('删除后无法恢复，库存记录和照片一起删除')}</p>
       {/if}
       {#if skipped.length > 0}
-        <p>{$t('跳过以下物料：有库存记录，不能删除')}</p>
+        <p>{$t('跳过以下需要管理员删除的物料')}</p>
         <ul class="skipped-materials">
           {#each skipped as item (item._id)}
             <li>{item.code} · {item.name}</li>
@@ -953,6 +978,7 @@
     white-space: normal;
   }
   .bom-warnings,
+  .stock-warnings,
   .skipped-materials {
     max-height: 9rem;
     overflow: auto;

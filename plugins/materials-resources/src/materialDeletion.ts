@@ -21,12 +21,12 @@ export interface DeletionResult<T> {
 
 export async function deleteMaterials<T> (
   items: T[],
-  hasMovements: (item: T) => boolean,
+  shouldSkip: (item: T) => boolean,
   remove: (item: T) => Promise<void>
 ): Promise<DeletionResult<T>> {
-  const result: DeletionResult<T> = { deleted: 0, skipped: items.filter(hasMovements) }
+  const result: DeletionResult<T> = { deleted: 0, skipped: items.filter(shouldSkip) }
   for (const item of items) {
-    if (hasMovements(item)) continue
+    if (shouldSkip(item)) continue
     try {
       await remove(item)
       result.deleted++

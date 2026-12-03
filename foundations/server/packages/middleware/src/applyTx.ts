@@ -14,10 +14,9 @@
 //
 
 import core, {
-  type Doc,
   type MeasureContext,
-  type Ref,
-  type TxCUD,
+  type SessionData,
+  TxFactory,
   type Tx,
   type TxApplyIf,
   type TxApplyResult,
@@ -26,7 +25,9 @@ import core, {
 import type { Middleware, PipelineContext, TxMiddlewareResult } from '@hcengineering/server-core'
 import { BaseMiddleware } from '@hcengineering/server-core'
 import platform, { PlatformError, Severity, Status } from '@hcengineering/platform'
-import { materialClass, materialStockScope, removedMaterials, stockMovementClass } from './materialRemoval'
+import { auditEventClass, materialAttachmentParents, materialClass, materialRemovalPermissions, materialRemovals, materialStockScope,
+  photoClass, recordDelete, stockMovementClass } from './materialRemoval'
+import { isSystem } from './utils'
 
 /**
  * Will support apply tx
@@ -39,7 +40,7 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
     return new ApplyTxMiddleware(context, next)
   }
 
-  async tx (ctx: MeasureContext, txes: Tx[]): Promise<TxMiddlewareResult> {
+  async tx (ctx: MeasureContext<SessionData>, txes: Tx[]): Promise<TxMiddlewareResult> {
     const result: TxResult[] = []
 
     let part: Tx[] = []
@@ -51,12 +52,12 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
         }
         const applyIf = tx as TxApplyIf
         const release = applyIf.scope == null ? undefined : await this.acquireScope(applyIf.scope)
-        const removed = removedMaterials(applyIf.txes)
-        const releaseStock = removed.length > 0 && applyIf.scope !== materialStockScope
+        const removed = materialRemovals(applyIf.txes)
+        const attachmentParents = materialAttachmentParents(applyIf.txes)
+        const releaseStock = (removed.length > 0 || attachmentParents.length > 0) && applyIf.scope !== materialStockScope
           ? await this.acquireScope(materialStockScope)
           : undefined
         try {
-          await this.checkMaterialStock(ctx, applyIf.txes, removed)
           const check = applyIf.scope == null ? { passed: true } : await this.verifyApplyIf(ctx, applyIf)
           if (check.passed) {
             const applyResult: TxApplyResult = {
@@ -66,7 +67,8 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
             result.push(applyResult)
 
             const st = Date.now()
-            const r = await this.provideTx(ctx, applyIf.txes)
+            await this.checkAttachmentParents(ctx, attachmentParents)
+            const r = await this.provideTx(ctx, await this.expandMaterialRemovals(ctx, applyIf.txes, removed))
             if (Object.keys(r).length > 0) {
               result.push(r)
             }
@@ -101,31 +103,64 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
     return result
   }
 
-  private async applyPart (ctx: MeasureContext, txes: Tx[]): Promise<TxMiddlewareResult> {
-    const removed = removedMaterials(txes)
-    if (removed.length === 0) return await this.provideTx(ctx, txes)
+  private async applyPart (ctx: MeasureContext<SessionData>, txes: Tx[]): Promise<TxMiddlewareResult> {
+    const removed = materialRemovals(txes)
+    const attachmentParents = materialAttachmentParents(txes)
+    if (removed.length === 0 && attachmentParents.length === 0) return await this.provideTx(ctx, txes)
     const release = await this.acquireScope(materialStockScope)
     try {
-      await this.checkMaterialStock(ctx, txes, removed)
-      return await this.provideTx(ctx, txes)
+      await this.checkAttachmentParents(ctx, attachmentParents)
+      return await this.provideTx(ctx, await this.expandMaterialRemovals(ctx, txes, removed))
     } finally {
       release()
     }
   }
 
-  private async checkMaterialStock (ctx: MeasureContext, txes: Tx[], removed: Array<Ref<Doc>>): Promise<void> {
-    if (removed.length === 0) return
-    const createsMovement = txes.some((tx) => {
-      const cud = tx as TxCUD<Doc>
-      return cud._class === core.class.TxCreateDoc && cud.objectClass === stockMovementClass &&
-        cud.attachedTo !== undefined && removed.includes(cud.attachedTo)
-    })
-    const query = { _id: { $in: removed }, movements: { $gt: 0 } }
-    if (createsMovement ||
-      (await this.provideFindAll(ctx, materialClass, query, { limit: 1 })).length > 0 ||
-      (await this.provideFindAll(ctx, stockMovementClass, { attachedTo: { $in: removed } }, { limit: 1 })).length > 0) {
+  private async checkAttachmentParents (
+    ctx: MeasureContext<SessionData>, parents: ReturnType<typeof materialAttachmentParents>
+  ): Promise<void> {
+    if (parents.length === 0) return
+    const found = await this.provideFindAll(ctx, materialClass, { _id: { $in: parents } }, { projection: { _id: 1 } })
+    if (found.length !== parents.length) {
       throw new PlatformError(new Status(Severity.ERROR, platform.status.Forbidden, {}))
     }
+  }
+
+  private async expandMaterialRemovals (
+    ctx: MeasureContext<SessionData>, txes: Tx[], removals: ReturnType<typeof materialRemovals>
+  ): Promise<Tx[]> {
+    if (removals.length === 0) return txes
+    const forbidden = (): never => { throw new PlatformError(new Status(Severity.ERROR, platform.status.Forbidden, {})) }
+    const { account } = ctx.contextData
+    const targets = new Set(removals.map((tx) => tx.objectId))
+    // Do not allow writes alongside a removal to change the ledger being audited or to leave new children behind.
+    if (txes.length !== removals.length || targets.size !== removals.length ||
+      !this.context.hierarchy.hasClass(auditEventClass)) forbidden()
+
+    const result: Tx[] = []
+    for (const removal of removals) {
+      const [material] = await this.provideFindAll(ctx, materialClass, { _id: removal.objectId }, { limit: 1 })
+      if (material === undefined) continue
+      if (removal.objectSpace !== material.space) forbidden()
+      const movements = await this.provideFindAll(ctx, stockMovementClass, { attachedTo: material._id })
+      // Treat legacy records with an unknown kind as real instead of granting the opening-only permission.
+      const realCount = movements.filter((movement) => movement.kind !== 'opening').length
+      const allowed = materialRemovalPermissions.get(removal)
+      if (!isSystem(account, ctx) && (allowed === undefined || !(await allowed(realCount === 0)))) forbidden()
+      const photos = await this.provideFindAll(ctx, photoClass, { attachedTo: material._id })
+      const factory = new TxFactory(account.primarySocialId)
+      for (const child of [...movements, ...photos]) {
+        result.push(factory.createTxRemoveDoc(child._class, child.space, child._id))
+      }
+      const label = [
+        material.code, material.name,
+        '库存 / Stock: ' + material.stock,
+        '出入库记录 / Stock activity: ' + realCount,
+        '全部库存记录 / All stock records: ' + movements.length
+      ].join(' · ')
+      result.push(recordDelete(material, account.uuid, Date.now(), factory, label), removal)
+    }
+    return result
   }
 
   private async acquireScope (scope: string): Promise<() => void> {

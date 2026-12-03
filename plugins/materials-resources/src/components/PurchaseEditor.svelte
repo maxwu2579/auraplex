@@ -5,7 +5,7 @@
   import { getPersonByPersonId } from '@hcengineering/contact-resources'
   import { createQuery, getBlobRef, getClient, uploadFile } from '@hcengineering/presentation'
   import materials, {
-    currentDateInput, parseQuantity, purchaseIssues, type Material, type PurchaseIssue, type PurchaseLine,
+    currentDateInput, parseQuantity, purchaseIssues, purchaseMaterialDeleted, type Material, type PurchaseIssue, type PurchaseLine,
     type PurchaseOrder, type PurchasePhotoKind, type PurchaseStatus
   } from '@hcengineering/materials'
   import contact, { formatName, type Person } from '@hcengineering/contact'
@@ -34,6 +34,7 @@
   const fresh = (): DraftLine => ({ id: generateId(), name: '', quantity: '1', unitPrice: '' })
   let lines = [fresh()]
   let materialsList: Material[] = []
+  let materialsLoaded = false
   let photos: Photo[] = []
   let people: Record<string, string> = {}
   let loadedRevision: number | undefined
@@ -47,7 +48,12 @@
   let linkText: Record<string, string> = {}
   let newLinks: Record<string, Ref<Material> | undefined> = {}
 
-  createQuery().query(materials.class.Material, {}, (docs) => { materialsList = docs })
+  createQuery().query(materials.class.Material, {}, (docs) => {
+    materialsList = docs
+    materialsLoaded = true
+  })
+  $: availableMaterials = new Set(materialsList.map((material) => material._id))
+  $: unresolvedMaterial = materialsLoaded && order?.lines.some((line) => purchaseMaterialDeleted(line, availableMaterials)) === true
   $: if (orderId !== undefined) {
     orders.query(materials.class.PurchaseOrder, { _id: orderId }, ([result]) => {
       order = result
@@ -180,9 +186,14 @@
           <h3>{$t('物料行')}</h3>
           {#each lines as line, i (line.id)}
             <div class="line">
-              <MaterialPicker items={materialsList} value={line.name} linked={line.material} required
-                on:change={(event) => { lines[i].name = event.detail; lines[i].material = undefined }}
-                on:select={(event) => { lines[i].name = event.detail.name; lines[i].material = event.detail._id }} />
+              <div>
+                <MaterialPicker items={materialsList} value={line.name} linked={line.material} required
+                  on:change={(event) => { lines[i].name = event.detail; lines[i].material = undefined }}
+                  on:select={(event) => { lines[i].name = event.detail.name; lines[i].material = event.detail._id }} />
+                {#if materialsLoaded && purchaseMaterialDeleted(line, availableMaterials)}
+                  <small>{$t('（物料已删除）')}</small>
+                {/if}
+              </div>
               <label>{$t('数量')} <input required inputmode="decimal" bind:value={line.quantity} /></label>
               <label>{$t('单价')} <input inputmode="decimal" bind:value={line.unitPrice} /></label>
               <button type="button" class="material-button" disabled={lines.length <= 1} on:click={() => (lines = lines.filter((item) => item.id !== line.id))}>{$t('移除')}</button>
@@ -201,14 +212,18 @@
       {#if !editable || order.status === 'received'}
         <h3>{$t('物料行')}</h3>
         {#each order.lines as line (line.id)}
+          {@const materialDeleted = materialsLoaded && purchaseMaterialDeleted(line, availableMaterials)}
+          {@const newLink = newLinks[line.id]}
           <div class="received-line">
-            <span>{line.name} · {line.quantity}{line.unitPrice === undefined ? '' : ' × ' + line.unitPrice}</span>
+            <span>{line.name}{materialDeleted ? $t('（物料已删除）') : ''} · {line.quantity}{line.unitPrice === undefined ? '' : ' × ' + line.unitPrice}</span>
             <span>{$t(line.stockedOn !== undefined ? '已入库' : order.status === 'received' ? '到货未入库' : '未到货')}</span>
             {#if order.status === 'received' && line.stockedOn === undefined && canEdit}
-              <MaterialPicker items={materialsList} value={linkText[line.id] ?? ''} linked={newLinks[line.id]}
-                on:change={(event) => { linkText[line.id] = event.detail; newLinks[line.id] = undefined }}
-                on:select={(event) => { linkText[line.id] = event.detail.name; newLinks[line.id] = event.detail._id }} />
-              <button class="material-button" disabled={busy || newLinks[line.id] === undefined}
+              {#if !materialDeleted}
+                <MaterialPicker items={materialsList} value={linkText[line.id] ?? ''} linked={newLinks[line.id]}
+                  on:change={(event) => { linkText[line.id] = event.detail; newLinks[line.id] = undefined }}
+                  on:select={(event) => { linkText[line.id] = event.detail.name; newLinks[line.id] = event.detail._id }} />
+              {/if}
+              <button class="material-button" disabled={busy || !materialsLoaded || materialDeleted || newLink === undefined || !availableMaterials.has(newLink)}
                 on:click={() => execute('stockLine', { line: line.id, material: newLinks[line.id] })}>{$t('入库')}</button>
             {/if}
           </div>
@@ -247,7 +262,7 @@
             <button class="material-button" disabled={busy || dirty} on:click={() => status('shipping')}>{$t('标为发货中')}</button>
           {/if}
           {#if order.status === 'shipping' || order.status === 'problem'}
-            <button class="material-button" disabled={busy || dirty} on:click={() => status('received')}>{$t('标为已收到')}</button>
+            <button class="material-button" disabled={busy || dirty || !materialsLoaded || unresolvedMaterial} on:click={() => status('received')}>{$t('标为已收到')}</button>
           {/if}
           {#if order.status !== 'problem'}
             <button class="material-button" disabled={busy || dirty} on:click={() => showingIssue ? status('problem') : (showingIssue = true)}>{$t('标为问题件')}</button>

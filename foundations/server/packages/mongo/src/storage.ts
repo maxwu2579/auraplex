@@ -1253,7 +1253,11 @@ class MongoAdapter extends MongoAdapterBase {
   }
 
   async tx (ctx: MeasureContext, ...txes: Tx[]): Promise<TxResult[]> {
-    if (txes.length > 1 && txes.some((tx) => (tx as TxCUD<Doc>).objectClass === 'materials:class:PurchaseOrder')) {
+    if (txes.length > 1 && txes.some((tx) => {
+      const { objectClass } = tx as TxCUD<Doc>
+      return objectClass === 'materials:class:PurchaseOrder' ||
+        (tx._class === core.class.TxRemoveDoc && objectClass === 'materials:class:Material')
+    })) {
       const client = await this.client.getClient()
       return await client.withSession(async (session) =>
         await session.withTransaction(async () => await this.writeTransactions(ctx, txes, session)))

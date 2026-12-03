@@ -1863,8 +1863,12 @@ export class PostgresAdapter extends PostgresAdapterBase {
   }
 
   async tx (ctx: MeasureContext, ...txes: Tx[]): Promise<TxResult[]> {
-    // Keep a purchase receipt's ledger entries and stock/order updates in one database transaction.
-    if (txes.length > 1 && txes.some((tx) => (tx as TxCUD<Doc>).objectClass === 'materials:class:PurchaseOrder')) {
+    // Keep purchase receipts and material deletions with their ledger, attachments and audit writes.
+    if (txes.length > 1 && txes.some((tx) => {
+      const { objectClass } = tx as TxCUD<Doc>
+      return objectClass === 'materials:class:PurchaseOrder' ||
+        (tx._class === core.class.TxRemoveDoc && objectClass === 'materials:class:Material')
+    })) {
       let result: TxResult[] = []
       await this.mgr.write(ctx.id, this.mgrId, async (client: DBClient) => {
         result = await this.writeTransactions(ctx, txes, client)
