@@ -6,7 +6,7 @@ import type { Blob as PlatformBlob, Ref, TxOperations } from '@hcengineering/cor
 import attachment from '@hcengineering/attachment'
 import type { Material } from '@hcengineering/materials'
 import { uploadFile } from '@hcengineering/presentation'
-import { saveImportedPhoto } from '../saveImportedPhoto'
+import { saveImportedPhoto, uploadRetryDelays } from '../saveImportedPhoto'
 jest.mock('@hcengineering/presentation', () => ({ uploadFile: jest.fn() }))
 const id = 'fixture' as Ref<Material>
 beforeEach(() => jest.clearAllMocks())
@@ -35,6 +35,32 @@ test('new attachment is protected against the same photo being added concurrentl
     expect.objectContaining({ attachedTo: id, name: expect.stringMatching(/^excel-sha256-/) })
   )
   expect(addCollection).toHaveBeenCalledTimes(1)
+})
+
+test('a failed upload is retried before giving up', async () => {
+  uploadRetryDelays.fill(0)
+  const ops = {
+    match: jest.fn(),
+    notMatch: jest.fn(),
+    addCollection: jest.fn(),
+    commit: jest.fn().mockResolvedValue({ result: true })
+  }
+  const client = {
+    findAll: jest.fn().mockResolvedValue([]),
+    apply: jest.fn().mockReturnValue(ops)
+  } as unknown as TxOperations
+  const response: Awaited<ReturnType<typeof uploadFile>> = { uuid: 'test-blob' as Ref<PlatformBlob>, metadata: {} }
+  jest
+    .mocked(uploadFile)
+    .mockRejectedValueOnce(new Error('Upload failed with status 500'))
+    .mockRejectedValueOnce(new Error('Upload failed with status 500'))
+    .mockResolvedValue(response)
+  expect(await saveImportedPhoto(client, id, archive, 'xl/media/a.png')).toBe(true)
+  expect(uploadFile).toHaveBeenCalledTimes(3)
+
+  jest.mocked(uploadFile).mockReset().mockRejectedValue(new Error('Upload failed with status 500'))
+  await expect(saveImportedPhoto(client, id, archive, 'xl/media/a.png')).rejects.toThrow('500')
+  expect(uploadFile).toHaveBeenCalledTimes(5)
 })
 
 test('retry after a completed photo does not upload it again', async () => {

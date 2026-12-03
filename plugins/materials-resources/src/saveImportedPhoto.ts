@@ -21,7 +21,7 @@ export async function saveImportedPhoto (
   const bytes = new Uint8Array(image.bytes.length)
   bytes.set(image.bytes)
   const file = new File([bytes.buffer], image.name, { type: image.type })
-  const { uuid, metadata } = await uploadFile(file)
+  const { uuid, metadata } = await uploadWithRetry(file)
   const ops = client.apply('materials-photo')
   ops.match(materials.class.Material, { _id: material })
   ops.notMatch(attachment.class.Photo, query)
@@ -39,4 +39,18 @@ export async function saveImportedPhoto (
     throw new Error(tt('照片保存冲突，请重新预览后重试'))
   }
   return true
+}
+
+/** Waits before each retry; the file server sometimes answers 500 under a long run of uploads. */
+export const uploadRetryDelays = [2000, 5000, 10000, 20000]
+
+async function uploadWithRetry (file: File): Promise<Awaited<ReturnType<typeof uploadFile>>> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await uploadFile(file)
+    } catch (err) {
+      if (attempt >= uploadRetryDelays.length) throw err
+      await new Promise((resolve) => setTimeout(resolve, uploadRetryDelays[attempt]))
+    }
+  }
 }
