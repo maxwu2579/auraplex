@@ -125,6 +125,7 @@ export const en: Record<string, string> = {
   "问题件": 'Issue',
   "未入库": 'Not stocked',
   "部分入库": 'Partially stocked',
+  "历史记录（不入库）": 'History (no stock change)',
   "已入库": 'Stocked',
   "到货未入库": 'Received, not stocked',
   "未到货": 'Awaiting delivery',

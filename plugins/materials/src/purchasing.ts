@@ -6,7 +6,7 @@ export const purchaseStatuses = ['ordered', 'shipping', 'received', 'problem'] a
 export const purchaseIssues = ['wrong', 'short', 'damaged', 'other'] as const
 export type PurchaseStatus = typeof purchaseStatuses[number]
 export type PurchaseIssue = typeof purchaseIssues[number]
-export type ReceiptStatus = 'pending' | 'partial' | 'stocked'
+export type ReceiptStatus = 'pending' | 'partial' | 'stocked' | 'historical'
 export type PurchasePhotoKind = 'purchase' | 'receipt' | 'problem'
 
 export interface PurchaseLine {
@@ -46,7 +46,9 @@ export interface PurchaseOrder extends Doc {
   photos?: number
 }
 
-export function receiptStatus (lines: Array<Pick<PurchaseLine, 'stockedOn'>>): ReceiptStatus {
+export function receiptStatus (lines: Array<Pick<PurchaseLine, 'stockedOn'>>, source?: PurchaseOrder['source']): ReceiptStatus {
+  // Imported history never moves stock, so it must not show up as waiting to be stocked.
+  if (source === 'historical') return 'historical'
   const stocked = lines.filter((line) => line.stockedOn !== undefined).length
   if (stocked === 0) return 'pending'
   return stocked === lines.length ? 'stocked' : 'partial'

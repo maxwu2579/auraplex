@@ -34,7 +34,7 @@
   $: keyword = normalize(search)
   $: filtered = orders.filter((order) =>
     (source === '' || (order.source ?? 'new') === source) &&
-    (status === '' || order.status === status) && (stock === '' || receiptStatus(order.lines) === stock) &&
+    (status === '' || order.status === status) && (stock === '' || receiptStatus(order.lines, order.source) === stock) &&
     (supplier === '' || order.supplier === supplier) && (from === '' || order.orderDate >= from) &&
     (to === '' || order.orderDate <= to) &&
     (normalize(order.number).includes(keyword) || order.lines.some((line) => normalize(line.name).includes(keyword))))
@@ -46,7 +46,7 @@
   function exportOrders (): void {
     const title = $t('采购单')
     const rows = filtered.flatMap((order) => order.lines.map((line) => [
-      order.number, order.supplier, order.orderDate, $t(purchaseLabel[order.status]), $t(receiptLabel[receiptStatus(order.lines)]),
+      order.number, order.supplier, order.orderDate, $t(purchaseLabel[order.status]), $t(receiptLabel[receiptStatus(order.lines, order.source)]),
       line.name, line.quantity, line.unit, line.unitPrice, $t(order.source === 'historical' ? '历史导入' : '新建'), order.originalStatus, order.notes, new Date(order.modifiedOn).toLocaleString()
     ]))
     downloadWorkbook(createWorkbook([{ name: title, rows: [
@@ -96,7 +96,7 @@
             <td>{order.supplier || '—'}</td>
             <td>{order.lines.slice(0, 2).map((line) => line.name).join(' · ')}
               {#if order.lines.length > 2} {$t('等 {count} 项').replace('{count}', String(order.lines.length))}{/if}</td>
-            <td>{order.orderDate}</td><td>{$t(purchaseLabel[order.status])}</td><td>{$t(receiptLabel[receiptStatus(order.lines)])}</td>
+            <td>{order.orderDate}</td><td>{$t(purchaseLabel[order.status])}</td><td>{$t(receiptLabel[receiptStatus(order.lines, order.source)])}</td>
             <td>{$t(order.source === 'historical' ? '历史导入' : '新建')}</td>
             <td>{new Date(order.modifiedOn).toLocaleString()}</td>
           </tr>
