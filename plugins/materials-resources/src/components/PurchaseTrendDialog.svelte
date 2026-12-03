@@ -16,7 +16,7 @@
   createQuery().query(materials.class.PurchaseOrder, { status: 'received' }, (items) => {
     orders = items
     loaded = true
-  }, { projection: { lines: 1, status: 1, receivedOn: 1 } })
+  }, { projection: { lines: 1, status: 1, receivedOn: 1, source: 1, orderDate: 1 } })
   $: months = purchaseTrend(orders, material._id, range)
   $: format = new Intl.NumberFormat($chinese ? 'zh' : 'en', { maximumFractionDigits: 3 }).format
   $: series = [

@@ -38,3 +38,10 @@ test('applies 12- and 24-month ranges and gives an empty state when there are no
   expect(longer.find((row) => row.month === '2024-05')?.quantity).toBe(7)
   expect(purchaseTrend(orders, another, 12, today)).toEqual([])
 })
+
+test('counts historical purchases by the workbook date without requiring a stock movement', () => {
+  const historical = { ...order(2026, 1, [item(2)]), orderDate: '2025-12-31', source: 'historical' as const }
+  expect(purchaseTrend([historical], material, 'all', today)[0]).toEqual({
+    month: '2025-12', quantity: 2, orders: 1, averagePrice: null
+  })
+})

@@ -173,7 +173,8 @@
   {:else if orderId !== undefined && order === undefined}
     <p>{loaded ? $t('这条记录已不存在') : $t('加载中')}</p>
   {:else}
-    {#if order !== undefined}<p class="status">{$t(purchaseLabel[order.status])}</p>{/if}
+    {#if order !== undefined}<p class="status">{$t(purchaseLabel[order.status])}
+      {#if order.source === 'historical'} · {$t('历史导入')} {#if order.originalStatus} · {$t('原始状态')} {order.originalStatus}{/if}{/if}</p>{/if}
     <form on:submit|preventDefault={save}>
       <fieldset disabled={busy || !editable}>
         <div class="fields">
@@ -215,9 +216,9 @@
           {@const materialDeleted = materialsLoaded && purchaseMaterialDeleted(line, availableMaterials)}
           {@const newLink = newLinks[line.id]}
           <div class="received-line">
-            <span>{line.name}{materialDeleted ? $t('（物料已删除）') : ''} · {line.quantity}{line.unitPrice === undefined ? '' : ' × ' + line.unitPrice}</span>
+            <span>{line.name}{materialDeleted ? $t('（物料已删除）') : ''} · {line.quantity} {line.unit ?? ''}{line.unitPrice === undefined ? '' : ' × ' + line.unitPrice}</span>
             <span>{$t(line.stockedOn !== undefined ? '已入库' : order.status === 'received' ? '到货未入库' : '未到货')}</span>
-            {#if order.status === 'received' && line.stockedOn === undefined && canEdit}
+            {#if order.status === 'received' && line.stockedOn === undefined && canEdit && order.source !== 'historical'}
               {#if !materialDeleted}
                 <MaterialPicker items={materialsList} value={linkText[line.id] ?? ''} linked={newLinks[line.id]}
                   on:change={(event) => { linkText[line.id] = event.detail; newLinks[line.id] = undefined }}
@@ -231,6 +232,7 @@
       {:else}
         <p>{$t('物料行')} · {$t('未到货')}</p>
       {/if}
+      {#if order.source !== 'historical'}
       <div class="photos">
         {#each categories as category}
           <section>
@@ -249,6 +251,7 @@
           </section>
         {/each}
       </div>
+      {/if}
       {#if canEdit && order.status !== 'received'}
         {#if dirty}<p>{$t('请先保存采购单的改动')}</p>{/if}
         {#if showingIssue}

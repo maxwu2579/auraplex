@@ -38,14 +38,21 @@ function relationships (doc: Document): Map<string, string> {
   return result
 }
 
+interface WorkbookCell {
+  text: string
+  type: string
+  formula: boolean
+}
+
 /** Reads only the target worksheet and shared strings; media are never decompressed. */
-export function readStockWorkbook (data: Uint8Array): StockImportRow[] {
+export function readWorkbookSheet (data: Uint8Array, name: string, missingSheet: string):
+{ rows: Array<{ number: number, cells: Record<string, WorkbookCell> }>, date1904: boolean } {
   const fixed = new Set(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/sharedStrings.xml'])
   const parts = unzipSync(data, { filter: (file) => fixed.has(file.name) })
   const workbook = xml(parts['xl/workbook.xml'])
   const links = relationships(xml(parts['xl/_rels/workbook.xml.rels']))
-  const sheet = elements(workbook, 'sheet').find((item) => item.getAttribute('name') === 'AURA STOCK MAP-V2-K')
-  if (sheet === undefined) throw new Error(tt('未找到 AURA STOCK MAP-V2-K 工作表'))
+  const sheet = elements(workbook, 'sheet').find((item) => item.getAttribute('name') === name)
+  if (sheet === undefined) throw new Error(tt(missingSheet))
   const id = sheet.getAttributeNS(rel, 'id')
   const target = id === null ? undefined : links.get(id)
   if (target === undefined) throw new Error(tt('工作表链接无效'))
@@ -58,13 +65,8 @@ export function readStockWorkbook (data: Uint8Array): StockImportRow[] {
           .map((t) => t.textContent ?? '')
           .join('')
       )
-  interface Cell {
-    text: string
-    type: string
-    formula: boolean
-  }
-  const parsed = elements(worksheet, 'row').map((item) => {
-    const cells: Record<string, Cell> = {}
+  const rows = elements(worksheet, 'row').map((item) => {
+    const cells: Record<string, WorkbookCell> = {}
     for (const cell of elements(item, 'c')) {
       const column = /^([A-Z]+)/.exec(cell.getAttribute('r') ?? '')?.[1]
       if (column === undefined) continue
@@ -82,7 +84,13 @@ export function readStockWorkbook (data: Uint8Array): StockImportRow[] {
     }
     return { number: Number(item.getAttribute('r')), cells }
   })
-  const value = (cells: Record<string, Cell>, column: string): string => cells[column]?.text ?? ''
+  const epoch = elements(workbook, 'workbookPr')[0]?.getAttribute('date1904')
+  return { rows, date1904: epoch === '1' || epoch === 'true' }
+}
+
+export function readStockWorkbook (data: Uint8Array): StockImportRow[] {
+  const { rows: parsed } = readWorkbookSheet(data, 'AURA STOCK MAP-V2-K', '未找到 AURA STOCK MAP-V2-K 工作表')
+  const value = (cells: Record<string, WorkbookCell>, column: string): string => cells[column]?.text ?? ''
   const header = parsed.findIndex(
     (row) =>
       row.number <= 100 &&

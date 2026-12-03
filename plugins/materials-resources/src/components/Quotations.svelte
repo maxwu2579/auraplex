@@ -6,8 +6,12 @@
   import materials, { quoteTotals, type Quotation, type QuotationStatus } from '@hcengineering/materials'
   import { chinese, t } from '../trStore'
   import QuotationEditor from './QuotationEditor.svelte'
+  import QuotationSettingsDialog from './QuotationSettingsDialog.svelte'
+  import { materialManagers } from '../materialManagers'
 
   const account = getCurrentAccount()
+  const managers = materialManagers()
+  let settings = false
   const authors = createQuery()
   let quotes: Quotation[] = []
   let names = new Map<string, string>()
@@ -41,7 +45,10 @@
 <div class="page work-page">
   <header>
     <h1>{$t('报价单')}</h1>
-    {#if canEdit}<button class="primary" on:click={() => open()}>{$t('新建报价单')}</button>{/if}
+    {#if canEdit}
+      <div><button on:click={() => (settings = true)}>{$t('报价单设置')}</button>
+      <button class="primary" on:click={() => open()}>{$t('新建报价单')}</button></div>
+    {/if}
   </header>
   <div class="filters work-controls">
     <label>{$t('关键词')}<input bind:value={search} placeholder={$t('单号、客户或联系人')} /></label>
@@ -67,6 +74,7 @@
     </table>
   </div>
 </div>
+{#if settings}<QuotationSettingsDialog administrator={$managers.administrator} on:close={() => (settings = false)} />{/if}
 {#if editor}<QuotationEditor quoteId={selected} {canEdit} on:close={() => (editor = false)} />{/if}
 
 <style>

@@ -2,14 +2,15 @@
 <script lang="ts">
   import { generateId, type OperationDomain, type Ref } from '@hcengineering/core'
   import { createQuery, getClient } from '@hcengineering/presentation'
-  import materials, { currentDateInput, defaultPriceCurrency, quoteTotals,
-    type Material, type Quotation, type QuotationDiscount, type QuotationLine, type QuotationStatus } from '@hcengineering/materials'
-  import { createEventDispatcher } from 'svelte'
+  import materials, { currentDateInput, defaultPriceCurrency, defaultQuotationTerm, quotationCategories, quoteTotals,
+    type Material, type Quotation, type QuotationCategory, type QuotationCompany, type QuotationDiscount, type QuotationLine, type QuotationStatus } from '@hcengineering/materials'
+  import { createEventDispatcher, onMount } from 'svelte'
   import { chinese, t } from '../trStore'
   import { materialsErrors } from '../purchaseOrders'
   import { exportQuotationExcel, exportQuotationPdf } from '../quotationExports'
   import MaterialsDialog from './MaterialsDialog.svelte'
   import MaterialPicker from './MaterialPicker.svelte'
+  import QuotationCustomerPicker from './QuotationCustomerPicker.svelte'
 
   export let quoteId: Ref<Quotation> | undefined = undefined
   export let canEdit: boolean
@@ -19,6 +20,21 @@
   let loaded = false
   let revision: number | undefined
   let customer = ''
+  let customerAddress = ''
+  let customerPhone = ''
+  let customerFax = ''
+  let category: QuotationCategory | '' = ''
+  let terms = [defaultQuotationTerm]
+  let termsModified = false
+  let printing = false
+  const categoryLabels: Record<QuotationCategory, string> = { TRADING: '贸易', MANUFACTURING: '制造', SERVICE: '服务' }
+  onMount(() => {
+    if (quoteId !== undefined) return
+    void getClient().domainRequest<{ company?: QuotationCompany }>('materials-quotation-settings' as OperationDomain,
+      { op: 'read' }).then(({ value }) => {
+      if (value.company?.terms.length && terms.length === 1 && terms[0] === defaultQuotationTerm) terms = value.company.terms
+    }).catch(() => {})
+  })
   let contact = ''
   let quoteDate = currentDateInput()
   let validDays = 30
@@ -43,6 +59,11 @@
       if (result !== undefined && result.revision !== revision) {
         revision = result.revision
         customer = result.customer
+        customerAddress = result.customerAddress ?? ''
+        customerPhone = result.customerPhone ?? ''
+        customerFax = result.customerFax ?? ''
+        category = result.category ?? ''
+        terms = result.terms ?? [defaultQuotationTerm]
         contact = result.contact
         quoteDate = result.quoteDate
         validDays = result.validDays
@@ -59,6 +80,8 @@
   $: discount = discountKind === '' ? null : { kind: discountKind, value: Number(discountValue) }
   $: totals = quoteTotals(amounts, discount)
   $: dirty = quote !== undefined && (customer !== quote.customer || contact !== quote.contact || quoteDate !== quote.quoteDate ||
+    customerAddress !== (quote.customerAddress ?? '') || customerPhone !== (quote.customerPhone ?? '') ||
+    customerFax !== (quote.customerFax ?? '') || JSON.stringify(terms) !== JSON.stringify(quote.terms ?? [defaultQuotationTerm]) ||
     validDays !== quote.validDays || notes !== quote.notes || currency !== quote.currency || status !== quote.status ||
     lines.some((line) => line.unitPrice === '' || line.quantity === '') ||
     JSON.stringify(discount) !== JSON.stringify(quote.discount ?? null) || JSON.stringify(amounts) !== JSON.stringify(quote.lines))
@@ -87,7 +110,9 @@
     success = false
     try {
       const { value } = await getClient().domainRequest<{ id?: Ref<Quotation>, error?: string }>('materials-quotation' as OperationDomain,
-        { id: quoteId, revision, customer, contact, quoteDate, validDays, notes, currency, status, discount, lines: amounts })
+        { id: quoteId, revision, customer, customerAddress, customerPhone, customerFax,
+          category, terms: quoteId === undefined && !termsModified ? undefined : terms,
+          contact, quoteDate, validDays, notes, currency, status, discount, lines: amounts })
       if (value.error !== undefined) error = materialsErrors[value.error] ?? '操作失败，请重试'
       else { quoteId = value.id; success = true }
     } catch {
@@ -97,9 +122,16 @@
     }
   }
 
-  function print (saved: Quotation): void {
+  async function print (saved: Quotation): Promise<void> {
     error = ''
-    if (!exportQuotationPdf(saved, $t, $chinese)) error = '请允许打开打印窗口'
+    printing = true
+    try {
+      if (!await exportQuotationPdf(saved, $t, $chinese)) error = '请允许打开打印窗口'
+    } catch {
+      error = '操作失败，请重试'
+    } finally {
+      printing = false
+    }
   }
 </script>
 
@@ -110,10 +142,28 @@
   {:else}
     <form on:submit|preventDefault={save}>
       <fieldset disabled={saving || !canEdit}>
+        {#if canEdit}<QuotationCustomerPicker on:select={(event) => {
+          customer = event.detail.customer
+          contact = event.detail.contact
+          customerAddress = event.detail.address
+          customerPhone = event.detail.phone
+          customerFax = event.detail.fax
+        }} />{/if}
         <div class="fields">
           <label>{$t('客户名称')}<input required maxlength="500" bind:value={customer} /></label>
           <label>{$t('联系人')}<input maxlength="500" bind:value={contact} /></label>
-          <label>{$t('日期')}<input type="date" required bind:value={quoteDate} /></label>
+          <label>{$t('报价类别')}
+            <select bind:value={category} required={quoteId === undefined} disabled={quoteId !== undefined}>
+              <option value="">{$t('请选择')}</option>
+              {#each quotationCategories as kind}<option value={kind}>{$t(categoryLabels[kind])}</option>{/each}
+            </select>
+          </label>
+          <label>{$t('客户地址')}<textarea rows="2" maxlength="1500" bind:value={customerAddress}></textarea></label>
+          <label>{$t('电话')}<input maxlength="150" bind:value={customerPhone} /></label>
+          <label>{$t('传真')}<input maxlength="150" bind:value={customerFax} /></label>
+          <label>{$t('日期')}<input type="date" required bind:value={quoteDate}
+            min={quote?.category === undefined ? undefined : quote.year + '-01-01'}
+            max={quote?.category === undefined ? undefined : quote.year + '-12-31'} /></label>
           <label>{$t('有效期（天）')}<input type="number" min="1" max="3650" required bind:value={validDays} /></label>
           <label>{$t('币种')}<input required maxlength="3" pattern={'[A-Za-z]{3}'} bind:value={currency} /></label>
           <label>{$t('状态')}<select bind:value={status}><option value="draft">{$t('草稿')}</option>
@@ -144,6 +194,9 @@
               <small>{$t('小计')}</small>
               {line.unitPrice !== '' && Number(line.unitPrice) === 0 ? $t('赠送') : numberFormat.format(totals.amounts[index])}
             </span>
+            <label class="optional"><input type="checkbox" checked={line.optional === true} on:change={(event) => {
+              lines[index].optional = event.currentTarget.checked
+            }} />{$t('可选项')}</label>
             {#if canEdit}<button class="material-button" type="button" disabled={lines.length <= 1}
               on:click={() => (lines = lines.filter((item) => item.id !== line.id))}>{$t('移除')}</button>{/if}
           </div>
@@ -151,6 +204,18 @@
         {#if canEdit}
           <button class="material-button" type="button" disabled={lines.length >= 200} on:click={() => (lines = [...lines, blank()])}>{$t('添加物料行')}</button>
         {/if}
+        <h3>{$t('报价条款')}</h3>
+        {#each terms as term, index}
+          <div class="term-row">
+            <span>{index + 1}.</span>
+            <textarea aria-label={$t('报价条款') + ' ' + (index + 1)} maxlength="1500" rows="2"
+              value={term} on:input={(event) => { termsModified = true; terms[index] = event.currentTarget.value }}></textarea>
+            {#if canEdit}<button class="material-button" type="button"
+              on:click={() => { termsModified = true; terms = terms.filter((_, i) => i !== index) }}>{$t('移除')}</button>{/if}
+          </div>
+        {/each}
+        {#if canEdit}<button class="material-button" type="button" disabled={terms.length >= 30}
+          on:click={() => { termsModified = true; terms = [...terms, ''] }}>{$t('添加条款')}</button>{/if}
         <div class="fields summary">
           <label>{$t('折扣')}
             <select bind:value={discountKind}>
@@ -177,7 +242,7 @@
           <button type="button" class="material-button" disabled={saving || dirty} on:click={() => { if (quote !== undefined) exportQuotationExcel(quote, $t) }}>
             {$t('导出 Excel')}
           </button>
-          <button type="button" class="material-button" disabled={saving || dirty} on:click={() => { if (quote !== undefined) print(quote) }}>
+          <button type="button" class="material-button" disabled={saving || dirty || printing} on:click={() => { if (quote !== undefined) void print(quote) }}>
             {$t('打印 / 保存 PDF')}
           </button>
         {/if}
@@ -196,9 +261,11 @@
   input, select, textarea { font: inherit; color: inherit; border: 1px solid var(--theme-button-border); background: var(--theme-button-default); border-radius: 0.35rem; padding: 0.4rem; min-width: 0; }
   select option { background: var(--theme-surface); }
   h3 { font-size: 1rem; margin: 0.8rem 0 0.35rem; }
-  .line { display: grid; grid-template-columns: 0.9fr 2fr 0.7fr 0.85fr 0.85fr auto; align-items: end; gap: 0.55rem; margin-bottom: 0.6rem; }
+  .line { display: grid; grid-template-columns: 0.9fr 2fr 0.7fr 0.85fr 0.85fr auto auto; align-items: end; gap: 0.55rem; margin-bottom: 0.6rem; }
   .line-total { display: grid; text-align: right; }
   small { display: block; color: var(--theme-caption-color); }
+  .optional { display: flex; align-items: center; white-space: nowrap; }
+  .term-row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; margin: 0.4rem 0; align-items: start; }
   .summary { margin-top: 0.9rem; }
   .notes { grid-column: 1 / -1; }
   .totals { display: grid; grid-template-columns: auto auto; width: max-content; margin-left: auto; gap: 0.25rem 1rem; }

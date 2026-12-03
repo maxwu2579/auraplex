@@ -22,17 +22,51 @@ export interface QuotationLine {
   unitPrice: number
   referencePrice?: number
   referenceCurrency?: string
+  optional?: boolean
 }
 export interface QuotationDiscount {
   kind: 'amount' | 'percent'
   value: number
 }
 export type QuotationStatus = 'draft' | 'sent'
+export const quotationCategories = ['TRADING', 'MANUFACTURING', 'SERVICE'] as const
+export type QuotationCategory = typeof quotationCategories[number]
+export const defaultQuotationTerm = 'Additional mechanical parts & controls out of this quotation will be charged accordingly'
+export interface QuotationCompany {
+  name: string
+  registration: string
+  address: string
+  phone: string
+  fax: string
+  email: string
+  terms: string[]
+  footerText: string
+  footerUrl: string
+  logo: string
+}
+export interface QuotationSigner {
+  name?: string
+  initials: string
+  phone: string
+  title: string
+  email: string
+  signature: string
+}
+export interface QuotationSettings extends Doc {
+  company?: QuotationCompany
+  signer?: QuotationSigner
+  revision: number
+}
 export interface Quotation extends Doc {
   number: string
   year: number
   sequence: number
   customer: string
+  customerAddress?: string
+  customerPhone?: string
+  customerFax?: string
+  category?: QuotationCategory
+  terms?: string[]
   contact: string
   quoteDate: string
   validDays: number
@@ -50,7 +84,7 @@ export const isFreeLine = (line: Pick<QuotationLine, 'unitPrice'>): boolean => l
 
 /** Round each extended price to cents before summing and clamp discounts to the subtotal. */
 export function quoteTotals (
-  lines: Array<Pick<QuotationLine, 'quantity' | 'unitPrice'>>,
+  lines: Array<Pick<QuotationLine, 'quantity' | 'unitPrice' | 'optional'>>,
   discount?: QuotationDiscount | null
 ): { amounts: number[], subtotal: number, discount: number, total: number } {
   const amounts = lines.map(({ quantity, unitPrice }) => {
@@ -61,7 +95,7 @@ export function quoteTotals (
     const cents = BigInt(price)
     return Number((thousandths * cents + BigInt(500)) / BigInt(1000))
   })
-  const subtotal = amounts.reduce((sum, amount) => sum + amount, 0)
+  const subtotal = amounts.reduce((sum, amount, index) => sum + (lines[index].optional === true ? 0 : amount), 0)
   const requested = Math.round((discount?.value ?? 0) * 100)
   const cents = Number.isSafeInteger(requested) ? requested : 0
   const rawDiscount = discount?.kind === 'percent'

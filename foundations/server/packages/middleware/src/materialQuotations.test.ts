@@ -4,14 +4,15 @@ import core, { AccountRole, TxFactory, TxProcessor, systemAccount, type Doc, typ
 import type { Middleware, PipelineContext } from '@hcengineering/server-core'
 import { DepartmentGuardMiddleware, departmentAccessMixin, departmentClass } from './departmentGuard'
 import type { MaterialsWrite } from './materialPurchases'
-import { quotationClass, saveQuotation, touchesReferencePrices } from './materialQuotations'
+import { quotationClass, quotationPrintDetails, saveQuotation, touchesReferencePrices } from './materialQuotations'
 import { materialClass } from './materialRemoval'
+import { initialsFor, quotationSettingsClass } from './quotationSettings'
 
 const space = core.space.Workspace
 const material = 'fixture-material' as Ref<Doc>
 const actor = 'fixture-user'
 const quote = {
-  customer: 'Fixture Customer', contact: '', quoteDate: '2026-12-03', validDays: 30, notes: '', currency: 'MYR',
+  category: 'SERVICE', customer: 'Fixture Customer', contact: '', quoteDate: '2026-12-03', validDays: 30, notes: '', currency: 'MYR',
   status: 'draft', lines: [{ id: 'a', material, code: 'F-1', name: 'Fixture item', quantity: 2, unitPrice: 0 }]
 }
 
@@ -20,8 +21,9 @@ function fixture () {
     _class: materialClass, _id: material, space, referencePrice: 11, referenceCurrency: 'MYR', referenceYear: 2025
   } as unknown as Doc]])
   const find = (cls: string, query: object): Doc[] => [...rows.values()].filter((row) => row._class === cls &&
-    Object.entries(query).every(([key, value]) => Reflect.get(row, key) ===
-      (value?.$exists === false ? undefined : value)))
+    Object.entries(query).every(([key, value]) => Array.isArray(value?.$in)
+      ? value.$in.includes(Reflect.get(row, key))
+      : Reflect.get(row, key) === (value?.$exists === false ? undefined : value)))
   const apply = async (batch: TxApplyIf): Promise<boolean> => {
     if (batch.match?.some(({ _class, query }) => find(_class, query).length === 0) ||
       batch.notMatch?.some(({ _class, query }) => find(_class, query).length > 0)) return false
@@ -97,17 +99,52 @@ test('blocks direct price and history writes while allowing employees to save qu
 
 test('concurrent saves retry numbering, restart for a new year, and retain the line’s price snapshot', async () => {
   const { access, find, rows } = fixture()
-  const results = await Promise.all(Array.from({ length: 5 }, async () => await saveQuotation(quote, access)))
+  const categories = ['SERVICE', 'TRADING', 'MANUFACTURING', 'SERVICE', 'TRADING']
+  const results = await Promise.all(categories.map(async (category) => await saveQuotation({ ...quote, category }, access)))
   expect(results.every(({ id }) => id !== undefined)).toBe(true)
   expect(find(quotationClass, {}).map((row) => Reflect.get(row, 'number')).sort()).toEqual([
-    'QT-2026-0001', 'QT-2026-0002', 'QT-2026-0003', 'QT-2026-0004', 'QT-2026-0005'
+    'ARQ2026-1-SERVICE-NA', 'ARQ2026-2-TRADING-NA', 'ARQ2026-3-MANUFACTURING-NA', 'ARQ2026-4-SERVICE-NA', 'ARQ2026-5-TRADING-NA'
   ])
   const nextYear = await saveQuotation({ ...quote, quoteDate: '2027-01-01' }, access)
-  expect(rows.get(nextYear.id as string)).toMatchObject({ number: 'QT-2027-0001' })
+  expect(rows.get(nextYear.id as string)).toMatchObject({ number: 'ARQ2027-1-SERVICE-NA' })
   Reflect.set(rows.get(material) as Doc, 'referencePrice', 20)
   const id = results[0].id
+  await expect(saveQuotation({ ...quote, id, revision: 0, quoteDate: '2027-01-01' }, access)).resolves.toEqual({ error: 'quoteYear' })
   await saveQuotation({ ...quote, id, revision: 0, status: 'sent' }, access)
   expect(rows.get(id as string)).toMatchObject({
     status: 'sent', lines: [{ unitPrice: 0, referencePrice: 11, referenceCurrency: 'MYR' }]
   })
+})
+
+test('keeps a legacy quotation’s number and starts the new annual series at one', async () => {
+  const { access, rows } = fixture()
+  const legacy = 'fixture-old-quote' as Ref<Doc>
+  rows.set(legacy, { ...quote, _id: legacy, _class: quotationClass, space, category: undefined,
+    author: actor, year: 2026, sequence: 900, revision: 0, number: 'QT-2026-0900' } as unknown as Doc)
+  const { id } = await saveQuotation(quote, access)
+  expect(rows.get(id as string)).toMatchObject({ number: 'ARQ2026-1-SERVICE-NA' })
+  await saveQuotation({ ...quote, id: legacy, revision: 0, status: 'sent' }, access)
+  expect(rows.get(legacy)).toMatchObject({ number: 'QT-2026-0900', status: 'sent' })
+})
+
+test('server limits company settings to administrators and applies personal initials and signature', async () => {
+  const { rows, access, guard } = fixture()
+  const personId = 'fixture-person' as Ref<Doc>
+  rows.set(personId, { _id: personId, _class: 'contact:class:Person', personUuid: actor, name: 'Lan,Fixture' } as unknown as Doc)
+  const member = await guard(AccountRole.User, { supervisors: [actor] })
+  const settings = 'materials-quotation-settings' as OperationDomain
+  const company = { name: 'Fixture Company', registration: '', address: '', phone: '', fax: '', email: '',
+    terms: ['Fixture terms'], footerText: 'Fixture link', footerUrl: 'https://example.test', logo: '' }
+  await expect(member.middleware.domainRequest(member.ctx, settings, { op: 'company', value: company })).rejects.toThrow()
+  const admin = await guard(AccountRole.User, { administrators: [actor] })
+  await expect(admin.middleware.domainRequest(admin.ctx, settings, { op: 'company', value: company })).resolves.toMatchObject({ value: {} })
+  expect(initialsFor('Chan Jun')).toBe('CJ')
+  const signer = { initials: 'fix', phone: '000', title: 'Fixture', email: '', signature: 'fake-signature' }
+  await expect(member.middleware.domainRequest(member.ctx, settings, { op: 'signer', value: signer })).resolves.toMatchObject({ value: {} })
+  const { id } = await saveQuotation(quote, access)
+  expect(rows.get(id as string)).toMatchObject({ number: 'ARQ2026-1-SERVICE-FIX', terms: ['Fixture terms'] })
+  expect(await quotationPrintDetails(id, access)).toMatchObject({
+    company: { name: 'Fixture Company' }, signer: { name: 'Fixture Lan', signature: 'fake-signature' }
+  })
+  expect(await member.middleware.findAll(member.ctx, quotationSettingsClass, {})).toHaveLength(0)
 })

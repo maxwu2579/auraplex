@@ -16,7 +16,7 @@ const monthIndex = (date: Date): number => date.getFullYear() * 12 + date.getMon
 
 /** Count each purchase order once per month; average prices are weighted by units with a known price. */
 export function purchaseTrend (
-  orders: Array<Pick<PurchaseOrder, 'status' | 'receivedOn' | 'lines'>>,
+  orders: Array<Pick<PurchaseOrder, 'status' | 'receivedOn' | 'lines'> & Partial<Pick<PurchaseOrder, 'source' | 'orderDate'>>>,
   material: Ref<Material>,
   range: TrendRange = 12,
   today = new Date()
@@ -25,7 +25,9 @@ export function purchaseTrend (
   const byMonth = new Map<number, { quantity: number, orders: number, pricedUnits: number, value: number }>()
   for (const order of orders) {
     if (order.status !== 'received' || order.receivedOn === undefined) continue
-    const month = monthIndex(new Date(order.receivedOn))
+    const month = order.source === 'historical' && order.orderDate !== undefined
+      ? Number(order.orderDate.slice(0, 4)) * 12 + Number(order.orderDate.slice(5, 7)) - 1
+      : monthIndex(new Date(order.receivedOn))
     if (!Number.isFinite(month) || month > current) continue
     if (range !== 'all' && month <= current - range) continue
     const lines = order.lines.filter((line) => line.material === material)

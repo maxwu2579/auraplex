@@ -13,3 +13,8 @@ test('rounds line subtotals and calculates percentage and fixed discounts with f
   expect(quoteTotals(paid, { kind: 'amount', value: 90 })).toMatchObject({ total: 0, discount: 25.89 })
   expect(quoteTotals([free])).toEqual({ amounts: [0], subtotal: 0, discount: 0, total: 0 })
 })
+
+test('shows optional line subtotals separately and excludes them from discounts and totals', () => {
+  expect(quoteTotals([{ quantity: 2, unitPrice: 20 }, { quantity: 1, unitPrice: 100, optional: true }],
+    { kind: 'percent', value: 10 })).toEqual({ amounts: [40, 100], subtotal: 40, discount: 4, total: 36 })
+})

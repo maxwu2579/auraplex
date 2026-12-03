@@ -2,7 +2,7 @@
 import core, { type AccountUuid, type AttachedDoc, type Class, type Data, type Doc, type Ref,
   type Tx, type TxCUD, type TxFactory } from '@hcengineering/core'
 
-type Material = Doc & { code: string, name: string, stock: number }
+type Material = Doc & { code: string, name: string, stock: number, normalizedCode?: string }
 export const materialClass = 'materials:class:Material' as Ref<Class<Material>>
 export const stockMovementClass = 'materials:class:StockMovement' as Ref<Class<AttachedDoc & { kind?: string }>>
 export const photoClass = 'attachment:class:Photo' as Ref<Class<AttachedDoc>>

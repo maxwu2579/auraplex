@@ -13,6 +13,7 @@ export interface PurchaseLine {
   id: string
   name: string
   quantity: number
+  unit?: string
   unitPrice?: number
   material?: Ref<Material>
   stockedOn?: number
@@ -36,6 +37,11 @@ export interface PurchaseOrder extends Doc {
   status: PurchaseStatus
   history: PurchaseChange[]
   receivedOn?: number
+  source?: 'historical'
+  originalStatus?: string
+  historyCode?: string
+  historySequence?: number
+  historyFingerprint?: string
   revision: number
   photos?: number
 }

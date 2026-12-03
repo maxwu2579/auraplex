@@ -72,7 +72,9 @@ import { canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPayme
 import { isOwner, isSystem } from './utils'
 import { auditEventClass, materialClass, materialRemovalPermissions } from './materialRemoval'
 import { materialsPurchase, purchaseClass, purchasePhotoClass, type MaterialsWrite } from './materialPurchases'
-import { quotationClass, saveQuotation, setReferencePrices, touchesReferencePrices } from './materialQuotations'
+import { manageQuotationSettings, quotationSettingsClass } from './quotationSettings'
+import { importHistoricalPurchases } from './historicalPurchases'
+import { quotationClass, quotationPrintDetails, saveQuotation, setReferencePrices, touchesReferencePrices } from './materialQuotations'
 import {
   applicationRelatedClasses,
   approveRequestClass,
@@ -408,8 +410,20 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       if (!this.isMaterialManager(ctx)) forbidden()
       return { domain, value: await setReferencePrices(args, access) }
     }
+    if (domain === 'materials-quotation-settings') {
+      const access = await this.materialsWrite(ctx, args.op !== 'read')
+      return { domain, value: await manageQuotationSettings(args, access, this.isMaterialManager(ctx, false), forbidden) }
+    }
+    if (domain === 'materials-quotation-print') {
+      return { domain, value: await quotationPrintDetails(args.id, await this.materialsWrite(ctx, false)) }
+    }
     if (domain === 'materials-quotation') {
       return { domain, value: await saveQuotation(args, await this.materialsWrite(ctx)) }
+    }
+    if (domain === 'materials-history-import') {
+      const access = await this.materialsWrite(ctx)
+      if (!this.isMaterialManager(ctx, false)) forbidden()
+      return { domain, value: await importHistoricalPurchases(args, access) }
     }
     if (domain === 'materials-purchase') {
       const access = await this.materialsWrite(ctx)
@@ -901,15 +915,16 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   ): Promise<FindResult<T>> {
     // Internal loads (e.g. space security init) run without a user context.
     if (ctx.contextData === undefined || isSystem(ctx.contextData.account, ctx)) return await this.provideFindAll(ctx, _class, query, options)
-    if (_class === 'departments:class:DashboardLayout' || _class === 'departments:class:CustomerWork') return toFindResult([])
+    if (_class === quotationSettingsClass || _class === 'departments:class:DashboardLayout' || _class === 'departments:class:CustomerWork') return toFindResult([])
     const allowed = await this.moduleAccess(ctx)
     const canSeeAll = isOwner(ctx.contextData.account, ctx) || ctx.contextData.account.role === AccountRole.Maintainer
     const joins = options?.lookup !== undefined || options?.associations !== undefined
     const hidden = !canSeeAll && (joins || this.applicationReadClass(_class))
       ? await this.hiddenApplications(ctx)
       : new Set<string>()
-    if (allowed === undefined && hidden.size === 0) return await this.provideFindAll(ctx, _class, query, options)
+    if (allowed === undefined && hidden.size === 0 && !joins) return await this.provideFindAll(ctx, _class, query, options)
     const canRead = (cls: Ref<Class<Doc>>): boolean => {
+      if (cls === quotationSettingsClass) return false
       const alias = this.protectedModule(cls)
       return alias === undefined || allowed?.(alias) !== 'none'
     }
@@ -997,6 +1012,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const [allowed, hidden] = await Promise.all([this.moduleAccess(ctx), this.hiddenApplications(ctx)])
     if (allowed === undefined && hidden.size === 0) return await super.searchFulltext(ctx, query, options)
     const canRead = (cls: Ref<Class<Doc>>): boolean => {
+      if (cls === quotationSettingsClass) return false
       const alias = this.protectedModule(cls)
       return alias === undefined || allowed?.(alias) !== 'none'
     }
@@ -1092,7 +1108,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const cud = tx as TxCUD<Doc>
     if (cud._class === core.class.TxMixin &&
       (cud as TxMixin<Doc, Doc>).mixin === 'departments:mixin:DepartmentAutoMembers') forbidden()
-    if (cud.objectClass === quotationClass || cud.objectClass === purchaseClass || cud.attachedToClass === purchaseClass) forbidden()
+    if (cud.objectClass === quotationSettingsClass || cud.objectClass === quotationClass || cud.objectClass === purchaseClass || cud.attachedToClass === purchaseClass) forbidden()
     const hierarchy = this.context.hierarchy
     const inMaterialsDomain = cud.objectClass === materialClass ||
       (typeof hierarchy.findDomain === 'function' && hierarchy.hasClass(materialClass) &&
@@ -1225,10 +1241,11 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
           (includeSupervisors && department.members.supervisor.includes(account.uuid)))))
   }
 
-  private async materialsWrite (ctx: MeasureContext<SessionData>): Promise<MaterialsWrite> {
+  private async materialsWrite (ctx: MeasureContext<SessionData>, write = true): Promise<MaterialsWrite> {
     const account = ctx.contextData?.account
-    if (account === undefined || !hasAccountRole(account, AccountRole.User) ||
-      ((await this.moduleAccess(ctx))?.('materials') ?? 'edit') !== 'edit') forbidden()
+    if (account === undefined || (write && !hasAccountRole(account, AccountRole.User))) forbidden()
+    const level = (await this.moduleAccess(ctx))?.('materials') ?? 'edit'
+    if (level === 'none' || (write && level !== 'edit')) forbidden()
     await this.load(ctx)
     return {
       actor: account.uuid,

@@ -10,6 +10,7 @@ interface Line {
   id: string
   name: string
   quantity: number
+  unit?: string
   unitPrice?: number
   material?: Ref<StockMaterial>
   stockedOn?: number
@@ -29,6 +30,11 @@ interface Purchase extends Doc {
   history: Array<{ status: State, actor: AccountUuid, time: number, issue?: string, detail?: string }>
   revision: number
   receivedOn?: number
+  source?: 'historical'
+  originalStatus?: string
+  historyCode?: string
+  historySequence?: number
+  historyFingerprint?: string
 }
 type Photo = AttachedDoc<Purchase> & { file: string, name: string, type: string, size: number, lastModified: number, description: string }
 type Movement = AttachedDoc<StockMaterial> & {
@@ -110,7 +116,7 @@ export async function materialsPurchase (args: DomainParams, access: PurchaseAcc
       !text(args.notes, 5000) || lines === undefined) return { error: 'invalid' }
     const number = args.number.trim()
     const normalizedNumber = normalizePurchaseNumber(number)
-    if (normalizedNumber === '') return { error: 'invalid' }
+    if (normalizedNumber === '' || (normalizedNumber.startsWith('HIST-') && normalizedNumber !== existing?.normalizedNumber)) return { error: 'invalid' }
     if (existing?.status === 'received') return { error: 'conflict' }
     if (existing !== undefined && args.revision !== existing.revision) return { error: 'conflict' }
     if (normalizedNumber !== existing?.normalizedNumber) {
@@ -159,6 +165,7 @@ export async function materialsPurchase (args: DomainParams, access: PurchaseAcc
         match.push({ _class: purchasePhotoClass, query: proof })
       }
       if (args.op === 'stockLine') {
+        if (existing.source === 'historical') return { error: 'transition' }
         const line = lines.find((line) => line.id === args.line && line.stockedOn === undefined)
         if (existing.status !== 'received' || !text(args.material, 200) || args.material === '' ||
           line === undefined) return { error: 'conflict' }

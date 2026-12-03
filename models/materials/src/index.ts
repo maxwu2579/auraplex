@@ -40,6 +40,7 @@ import materials, {
   type MovementKind,
   type PurchaseOrder,
   type Quotation,
+  type QuotationSettings,
   type StockMovement,
   type Product,
   type BomLine,
@@ -131,6 +132,11 @@ export class TPurchaseOrder extends TDoc implements PurchaseOrder {
   @Prop(TypeString(), materials.string.PageStatus) status!: PurchaseOrder['status']
   @Prop(ArrOf(TypeRecord()), materials.string.History) history!: PurchaseOrder['history']
   @Prop(TypeTimestamp(), materials.string.Time) receivedOn?: number
+  @Prop(TypeString(), materials.string.PageStatus) source?: PurchaseOrder['source']
+  @Prop(TypeString(), materials.string.PageStatus) originalStatus?: string
+  @Prop(TypeString(), materials.string.Code) @Index(IndexKind.Indexed) historyCode?: string
+  @Prop(TypeNumber(), materials.string.Code) historySequence?: number
+  @Prop(TypeString(), materials.string.Code) @Index(IndexKind.Indexed) historyFingerprint?: string
   @Prop(TypeNumber(), materials.string.UpdatedOn) revision!: number
   @Prop(Collection(attachment.class.Photo), materials.string.Photos) photos?: number
 }
@@ -141,6 +147,11 @@ export class TQuotation extends TDoc implements Quotation {
   @Prop(TypeNumber(), materials.string.Time) @Index(IndexKind.Indexed) year!: number
   @Prop(TypeNumber(), materials.string.Code) sequence!: number
   @Prop(TypeString(), materials.string.Name) customer!: string
+  @Prop(TypeString(), materials.string.Notes) customerAddress?: string
+  @Prop(TypeString(), materials.string.Notes) customerPhone?: string
+  @Prop(TypeString(), materials.string.Notes) customerFax?: string
+  @Prop(TypeString(), materials.string.PageStatus) category?: Quotation['category']
+  @Prop(ArrOf(TypeString()), materials.string.Notes) terms?: string[]
   @Prop(TypeString(), materials.string.Name) contact!: string
   @Prop(TypeString(), materials.string.Time) quoteDate!: string
   @Prop(TypeNumber(), materials.string.Time) validDays!: number
@@ -152,8 +163,15 @@ export class TQuotation extends TDoc implements Quotation {
   @Prop(TypeAccountUuid(), materials.string.By) author!: Quotation['author']
   @Prop(TypeNumber(), materials.string.UpdatedOn) revision!: number
 }
+@Model(materials.class.QuotationSettings, core.class.Doc, 'materials_quote_settings' as Domain)
+export class TQuotationSettings extends TDoc implements QuotationSettings {
+  @Prop(TypeRecord(), materials.string.Quotations) company?: QuotationSettings['company']
+  @Prop(TypeRecord(), materials.string.Quotations) signer?: QuotationSettings['signer']
+  @Prop(TypeNumber(), materials.string.UpdatedOn) revision!: number
+}
+
 export function createModel (builder: Builder): void {
-  builder.createModel(TMaterial, TStockMovement, TProduct, TBomLine, TLowStockSettings, TPurchaseOrder, TQuotation)
+  builder.createModel(TMaterial, TStockMovement, TProduct, TBomLine, TLowStockSettings, TPurchaseOrder, TQuotation, TQuotationSettings)
   builder.mixin(materials.class.Material, core.class.Class, view.mixin.ObjectPanel, {
     component: materials.component.MaterialPanel
   })

@@ -17,7 +17,7 @@ import type { AccountUuid, AttachedDoc, Class, Doc, Ref } from '@hcengineering/c
 import { plugin, type Asset, type IntlString, type Plugin } from '@hcengineering/platform'
 import type { AnyComponent } from '@hcengineering/ui'
 import type { PurchaseOrder } from './purchasing'
-import type { Quotation, ReferencePriceChange } from './quotation'
+import type { Quotation, QuotationSettings, ReferencePriceChange } from './quotation'
 export * from './quotation'
 export * from './purchasing'
 export { purchaseTrend, type PurchaseMonth, type TrendRange } from './purchaseTrend'
@@ -171,6 +171,7 @@ export default plugin(materialsId, {
     Product: '' as Ref<Class<Product>>,
     PurchaseOrder: '' as Ref<Class<PurchaseOrder>>,
     Quotation: '' as Ref<Class<Quotation>>,
+    QuotationSettings: '' as Ref<Class<QuotationSettings>>,
     BomLine: '' as Ref<Class<BomLine>>
   },
   app: { Materials: '' as Ref<Doc> },
