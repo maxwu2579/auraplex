@@ -50,6 +50,7 @@
     "@hcengineering/contact": "workspace:^0.7.0",
     "@hcengineering/contact-resources": "workspace:^0.7.0",
     "fflate": "0.8.3",
+    "pdfjs-dist": "6.5.438",
     "@noble/hashes": "1.8.0"
   },
   "license": "EPL-2.0"

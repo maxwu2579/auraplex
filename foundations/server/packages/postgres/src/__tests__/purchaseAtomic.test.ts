@@ -53,3 +53,25 @@ test('rolls back material and collection deletes if the deletion audit cannot be
     'BEGIN', 'DELETE', 'DELETE', 'INSERT', 'ROLLBACK'
   ])
 })
+
+test('rolls back reference price updates if the import audit cannot be inserted', async () => {
+  const client = createDummyClient([])
+  const failure = new Error('fixture import audit insert failed')
+  const execute = jest.spyOn(client, 'execute').mockImplementation(async (sql: string) => {
+    if (/^INSERT INTO audit/i.test(sql)) throw failure
+    return Object.assign([], { count: /^UPDATE/i.test(sql) ? 1 : 0 })
+  })
+  const audit = 'departments:class:AuditEvent' as Ref<Class<Doc>>
+  const material = 'materials:class:Material' as Ref<Class<Doc & { referencePrice: number }>>
+  const hierarchy = { findDomain: (cls: string) => (cls === audit ? 'audit' : 'materials') as Domain } as unknown as Hierarchy
+  const adapter = new PostgresAdapter(client, new ConnectionMgr(client), { url: () => 'fixture', close: () => {} },
+    '00000000-0000-4000-8000-000000000001' as WorkspaceUuid, hierarchy, {} as ModelDb, 'fixture')
+  const factory = new TxFactory(systemAccount.primarySocialId)
+  await expect(adapter.tx(new MeasureMetricsContext('fixture', {}),
+    factory.createTxUpdateDoc(material, core.space.Workspace, 'fixture-material' as Ref<Doc>, { referencePrice: 12 }),
+    factory.createTxCreateDoc(audit, core.space.Workspace, {}, 'materials-price-import:fixture:run' as Ref<Doc>)))
+    .rejects.toThrow(failure)
+  expect(execute.mock.calls.map(([sql]) => sql.split(' ')[0].replace(';', ''))).toEqual([
+    'BEGIN', 'UPDATE', 'INSERT', 'ROLLBACK'
+  ])
+})

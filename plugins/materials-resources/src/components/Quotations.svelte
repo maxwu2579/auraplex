@@ -13,6 +13,7 @@
   import QuotationSettingsDialog from './QuotationSettingsDialog.svelte'
   import QuotationThumbnail from './QuotationThumbnail.svelte'
   import ReferencePriceDialog from './ReferencePriceDialog.svelte'
+  import ReferencePriceImportDialog from './ReferencePriceImportDialog.svelte'
 
   const account = getCurrentAccount()
   const managers = materialManagers()
@@ -38,6 +39,7 @@
   let drafting: Material[] | undefined
   let history = false
   let settings = false
+  let importing = false
 
   const photoQuery = createQuery()
   const photoIndexQuery = createQuery()
@@ -110,6 +112,7 @@
     <header>
       <h1>{$t('物料价格表')}</h1>
       <div class="controls">
+        {#if canPrice}<button disabled={!loaded} on:click={() => (importing = true)}>{$t('导入价格')}</button>{/if}
         <button on:click={() => (history = true)}>{$t('历史报价')}</button>
         {#if canEdit}<button on:click={() => (settings = true)}>{$t('报价单设置')}</button>{/if}
       </div>
@@ -184,6 +187,7 @@
 {/if}
 
 {#if preview !== undefined}<PhotoDialog material={preview} on:close={() => (preview = undefined)} />{/if}
+{#if importing && canPrice}<ReferencePriceImportDialog materials={all} on:close={() => (importing = false)} />{/if}
 {#if pricing !== undefined}<ReferencePriceDialog items={pricing} on:close={() => (pricing = undefined)} />{/if}
 {#if drafting !== undefined}<QuotationEditor seed={drafting} {canEdit} on:close={() => (drafting = undefined)} />{/if}
 {#if settings}<QuotationSettingsDialog administrator={$managers.administrator} on:close={() => (settings = false)} />{/if}

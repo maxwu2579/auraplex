@@ -1863,10 +1863,11 @@ export class PostgresAdapter extends PostgresAdapterBase {
   }
 
   async tx (ctx: MeasureContext, ...txes: Tx[]): Promise<TxResult[]> {
-    // Keep purchase receipts and material deletions with their ledger, attachments and audit writes.
+    // Keep material changes with their ledger, attachments and audit writes.
     if (txes.length > 1 && txes.some((tx) => {
-      const { objectClass } = tx as TxCUD<Doc>
+      const { objectClass, objectId } = tx as TxCUD<Doc>
       return objectClass === 'materials:class:PurchaseOrder' ||
+        (objectClass === 'departments:class:AuditEvent' && objectId.startsWith('materials-price-import:')) ||
         (tx._class === core.class.TxRemoveDoc && objectClass === 'materials:class:Material')
     })) {
       let result: TxResult[] = []

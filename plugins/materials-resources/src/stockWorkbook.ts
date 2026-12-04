@@ -44,28 +44,13 @@ interface WorkbookCell {
   formula: boolean
 }
 
-/** Reads only the target worksheet and shared strings; media are never decompressed. */
-export function readWorkbookSheet (data: Uint8Array, name: string, missingSheet: string):
-{ rows: Array<{ number: number, cells: Record<string, WorkbookCell> }>, date1904: boolean } {
-  const fixed = new Set(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/sharedStrings.xml'])
-  const parts = unzipSync(data, { filter: (file) => fixed.has(file.name) })
-  const workbook = xml(parts['xl/workbook.xml'])
-  const links = relationships(xml(parts['xl/_rels/workbook.xml.rels']))
-  const sheet = elements(workbook, 'sheet').find((item) => item.getAttribute('name') === name)
-  if (sheet === undefined) throw new Error(tt(missingSheet))
-  const id = sheet.getAttributeNS(rel, 'id')
-  const target = id === null ? undefined : links.get(id)
-  if (target === undefined) throw new Error(tt('工作表链接无效'))
-  const worksheet = xml(unzipSync(data, { filter: (file) => file.name === target })[target])
-  const shared =
-    parts['xl/sharedStrings.xml'] === undefined
-      ? []
-      : elements(xml(parts['xl/sharedStrings.xml']), 'si').map((item) =>
-        elements(item, 't')
-          .map((t) => t.textContent ?? '')
-          .join('')
-      )
-  const rows = elements(worksheet, 'row').map((item) => {
+interface WorkbookRow {
+  number: number
+  cells: Record<string, WorkbookCell>
+}
+
+function workbookRows (worksheet: Document, shared: string[]): WorkbookRow[] {
+  return elements(worksheet, 'row').map((item) => {
     const cells: Record<string, WorkbookCell> = {}
     for (const cell of elements(item, 'c')) {
       const column = /^([A-Z]+)/.exec(cell.getAttribute('r') ?? '')?.[1]
@@ -84,8 +69,49 @@ export function readWorkbookSheet (data: Uint8Array, name: string, missingSheet:
     }
     return { number: Number(item.getAttribute('r')), cells }
   })
+}
+
+function openWorkbook (data: Uint8Array): { sheets: Map<string, string | undefined>, shared: string[], date1904: boolean } {
+  const fixed = new Set(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/sharedStrings.xml'])
+  const parts = unzipSync(data, { filter: (file) => fixed.has(file.name) })
+  const workbook = xml(parts['xl/workbook.xml'])
+  const links = relationships(xml(parts['xl/_rels/workbook.xml.rels']))
+  const sheets = new Map(elements(workbook, 'sheet').map((item) => [
+    item.getAttribute('name') ?? '',
+    links.get(item.getAttributeNS(rel, 'id') ?? '')
+  ]))
+  const shared =
+    parts['xl/sharedStrings.xml'] === undefined
+      ? []
+      : elements(xml(parts['xl/sharedStrings.xml']), 'si').map((item) =>
+        elements(item, 't')
+          .map((t) => t.textContent ?? '')
+          .join('')
+      )
   const epoch = elements(workbook, 'workbookPr')[0]?.getAttribute('date1904')
-  return { rows, date1904: epoch === '1' || epoch === 'true' }
+  return { sheets, shared, date1904: epoch === '1' || epoch === 'true' }
+}
+
+/** Reads only the target worksheet and shared strings; media are never decompressed. */
+export function readWorkbookSheet (data: Uint8Array, name: string, missingSheet: string):
+{ rows: WorkbookRow[], date1904: boolean } {
+  const { sheets, shared, date1904 } = openWorkbook(data)
+  if (!sheets.has(name)) throw new Error(tt(missingSheet))
+  const target = sheets.get(name)
+  if (target === undefined) throw new Error(tt('工作表链接无效'))
+  const worksheet = xml(unzipSync(data, { filter: (file) => file.name === target })[target])
+  return { rows: workbookRows(worksheet, shared), date1904 }
+}
+
+export function readWorkbookRows (data: Uint8Array): Array<{ name: string, rows: WorkbookRow[] }> {
+  const { sheets, shared } = openWorkbook(data)
+  const targets = new Set(sheets.values())
+  const parts = unzipSync(data, { filter: (file) => targets.has(file.name) })
+  return [...sheets].flatMap(([name, target]) => {
+    if (target === undefined) throw new Error(tt('工作表链接无效'))
+    const worksheet = xml(parts[target])
+    return worksheet.documentElement.localName === 'worksheet' ? [{ name, rows: workbookRows(worksheet, shared) }] : []
+  })
 }
 
 export function readStockWorkbook (data: Uint8Array): StockImportRow[] {

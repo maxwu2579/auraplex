@@ -74,7 +74,7 @@ import { auditEventClass, materialClass, materialRemovalPermissions } from './ma
 import { materialsPurchase, purchaseClass, purchasePhotoClass, type MaterialsWrite } from './materialPurchases'
 import { manageQuotationSettings, quotationSettingsClass } from './quotationSettings'
 import { importHistoricalPurchases } from './historicalPurchases'
-import { quotationClass, quotationPrintDetails, saveQuotation, setReferencePrices, touchesReferencePrices } from './materialQuotations'
+import { importReferencePrices, priceImportAuditPrefix, quotationClass, quotationPrintDetails, saveQuotation, setReferencePrices, touchesReferencePrices } from './materialQuotations'
 import {
   applicationRelatedClasses,
   approveRequestClass,
@@ -405,10 +405,12 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   override async domainRequest (
     ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams
   ): Promise<DomainResult> {
-    if (domain === 'materials-reference-price') {
+    if (domain === 'materials-reference-price' || domain === 'materials-reference-price-import') {
       const access = await this.materialsWrite(ctx)
       if (!this.isMaterialManager(ctx)) forbidden()
-      return { domain, value: await setReferencePrices(args, access) }
+      return { domain, value: domain === 'materials-reference-price-import'
+        ? await importReferencePrices(args, access)
+        : await setReferencePrices(args, access) }
     }
     if (domain === 'materials-quotation-settings') {
       const access = await this.materialsWrite(ctx, args.op !== 'read')
@@ -1388,6 +1390,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   private async checkAudit (ctx: MeasureContext<SessionData>, tx: TxCUD<Doc>): Promise<void> {
     const owner = isOwner(ctx.contextData.account, ctx)
     const actor = ctx.contextData.account.uuid
+    if (tx.objectId?.startsWith(priceImportAuditPrefix) === true) forbidden()
     if (tx.objectClass === trackingSettingsClass) {
       if (!owner || tx._class === core.class.TxRemoveDoc) forbidden()
       return

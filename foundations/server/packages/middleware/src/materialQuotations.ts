@@ -1,7 +1,7 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import core, { generateId, TxProcessor, type AttachedDoc, type AccountUuid, type Class, type Doc, type DocumentClassQuery,
   type DomainParams, type Ref, type TxCUD } from '@hcengineering/core'
-import { materialClass, materialStockScope, photoClass } from './materialRemoval'
+import { auditEventClass, materialClass, materialStockScope, photoClass } from './materialRemoval'
 import { validDate, validQty, type MaterialsWrite } from './materialPurchases'
 import { companySettings, quotationSigner, validTerms, type QuoteCompany, type QuoteSigner } from './quotationSettings'
 
@@ -14,6 +14,18 @@ interface Pricing extends Doc {
   referenceRevision?: number
   referencePriceHistory?: Array<{ actor: AccountUuid, time: number, previous?: ReferencePrice, next: ReferencePrice }>
 }
+interface PriceImportAudit extends Doc {
+  kind: 'update'
+  actor: AccountUuid
+  label: string
+  count: number
+  firstOn: number
+  lastOn: number
+}
+
+export const priceImportAuditPrefix = 'materials-price-import:'
+const priceImportAuditClass = auditEventClass as Ref<Class<PriceImportAudit>>
+
 interface QuotePart {
   id: string
   material?: Ref<Pricing>
@@ -100,20 +112,47 @@ export async function quotationPrintDetails (
   return { company: company?.company, signer }
 }
 
+interface PriceEntry { id: string, amount: number }
+interface PriceImport { id: string, filenames: string[] }
+
 export async function setReferencePrices (args: DomainParams, access: MaterialsWrite): Promise<{ error?: string }> {
-  const { actor, factory, findOne, apply } = access
   const { ids, amount, year, month } = args
   const code = typeof args.currency === 'string' ? args.currency.trim().toUpperCase() : args.currency
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 ||
     !ids.every(idText) || !money(amount, 1e6) || !validYear(year) || !validMonth(month) || !currency(code)) return { error: 'invalid' }
+  const { error } = await writeReferencePrices([...new Set<string>(ids)].map((id) => ({ id, amount })), code, year, month, access)
+  return error === undefined ? {} : { error }
+}
+
+export async function importReferencePrices (args: DomainParams, access: MaterialsWrite): Promise<{ changed?: number, error?: string }> {
+  const { items, year, month } = args
+  const code = typeof args.currency === 'string' ? args.currency.trim().toUpperCase() : args.currency
+  if (!Array.isArray(items) || items.length === 0 || items.length > 100 ||
+    !items.every((item) => item != null && idText(item.id) && money(item.amount, 1e6)) ||
+    new Set(items.map((item) => item.id)).size !== items.length ||
+    !validYear(year) || month === undefined || !validMonth(month) || !currency(code)) return { error: 'invalid' }
+  const importId = args.importId ?? generateId()
+  const filenames = args.filenames ?? []
+  if (typeof importId !== 'string' || !/^[a-zA-Z0-9-]{1,80}$/.test(importId) ||
+    !Array.isArray(filenames) || !filenames.every((name) => text(name, 255) && name.trim() !== '' && !/[\\/]/.test(name)) ||
+    filenames.join(', ').length > 10000) return { error: 'invalid' }
+  return await writeReferencePrices(items, code, year, month, access, { id: importId, filenames })
+}
+
+async function writeReferencePrices (
+  entries: PriceEntry[], code: string, year: number, month: number | undefined, access: MaterialsWrite, imported?: PriceImport
+): Promise<{ changed?: number, error?: string }> {
+  const { actor, factory, findOne, apply } = access
   const now = Date.now()
-  const next: ReferencePrice = month === undefined ? { amount, currency: code, year } : { amount, currency: code, year, month }
   const space = core.space.Workspace
   const match: DocumentClassQuery<Doc>[] = []
+  const absent: DocumentClassQuery<Doc>[] = []
   const txes: TxCUD<Doc>[] = []
-  for (const value of new Set(ids)) {
-    const id = value as Ref<Pricing>
-    const item = await findOne(pricingClass, { _id: id, space })
+  const materials = await access.findAll(pricingClass, { _id: { $in: entries.map(({ id }) => id as Ref<Pricing>) }, space })
+  const byId = new Map(materials.map((item) => [item._id, item]))
+  for (const { id: rawId, amount } of entries) {
+    const id = rawId as Ref<Pricing>
+    const item = byId.get(id)
     if (item === undefined) return { error: 'materialMissing' }
     const previous = item.referencePrice === undefined ? undefined : {
       amount: item.referencePrice,
@@ -121,17 +160,39 @@ export async function setReferencePrices (args: DomainParams, access: MaterialsW
       year: item.referenceYear ?? year,
       ...(item.referenceMonth === undefined ? {} : { month: item.referenceMonth })
     }
-    if (previous?.amount === amount && previous.currency === code && previous.year === year && previous.month === month) continue
-    match.push({ _class: pricingClass, query: { _id: id, referenceRevision: item.referenceRevision ?? { $exists: false } } })
+    const unchanged = previous?.amount === amount && previous.currency === code && previous.year === year && previous.month === month
+    if (!unchanged || imported !== undefined) {
+      match.push({ _class: pricingClass, query: { _id: id, referenceRevision: item.referenceRevision ?? { $exists: false } } })
+    }
+    if (unchanged) continue
+    const next: ReferencePrice = month === undefined ? { amount, currency: code, year } : { amount, currency: code, year, month }
     txes.push(factory.createTxUpdateDoc(pricingClass, space, id, {
       referencePrice: amount, referenceCurrency: code, referenceYear: year, referenceMonth: month,
       referenceRevision: (item.referenceRevision ?? 0) + 1,
       referencePriceHistory: [...(item.referencePriceHistory ?? []), { actor, time: now, previous, next }]
     }))
   }
-  if (txes.length === 0) return {}
-  return await apply(factory.createTxApplyIf(space, materialStockScope, match, [], txes, 'materials-reference-prices'))
-    ? {} : { error: 'conflict' }
+  const changed = txes.length
+  if (imported !== undefined) {
+    const id = (priceImportAuditPrefix + actor + ':' + imported.id) as Ref<PriceImportAudit>
+    const existing = await findOne(priceImportAuditClass, { _id: id, space })
+    const label = (count: number): string => 'Price import · ' + count + ' · ' + imported.filenames.join(', ')
+    if (existing === undefined) {
+      absent.push({ _class: priceImportAuditClass, query: { _id: id } })
+      txes.push(factory.createTxCreateDoc(priceImportAuditClass, space, {
+        kind: 'update', actor, label: label(changed), count: changed, firstOn: now, lastOn: now
+      }, id))
+    } else {
+      if (existing.label !== label(existing.count)) return { error: 'invalid' }
+      if (changed === 0) return { changed }
+      match.push({ _class: priceImportAuditClass, query: { _id: id, count: existing.count } })
+      const count = existing.count + changed
+      txes.push(factory.createTxUpdateDoc(priceImportAuditClass, space, id, { label: label(count), count, lastOn: now }))
+    }
+  }
+  if (txes.length === 0 && imported === undefined) return { changed }
+  return await apply(factory.createTxApplyIf(space, materialStockScope, match, absent, txes, 'materials-reference-prices'))
+    ? { changed } : { error: 'conflict' }
 }
 
 export async function saveQuotation (args: DomainParams, access: MaterialsWrite): Promise<{ id?: Ref<Quote>, quote?: Quote, error?: string }> {

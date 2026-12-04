@@ -2,9 +2,9 @@
 import core, { AccountRole, TxFactory, TxProcessor, systemAccount, type Doc, type FindOptions, type MeasureContext,
   type OperationDomain, type Ref, type SessionData, type TxApplyIf, type TxCreateDoc, type TxUpdateDoc } from '@hcengineering/core'
 import type { Middleware, PipelineContext } from '@hcengineering/server-core'
-import { DepartmentGuardMiddleware, departmentAccessMixin, departmentClass } from './departmentGuard'
+import { DepartmentGuardMiddleware, auditEventClass, departmentAccessMixin, departmentClass } from './departmentGuard'
 import type { MaterialsWrite } from './materialPurchases'
-import { quotationClass, quotationPrintDetails, saveQuotation, touchesReferencePrices } from './materialQuotations'
+import { importReferencePrices, priceImportAuditPrefix, quotationClass, quotationPrintDetails, saveQuotation, touchesReferencePrices } from './materialQuotations'
 import { materialClass, photoClass } from './materialRemoval'
 import { initialsFor, quotationSettingsClass } from './quotationSettings'
 
@@ -184,4 +184,72 @@ test('saves selected material and kit photos and rejects photos belonging to a d
   await expect(saveQuotation({ ...quote, lines: [{ ...lines[0], photo: 'other-blob' }] }, access)).resolves.toEqual({ error: 'invalid' })
   const saved = await saveQuotation({ ...quote, lines }, access)
   expect(saved.quote).toMatchObject({ number: 'ARQ2026-0001', lines: [{ photo: 'fixture-blob' }, { parts: [{ photo: 'fixture-blob' }] }] })
+})
+
+const importDomain = 'materials-reference-price-import' as OperationDomain
+const item2 = 'fixture-price-2' as Ref<Doc>
+const importArgs = {
+  items: [{ id: material, amount: 11 }, { id: item2, amount: 0 }],
+  year: 2026, month: 12, currency: 'MYR', importId: 'fixture-import', filenames: ['fixture.pdf', 'fixture.csv']
+}
+
+test('checks import permission, records each price once and reuses one audit across batches', async () => {
+  const { rows, guard, find } = fixture()
+  rows.set(item2, { _id: item2, _class: materialClass, space } as Doc)
+  const staff = await guard(AccountRole.User, { employees: [actor] })
+  await expect(staff.middleware.domainRequest(staff.ctx, importDomain, importArgs)).rejects.toThrow()
+  expect(find(auditEventClass, {})).toHaveLength(0)
+  const boss = await guard(AccountRole.User, { supervisors: [actor] })
+  const send = async (args: typeof importArgs): Promise<unknown> =>
+    await boss.middleware.domainRequest(boss.ctx, importDomain, args)
+  await expect(send({ ...importArgs, items: [importArgs.items[0]] })).resolves.toMatchObject({ value: { changed: 1 } })
+  await expect(send(importArgs)).resolves.toMatchObject({ value: { changed: 1 } })
+  await expect(send(importArgs)).resolves.toMatchObject({ value: { changed: 0 } })
+  expect(rows.get(material)).toMatchObject({
+    referencePrice: 11, referenceYear: 2026, referenceMonth: 12,
+    referencePriceHistory: [{ actor, time: expect.any(Number), previous: { amount: 11, currency: 'MYR', year: 2025 },
+      next: { amount: 11, currency: 'MYR', year: 2026, month: 12 } }]
+  })
+  expect(rows.get(item2)).toMatchObject({
+    referencePrice: 0, referenceYear: 2026, referenceMonth: 12,
+    referencePriceHistory: [{ actor, time: expect.any(Number), next: { amount: 0, currency: 'MYR', year: 2026, month: 12 } }]
+  })
+  expect(find(auditEventClass, {})).toMatchObject([{
+    kind: 'update', actor, count: 2, label: 'Price import · 2 · fixture.pdf, fixture.csv',
+    firstOn: expect.any(Number), lastOn: expect.any(Number)
+  }])
+  const rerun = { ...importArgs, importId: 'fixture-import-again' }
+  await expect(send(rerun)).resolves.toMatchObject({ value: { changed: 0 } })
+  expect(Reflect.get(rows.get(item2) as Doc, 'referencePriceHistory')).toHaveLength(1)
+})
+
+test('rejects stale revisions without leaving an audit or a partial change', async () => {
+  const { rows, find, access } = fixture()
+  rows.set(item2, { _id: item2, _class: materialClass, space } as Doc)
+  const apply = access.apply
+  access.apply = async (batch) => {
+    Reflect.set(rows.get(item2) as Doc, 'referenceRevision', 1)
+    return await apply(batch)
+  }
+  await expect(importReferencePrices(importArgs, access)).resolves.toEqual({ error: 'conflict' })
+  expect(rows.get(material)).toMatchObject({ referenceYear: 2025 })
+  expect(find(auditEventClass, {})).toHaveLength(0)
+  access.apply = apply
+  await expect(importReferencePrices(importArgs, access)).resolves.toEqual({ changed: 2 })
+})
+
+test('rejects overlarge batches, duplicate IDs, invalid months and direct import audit writes', async () => {
+  const { access, guard } = fixture()
+  const boss = await guard(AccountRole.User, { supervisors: [actor] })
+  for (const args of [
+    { ...importArgs, month: 13 },
+    { ...importArgs, items: Array.from({ length: 101 }, (_, index) => ({ id: 'fixture-' + index, amount: 1 })) },
+    { ...importArgs, items: [importArgs.items[0], importArgs.items[0]] }
+  ]) {
+    await expect(boss.middleware.domainRequest(boss.ctx, importDomain, args)).resolves.toMatchObject({ value: { error: 'invalid' } })
+  }
+  const id = (priceImportAuditPrefix + actor + ':fixture-forged') as Ref<Doc>
+  const audit = access.factory.createTxCreateDoc(auditEventClass, space,
+    { kind: 'view', actor, count: 1 } as unknown as import('@hcengineering/core').Data<Doc>, id)
+  await expect(boss.middleware.tx(boss.ctx, [audit])).rejects.toThrow()
 })
