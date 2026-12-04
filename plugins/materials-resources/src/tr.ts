@@ -209,6 +209,7 @@ export const en: Record<string, string> = {
   "标为已收到": 'Mark as received',
   "确认收货（无照片）": 'Confirm receipt (no photo)',
   "无签收照片": 'No receipt photo',
+  "物料可以不填；不填的采购单会一直显示未入库": 'Materials are optional; an order without them stays not stocked',
   "标为问题件": 'Mark as an issue',
   "状态记录": 'Status history',
   "删除采购单": 'Delete purchase order',

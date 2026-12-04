@@ -131,6 +131,7 @@
   async function save (): Promise<void> {
     const input: PurchaseLine[] = []
     for (const line of lines) {
+      if (line.name.trim() === '' && line.unitPrice.trim() === '') continue // left blank: no material line
       const quantity = parseQuantity(line.quantity)
       const unitPrice = line.unitPrice.trim() === '' ? undefined : Number(line.unitPrice)
       if (line.name.trim() === '' || quantity === undefined || quantity <= 0 ||
@@ -199,10 +200,11 @@
         </div>
         {#if editable}
           <h3>{$t('物料行')}</h3>
+          <small>{$t('物料可以不填；不填的采购单会一直显示未入库')}</small>
           {#each lines as line, i (line.id)}
             <div class="line">
               <div>
-                <MaterialPicker items={materialsList} value={line.name} linked={line.material} required
+                <MaterialPicker items={materialsList} value={line.name} linked={line.material}
                   on:change={(event) => { lines[i].name = event.detail; lines[i].material = undefined }}
                   on:select={(event) => { lines[i].name = event.detail.name; lines[i].material = event.detail._id }} />
                 {#if materialsLoaded && purchaseMaterialDeleted(line, availableMaterials)}
@@ -211,7 +213,7 @@
               </div>
               <label>{$t('数量')} <input required inputmode="decimal" bind:value={line.quantity} /></label>
               <label>{$t('单价')} <input inputmode="decimal" bind:value={line.unitPrice} /></label>
-              <button type="button" class="material-button" disabled={lines.length <= 1} on:click={() => (lines = lines.filter((item) => item.id !== line.id))}>{$t('移除')}</button>
+              <button type="button" class="material-button" on:click={() => (lines = lines.filter((item) => item.id !== line.id))}>{$t('移除')}</button>
             </div>
           {/each}
           <div class="actions">

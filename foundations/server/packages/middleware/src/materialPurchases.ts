@@ -75,7 +75,8 @@ export function normalizePurchaseNumber (number: string): string {
 }
 
 function readLines (input: unknown): Line[] | undefined {
-  if (!Array.isArray(input) || input.length === 0 || input.length > 200) return
+  // An order may have no lines: buyers often do not know the material name yet; it then stays not stocked.
+  if (!Array.isArray(input) || input.length > 200) return
   const lines: Line[] = []
   const ids = new Set<string>()
   for (const line of input) {

@@ -134,3 +134,13 @@ test('administrators can confirm a delivery without a receipt photo, and the his
   expect(Reflect.get(order, 'history').at(-1)).toMatchObject({ status: 'received', noPhoto: true })
   expect(byClass(stockMovementClass).length).toBeGreaterThan(0)
 })
+
+test('an order can be saved and received without any material lines', async () => {
+  const { command, byClass } = fixture()
+  const { id } = await command({ ...draft, lines: [] })
+  expect(id).toBeDefined()
+  await command({ op: 'status', id, revision: 0, status: 'shipping' })
+  expect(await command({ op: 'status', id, revision: 1, status: 'received' })).toEqual({ id })
+  expect(byClass(purchaseClass)[0]).toMatchObject({ status: 'received', lines: [] })
+  expect(byClass(stockMovementClass)).toHaveLength(0)
+})
