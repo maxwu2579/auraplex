@@ -27,7 +27,7 @@
   let search = ''
   let category = ''
   let withPhotos = false
-  let withPrice = false
+  let priceFilter: '' | 'priced' | 'unpriced' = ''
   let page = 0
   const pageSize = 36
   let checking = new Set<Ref<Material>>()
@@ -57,7 +57,7 @@
     photographed = undefined
   }
   $: items = all.filter((item) => (category === '' || item.category === category) &&
-    (!withPhotos || (photographed?.has(item._id) ?? (item.photos ?? 0) > 0)) && (!withPrice || item.referencePrice !== undefined) &&
+    (!withPhotos || (photographed?.has(item._id) ?? (item.photos ?? 0) > 0)) && (priceFilter === '' || (priceFilter === 'priced') === (item.referencePrice !== undefined)) &&
     quotationMaterialSearch(item, search))
   $: maxPage = Math.max(0, Math.ceil(items.length / pageSize) - 1)
   $: currentPage = Math.min(page, maxPage)
@@ -121,7 +121,11 @@
         {#each categories as value}<option {value}>{value}</option>{/each}
       </select>
       <label><input type="checkbox" bind:checked={withPhotos} on:change={() => (page = 0)} />{$t('只看有图片')}</label>
-      <label><input type="checkbox" bind:checked={withPrice} on:change={() => (page = 0)} />{$t('只看已定价')}</label>
+      <select aria-label={$t('定价')} bind:value={priceFilter} on:change={() => (page = 0)}>
+        <option value="">{$t('全部价格')}</option>
+        <option value="priced">{$t('已定价')}</option>
+        <option value="unpriced">{$t('未定价')}</option>
+      </select>
       <div class="view controls">
         <button aria-pressed={view === 'grid'} on:click={() => switchView('grid')}>{$t('图片模式')}</button>
         <button aria-pressed={view === 'list'} on:click={() => switchView('list')}>{$t('列表模式')}</button>
