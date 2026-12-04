@@ -4,7 +4,7 @@
   import attachment, { type Photo } from '@hcengineering/attachment'
   import contact, { formatName } from '@hcengineering/contact'
   import { createQuery, departmentModuleLevel } from '@hcengineering/presentation'
-  import materials, { defaultPriceCurrency, quotationMaterialSearch, type Material, type ReferencePriceChange } from '@hcengineering/materials'
+  import materials, { defaultPriceCurrency, quotationMaterialSearch, priceDateLabel, type Material, type ReferencePriceChange } from '@hcengineering/materials'
   import { chinese, t } from '../trStore'
   import { materialManagers } from '../materialManagers'
   import PhotoDialog from './PhotoDialog.svelte'
@@ -133,7 +133,7 @@
       {:else}
         {#if view === 'list'}
           <div class="list header-row"><span></span><span>{$t('图片')}</span><span>{$t('编号')}</span><span>{$t('名称')}</span>
-            <span>{$t('默认价格')}</span><span>{$t('价格年份')}</span><span>{$t('最后改价')}</span></div>
+            <span>{$t('默认价格')}</span><span>{$t('价格年月')}</span><span>{$t('最后改价')}</span></div>
         {/if}
         <div class:grid={view === 'grid'}>
           {#each visible as item (item._id)}
@@ -152,7 +152,7 @@
               {#if canPrice}<button class="price" on:click={() => (pricing = [item])} aria-label={$t('设定默认价格') + ' ' + item.code}>{price}</button>
               {:else}<span class="price">{price}</span>{/if}
               {#if view === 'list'}
-                <span>{item.referenceYear ?? '—'}</span>
+                <span>{priceDateLabel(item.referenceYear, item.referenceMonth)}</span>
                 <span>{change === undefined ? '—' : (people.get(String(change.actor)) ?? change.actor) + ' · ' + new Date(change.time).toLocaleString()}</span>
               {/if}
             </article>

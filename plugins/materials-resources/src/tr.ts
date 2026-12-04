@@ -18,6 +18,7 @@ export const en: Record<string, string> = {
   "默认价格": 'Default price',
   "未定价": 'No price',
   "价格年份": 'Price year',
+  "价格年月": 'Price month',
   "最后改价": 'Last price change',
   "设定默认价格": 'Set default price',
   "批量设定默认价格": 'Set default prices',

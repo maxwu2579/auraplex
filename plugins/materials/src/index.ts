@@ -48,6 +48,7 @@ export interface Material extends Doc {
   referencePrice?: number
   referenceCurrency?: string
   referenceYear?: number
+  referenceMonth?: number
   referenceRevision?: number
   referencePriceHistory?: ReferencePriceChange[]
 }

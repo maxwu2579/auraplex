@@ -70,7 +70,7 @@ test.each([
   const { rows, guard } = fixture()
   const { ctx, middleware } = await guard(role, membership)
   const domain = 'materials-reference-price' as OperationDomain
-  const args = { ids: [material], amount: 12.5, currency: 'sgd', year: 2026 }
+  const args = { ids: [material], amount: 12.5, currency: 'sgd', year: 2026, month: 3 }
   const action = middleware.domainRequest(ctx, domain, args)
   if (!allowed) {
     await expect(action).rejects.toThrow()
@@ -79,10 +79,10 @@ test.each([
   }
   await expect(action).resolves.toMatchObject({ value: {} })
   const row = rows.get(material)
-  expect(row).toMatchObject({ referencePrice: 12.5, referenceCurrency: 'SGD', referenceYear: 2026,
+  expect(row).toMatchObject({ referencePrice: 12.5, referenceCurrency: 'SGD', referenceYear: 2026, referenceMonth: 3,
     referencePriceHistory: [{
       actor, time: expect.any(Number), previous: { amount: 11, currency: 'MYR', year: 2025 },
-      next: { amount: 12.5, currency: 'SGD', year: 2026 }
+      next: { amount: 12.5, currency: 'SGD', year: 2026, month: 3 }
     }]
   })
   await middleware.domainRequest(ctx, domain, args)

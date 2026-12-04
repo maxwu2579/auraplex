@@ -1,7 +1,7 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
   import contact, { formatName } from '@hcengineering/contact'
-  import type { Material, ReferencePrice } from '@hcengineering/materials'
+  import { priceDateLabel, type Material, type ReferencePrice } from '@hcengineering/materials'
   import { createQuery } from '@hcengineering/presentation'
   import { t } from '../trStore'
   export let material: Material
@@ -14,12 +14,12 @@
         names = new Map(people.flatMap((person) => person.personUuid === undefined ? [] : [[String(person.personUuid), formatName(person.name)]]))
       })
   }
-  const price = ({ amount, currency, year }: ReferencePrice): string => currency + ' ' + amount.toFixed(2) + ' (' + year + ')'
+  const price = ({ amount, currency, year, month }: ReferencePrice): string => currency + ' ' + amount.toFixed(2) + ' (' + priceDateLabel(year, month) + ')'
 </script>
 
 {#if material.referencePrice !== undefined}
   <p><strong>{$t('默认价格')}</strong> · {material.referenceCurrency ?? 'MYR'} {material.referencePrice.toFixed(2)}
-    {#if material.referenceYear !== undefined} ({material.referenceYear}){/if}</p>
+    {#if material.referenceYear !== undefined} ({priceDateLabel(material.referenceYear, material.referenceMonth)}){/if}</p>
 {:else}<p>{$t('还没有默认价格')}</p>{/if}
 {#if history.length > 0}
   <details>

@@ -5,11 +5,12 @@ import { materialClass, materialStockScope, photoClass } from './materialRemoval
 import { validDate, validQty, type MaterialsWrite } from './materialPurchases'
 import { companySettings, quotationSigner, validTerms, type QuoteCompany, type QuoteSigner } from './quotationSettings'
 
-interface ReferencePrice { amount: number, currency: string, year: number }
+interface ReferencePrice { amount: number, currency: string, year: number, month?: number }
 interface Pricing extends Doc {
   referencePrice?: number
   referenceCurrency?: string
   referenceYear?: number
+  referenceMonth?: number
   referenceRevision?: number
   referencePriceHistory?: Array<{ actor: AccountUuid, time: number, previous?: ReferencePrice, next: ReferencePrice }>
 }
@@ -68,12 +69,13 @@ const pricingClass = materialClass as Ref<Class<Pricing>>
 const quoteScope = 'materials-quotations'
 const categories = ['PARTS', 'TRADING', 'MANUFACTURING', 'SERVICE']
 const quotePhotoClass = photoClass as Ref<Class<AttachedDoc & { file: string }>>
-const priceFields = new Set(['referencePrice', 'referenceCurrency', 'referenceYear', 'referenceRevision', 'referencePriceHistory'])
+const priceFields = new Set(['referencePrice', 'referenceCurrency', 'referenceYear', 'referenceMonth', 'referenceRevision', 'referencePriceHistory'])
 const text = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max
 const money = (value: unknown, max: number): value is number => typeof value === 'number' &&
   value >= 0 && value <= max && Math.round(value * 100) / 100 === value
 const currency = (value: unknown): value is string => typeof value === 'string' && /^[A-Z]{3}$/.test(value)
 const validYear = (value: number): boolean => Number.isSafeInteger(value) && value >= 1900 && value <= 9999
+const validMonth = (value: unknown): boolean => value === undefined || (Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= 12)
 const idText = (value: unknown): value is string => text(value, 200) && value !== ''
 
 export function touchesReferencePrices (data: object): boolean {
@@ -100,12 +102,12 @@ export async function quotationPrintDetails (
 
 export async function setReferencePrices (args: DomainParams, access: MaterialsWrite): Promise<{ error?: string }> {
   const { actor, factory, findOne, apply } = access
-  const { ids, amount, year } = args
+  const { ids, amount, year, month } = args
   const code = typeof args.currency === 'string' ? args.currency.trim().toUpperCase() : args.currency
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 ||
-    !ids.every(idText) || !money(amount, 1e6) || !validYear(year) || !currency(code)) return { error: 'invalid' }
+    !ids.every(idText) || !money(amount, 1e6) || !validYear(year) || !validMonth(month) || !currency(code)) return { error: 'invalid' }
   const now = Date.now()
-  const next = { amount, currency: code, year }
+  const next: ReferencePrice = month === undefined ? { amount, currency: code, year } : { amount, currency: code, year, month }
   const space = core.space.Workspace
   const match: DocumentClassQuery<Doc>[] = []
   const txes: TxCUD<Doc>[] = []
@@ -114,12 +116,15 @@ export async function setReferencePrices (args: DomainParams, access: MaterialsW
     const item = await findOne(pricingClass, { _id: id, space })
     if (item === undefined) return { error: 'materialMissing' }
     const previous = item.referencePrice === undefined ? undefined : {
-      amount: item.referencePrice, currency: item.referenceCurrency ?? 'MYR', year: item.referenceYear ?? year
+      amount: item.referencePrice,
+      currency: item.referenceCurrency ?? 'MYR',
+      year: item.referenceYear ?? year,
+      ...(item.referenceMonth === undefined ? {} : { month: item.referenceMonth })
     }
-    if (previous?.amount === amount && previous.currency === code && previous.year === year) continue
+    if (previous?.amount === amount && previous.currency === code && previous.year === year && previous.month === month) continue
     match.push({ _class: pricingClass, query: { _id: id, referenceRevision: item.referenceRevision ?? { $exists: false } } })
     txes.push(factory.createTxUpdateDoc(pricingClass, space, id, {
-      referencePrice: amount, referenceCurrency: code, referenceYear: year,
+      referencePrice: amount, referenceCurrency: code, referenceYear: year, referenceMonth: month,
       referenceRevision: (item.referenceRevision ?? 0) + 1,
       referencePriceHistory: [...(item.referencePriceHistory ?? []), { actor, time: now, previous, next }]
     }))

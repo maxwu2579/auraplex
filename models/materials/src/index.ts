@@ -79,6 +79,7 @@ export class TMaterial extends TDoc implements Material {
   @Prop(TypeNumber(), materials.string.ReferencePrice) referencePrice?: number
   @Prop(TypeString(), materials.string.ReferencePrice) referenceCurrency?: string
   @Prop(TypeNumber(), materials.string.ReferencePrice) referenceYear?: number
+  @Prop(TypeNumber(), materials.string.ReferencePrice) referenceMonth?: number
   @Prop(TypeNumber(), materials.string.UpdatedOn) referenceRevision?: number
   @Prop(ArrOf(TypeRecord()), materials.string.History) referencePriceHistory?: Material['referencePriceHistory']
 }

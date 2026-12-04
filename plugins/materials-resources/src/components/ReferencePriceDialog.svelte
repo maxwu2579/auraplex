@@ -14,7 +14,11 @@
   const single = items.length === 1 ? items[0] : undefined
   let amount = single?.referencePrice === undefined ? '' : String(single.referencePrice)
   let currency = single?.referenceCurrency ?? defaultPriceCurrency
-  let year = single?.referenceYear ?? new Date().getFullYear()
+  const today = new Date()
+  // A price can change several times a year, so it is dated by month ("2026-03").
+  let priceMonth = single?.referenceYear === undefined
+    ? today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0')
+    : single.referenceYear + '-' + String(single.referenceMonth ?? 1).padStart(2, '0')
   let saving = false
   let error = ''
   let done = 0
@@ -26,8 +30,9 @@
     try {
       for (let start = done; start < items.length; start += 100) {
         const ids = items.slice(start, start + 100).map((item) => item._id)
+        const [year, month] = priceMonth.split('-').map(Number)
         const result = await getClient().domainRequest<{ error?: string }>('materials-reference-price' as OperationDomain,
-          { ids, amount: Number(amount), currency, year })
+          { ids, amount: Number(amount), currency, year, month })
         if (result.value.error !== undefined) {
           error = materialsErrors[result.value.error] ?? '操作失败，请重试'
           return
@@ -51,7 +56,7 @@
       <label>{$t('默认价格')}<input type="number" min="0" max="1000000" step="0.01" required value={amount}
         disabled={saving || done > 0} on:input={(event) => (amount = event.currentTarget.value)} /></label>
       <label>{$t('币种')}<input minlength="3" maxlength="3" pattern={'[A-Za-z]{3}'} required bind:value={currency} disabled={saving || done > 0} /></label>
-      <label>{$t('价格年份')}<input type="number" min="1900" max="9999" required bind:value={year} disabled={saving || done > 0} /></label>
+      <label>{$t('价格年月')}<input type="month" min="1900-01" max="9999-12" required bind:value={priceMonth} disabled={saving || done > 0} /></label>
     </div>
     {#if done > 0}<p role="status">{$t('已保存 {done} / {total}').replace('{done}', String(done)).replace('{total}', String(items.length))}</p>{/if}
     {#if error}<p role="alert" class="error">{$t(error)}</p>{/if}

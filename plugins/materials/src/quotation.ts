@@ -6,6 +6,13 @@ export interface ReferencePrice {
   amount: number
   currency: string
   year: number
+  /** 1–12; prices can change several times a year. Older prices only have a year. */
+  month?: number
+}
+/** Shows when a default price was set: "2026-03", or just "2026" for older prices. */
+export function priceDateLabel (year?: number, month?: number): string {
+  if (year === undefined) return '—'
+  return month === undefined ? String(year) : year + '-' + String(month).padStart(2, '0')
 }
 export interface ReferencePriceChange {
   actor: AccountUuid
