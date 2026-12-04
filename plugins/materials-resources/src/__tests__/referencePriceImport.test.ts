@@ -40,6 +40,11 @@ test('reconstructs lines and split codes from unordered fake PDF blocks', () => 
   expect(rows.map(({ code, options }) => [code, options[0].amount])).toEqual([['FAKE-01', 1234.5], ['TEST_02', 0]])
 })
 
+test('matches codes with an apostrophe when the PDF prints a curly quote', () => {
+  const rows = parseReferencePrices(lines(['ROLL-200’s-K roller 15.00']), [material("ROLL-200's-K")])
+  expect(rows.map(({ code, options }) => [code, options[0]?.amount])).toEqual([["ROLL-200's-K", 15]])
+})
+
 test('skips a known code without a price, displays unknown codes and rejects ambiguous directory codes', () => {
   const rows = parseReferencePrices(lines(['TEST-01 fixture X12', 'NONE-404 20', 'AA-02 0', 'AA-03 8', 'AA-04 -3.00']),
     [material('TEST-01'), material('AA-02'), material('AA-03'), material('AA_03'), material('AA-04')])

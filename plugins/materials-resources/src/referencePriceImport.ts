@@ -39,7 +39,9 @@ export function pdfPriceLines (blocks: TextBlock[]): string[] {
 interface CodeNode { children: Map<string, CodeNode>, materials: Material[] }
 const codeCharacter = /[\p{L}\p{N}_-]/u
 const separator = /[\s_-]/
-const canonicalCode = (value: string): string => normalizeCode(value).replace(/[\s_-]/g, '')
+// PDFs usually turn a typed ' into a curly quote, so codes like 200's must still match.
+const straightQuotes = (value: string): string => value.replace(/[‘’ʼ`]/g, "'")
+const canonicalCode = (value: string): string => normalizeCode(straightQuotes(value)).replace(/[\s_-]/g, '')
 
 function buildCodeIndex (materials: Material[]): CodeNode {
   const root: CodeNode = { children: new Map(), materials: [] }
@@ -102,7 +104,7 @@ export function parseReferencePrices (lines: PriceSource[], materials: Material[
   const index = buildCodeIndex(materials)
   const rows = new Map<string, PriceImportRow>()
   for (const source of lines) {
-    const line = normalizeCode(source.text)
+    const line = normalizeCode(straightQuotes(source.text))
     const match = findCode(line, index)
     if (match === undefined || match.materials.length !== 1) {
       const code = match === undefined
