@@ -7,6 +7,7 @@
   import { t } from '../trStore'
   import { materialsErrors } from '../purchaseOrders'
   import MaterialsDialog from './MaterialsDialog.svelte'
+  import ReferencePriceHistory from './ReferencePriceHistory.svelte'
 
   export let items: Material[]
   const dispatch = createEventDispatcher()
@@ -42,14 +43,15 @@
   }
 </script>
 
-<MaterialsDialog title={$t('设定参考价')} busy={saving} on:close={() => dispatch('close')}>
+<MaterialsDialog title={$t('设定默认价格')} busy={saving} on:close={() => dispatch('close')}>
   <p>{single === undefined ? $t('已选 {count} 个物料').replace('{count}', String(items.length)) : single.code + ' · ' + single.name}</p>
+  {#if single !== undefined}<ReferencePriceHistory material={single} />{/if}
   <form on:submit|preventDefault={save}>
     <div class="fields">
-      <label>{$t('参考价')}<input type="number" min="0" max="1000000" step="0.01" required value={amount}
+      <label>{$t('默认价格')}<input type="number" min="0" max="1000000" step="0.01" required value={amount}
         disabled={saving || done > 0} on:input={(event) => (amount = event.currentTarget.value)} /></label>
       <label>{$t('币种')}<input minlength="3" maxlength="3" pattern={'[A-Za-z]{3}'} required bind:value={currency} disabled={saving || done > 0} /></label>
-      <label>{$t('参考价年份')}<input type="number" min="1900" max="9999" required bind:value={year} disabled={saving || done > 0} /></label>
+      <label>{$t('价格年份')}<input type="number" min="1900" max="9999" required bind:value={year} disabled={saving || done > 0} /></label>
     </div>
     {#if done > 0}<p role="status">{$t('已保存 {done} / {total}').replace('{done}', String(done)).replace('{total}', String(items.length))}</p>{/if}
     {#if error}<p role="alert" class="error">{$t(error)}</p>{/if}

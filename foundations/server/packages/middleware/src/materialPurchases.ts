@@ -49,6 +49,7 @@ export interface MaterialsWrite {
   factory: TxFactory
   findOne: <T extends Doc>(cls: Ref<Class<T>>, query: DocumentQuery<T>, options?: FindOptions<T>) => Promise<T | undefined>
   apply: (batch: TxApplyIf) => Promise<boolean>
+  findAll: <T extends Doc>(cls: Ref<Class<T>>, query: DocumentQuery<T>, options?: FindOptions<T>) => Promise<T[]>
 }
 interface PurchaseAccess extends MaterialsWrite {
   auditClass: Ref<Class<Doc>>

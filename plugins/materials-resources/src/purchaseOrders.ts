@@ -10,6 +10,7 @@ export const photoLabel: Record<PurchasePhotoKind, string> = { purchase: '购买
 
 export const materialsErrors: Record<string, string> = {
   invalid: '请检查必填项和数字',
+  quoteLimit: '当年四位报价单号已用完',
   quoteYear: '已有报价单的日期只能改在同一年',
   duplicateOrConflict: '单号已存在，或数据已变化，请检查后重试',
   missing: '这条记录已不存在',

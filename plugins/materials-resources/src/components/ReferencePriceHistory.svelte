@@ -18,12 +18,12 @@
 </script>
 
 {#if material.referencePrice !== undefined}
-  <p><strong>{$t('参考价')}</strong> · {material.referenceCurrency ?? 'MYR'} {material.referencePrice.toFixed(2)}
+  <p><strong>{$t('默认价格')}</strong> · {material.referenceCurrency ?? 'MYR'} {material.referencePrice.toFixed(2)}
     {#if material.referenceYear !== undefined} ({material.referenceYear}){/if}</p>
-{:else}<p>{$t('还没有参考价')}</p>{/if}
+{:else}<p>{$t('还没有默认价格')}</p>{/if}
 {#if history.length > 0}
   <details>
-    <summary>{$t('参考价历史')}</summary>
+    <summary>{$t('默认价格历史')}</summary>
     <ul>
       {#each history.slice().reverse() as event}
         <li>{new Date(event.time).toLocaleString()} · {names.get(event.actor) ?? event.actor}

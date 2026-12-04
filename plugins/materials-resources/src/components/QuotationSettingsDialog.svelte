@@ -13,11 +13,12 @@
   const domain = 'materials-quotation-settings' as OperationDomain
   const companyFields = [
     ['name', '公司名称'], ['registration', '公司注册号'], ['address', '公司地址'], ['phone', '电话'],
-    ['fax', '传真'], ['email', '邮箱'], ['footerText', '页尾链接文字'], ['footerUrl', '页尾链接网址']
+    ['fax', '传真'], ['email', '邮箱'], ['sstId', 'SST ID'], ['website', '网站'],
+    ['opening', '报价开场白'], ['defaultNote', '默认备注'], ['footerText', '页尾链接文字'], ['footerUrl', '页尾链接网址']
   ] as const
   const signerFields = [['initials', '做单人缩写'], ['phone', '电话'], ['title', '职位'], ['email', '邮箱']] as const
   let company: QuotationCompany = { name: '', registration: '', address: '', phone: '', fax: '', email: '',
-    footerText: '', footerUrl: '', logo: '', terms: [] }
+    footerText: '', footerUrl: '', logo: '', terms: [], sstId: '', website: '', opening: '', defaultNote: '' }
   let signer: QuotationSigner = { initials: '', phone: '', title: '', email: '', signature: '' }
   let termsText = ''
   let busy = true
@@ -31,7 +32,7 @@
   async function load (): Promise<void> {
     try {
       const { value } = await client.domainRequest<{ company?: QuotationCompany, signer?: QuotationSigner }>(domain, { op: 'read' })
-      if (value.company !== undefined) company = value.company
+      if (value.company !== undefined) company = { ...company, ...value.company }
       if (value.signer !== undefined) signer = value.signer
       termsText = company.terms.join('\n')
       ready = true
@@ -88,7 +89,7 @@
         <fieldset disabled={busy}>
           {#each companyFields as [key, label]}
             <label>{$t(label)}
-              {#if key === 'address'}<textarea rows="3" maxlength="1500" bind:value={company[key]}></textarea>
+              {#if key === 'address' || key === 'opening' || key === 'defaultNote'}<textarea rows="3" maxlength="1500" bind:value={company[key]}></textarea>
               {:else}<input maxlength="500" bind:value={company[key]} />{/if}
             </label>
           {/each}

@@ -476,7 +476,7 @@
         <button disabled={selectedRows.length === 0 || preparingDeletion} on:click={() => prepareDeletion(selectedRows)}>
           {$t('删除所选')}
         </button>
-        <button disabled={selectedRows.length === 0} on:click={() => (priceTargets = selectedRows)}>{$t('设定参考价')}</button>
+        <button disabled={selectedRows.length === 0} on:click={() => (priceTargets = selectedRows)}>{$t('设定默认价格')}</button>
       {/if}
       {#if isOwnerOrMaintainer()}
         <button on:click={() => (importing = true)}><Label label={materials.string.PageImportExcel} /></button>
@@ -753,7 +753,7 @@
             <ReferencePriceHistory material={liveSelected} />
             {#if mayDelete}
               <button type="button" on:click={() => { if (liveSelected !== undefined) priceTargets = [liveSelected] }}>
-                {$t('设定参考价')}
+                {$t('设定默认价格')}
               </button>
             {/if}
           </div>

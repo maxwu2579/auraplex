@@ -5,7 +5,8 @@ import type { MaterialsWrite } from './materialPurchases'
 
 export interface QuoteCompany {
   name: string; registration: string; address: string; phone: string; fax: string; email: string;
-  terms: string[]; footerText: string; footerUrl: string; logo: string
+  terms: string[]; footerText: string; footerUrl: string; logo: string;
+  sstId?: string; website?: string; opening?: string; defaultNote?: string
 }
 export interface QuoteSigner { initials: string; phone: string; title: string; email: string; signature: string }
 interface Settings extends Doc {
@@ -19,6 +20,7 @@ const signerId = (actor: AccountUuid): Ref<Settings> => ('materials:quotation-si
 const personClass = 'contact:class:Person' as Ref<Class<Doc & { name: string, personUuid: AccountUuid }>>
 const space = core.space.Workspace
 const companyKeys = ['name', 'registration', 'address', 'phone', 'fax', 'email', 'footerText', 'footerUrl', 'logo'] as const
+const newCompanyKeys = ['sstId', 'website', 'opening', 'defaultNote'] as const
 const signerKeys = ['initials', 'phone', 'title', 'email', 'signature'] as const
 
 export const validTerms = (value: unknown): value is string[] =>
@@ -42,7 +44,7 @@ export async function quotationSigner (access: MaterialsWrite, actor: AccountUui
 }
 
 function clean<K extends string> (raw: any, keys: readonly K[]): Record<K, string> | undefined {
-  if (raw == null || keys.some((key) => typeof raw[key] !== 'string' || raw[key].length > (key === 'address' ? 1500 : 500))) return
+  if (raw == null || keys.some((key) => typeof raw[key] !== 'string' || raw[key].length > (['address', 'opening', 'defaultNote'].includes(key) ? 1500 : 500))) return
   return Object.fromEntries(keys.map((key) => [key, raw[key].trim()])) as Record<K, string>
 }
 
@@ -63,8 +65,10 @@ export async function manageQuotationSettings (
     const fields = clean(args.value, companyKeys)
     if (fields === undefined || !validTerms(args.value.terms) || !safeId(fields.logo) ||
       (fields.footerUrl !== '' && !/^https?:\/\/[^\s]+$/i.test(fields.footerUrl))) return { error: 'invalid' }
+    const additions = clean(Object.fromEntries(newCompanyKeys.map((key) => [key, args.value[key] ?? ''])), newCompanyKeys)
+    if (additions === undefined) return { error: 'invalid' }
     id = companyId
-    values = { company: { ...fields, terms: args.value.terms.map((term: string) => term.trim()).filter(Boolean) } }
+    values = { company: { ...fields, ...additions, terms: args.value.terms.map((term: string) => term.trim()).filter(Boolean) } }
   } else if (args.op === 'signer') {
     const fields = clean(args.value, signerKeys)
     if (fields === undefined || !safeId(fields.signature) || !/^[\p{L}\p{N}]{0,8}$/u.test(fields.initials)) return { error: 'invalid' }

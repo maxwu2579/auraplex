@@ -150,6 +150,13 @@ export class TQuotation extends TDoc implements Quotation {
   @Prop(TypeString(), materials.string.Notes) customerAddress?: string
   @Prop(TypeString(), materials.string.Notes) customerPhone?: string
   @Prop(TypeString(), materials.string.Notes) customerFax?: string
+  @Prop(TypeString(), materials.string.Notes) yourRef?: string
+  @Prop(TypeString(), materials.string.Notes) cc?: string
+  @Prop(TypeString(), materials.string.By) from?: string
+  @Prop(TypeString(), materials.string.Notes) validity?: string
+  @Prop(TypeString(), materials.string.Notes) deliveryTerm?: string
+  @Prop(TypeString(), materials.string.Notes) paymentTerm?: string
+  @Prop(TypeString(), materials.string.By) signerInitials?: string
   @Prop(TypeString(), materials.string.PageStatus) category?: Quotation['category']
   @Prop(ArrOf(TypeString()), materials.string.Notes) terms?: string[]
   @Prop(TypeString(), materials.string.Name) contact!: string

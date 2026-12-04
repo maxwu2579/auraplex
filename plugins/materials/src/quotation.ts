@@ -13,6 +13,12 @@ export interface ReferencePriceChange {
   previous?: ReferencePrice
   next: ReferencePrice
 }
+export interface QuotationPart {
+  id: string
+  material?: Ref<Material>
+  code: string
+  photo?: string | null
+}
 export interface QuotationLine {
   id: string
   material?: Ref<Material>
@@ -23,13 +29,17 @@ export interface QuotationLine {
   referencePrice?: number
   referenceCurrency?: string
   optional?: boolean
+  kind?: 'material' | 'free' | 'kit'
+  uom?: string
+  photo?: string | null
+  parts?: QuotationPart[]
 }
 export interface QuotationDiscount {
   kind: 'amount' | 'percent'
   value: number
 }
 export type QuotationStatus = 'draft' | 'sent'
-export const quotationCategories = ['TRADING', 'MANUFACTURING', 'SERVICE'] as const
+export const quotationCategories = ['PARTS', 'TRADING', 'MANUFACTURING', 'SERVICE'] as const
 export type QuotationCategory = typeof quotationCategories[number]
 export const defaultQuotationTerm = 'Additional mechanical parts & controls out of this quotation will be charged accordingly'
 export interface QuotationCompany {
@@ -43,6 +53,10 @@ export interface QuotationCompany {
   footerText: string
   footerUrl: string
   logo: string
+  sstId?: string
+  website?: string
+  opening?: string
+  defaultNote?: string
 }
 export interface QuotationSigner {
   name?: string
@@ -65,6 +79,13 @@ export interface Quotation extends Doc {
   customerAddress?: string
   customerPhone?: string
   customerFax?: string
+  yourRef?: string
+  cc?: string
+  from?: string
+  validity?: string
+  deliveryTerm?: string
+  paymentTerm?: string
+  signerInitials?: string
   category?: QuotationCategory
   terms?: string[]
   contact: string
@@ -80,6 +101,30 @@ export interface Quotation extends Doc {
 }
 
 export const defaultPriceCurrency = 'MYR'
+export const quotationOpening = 'Thank you for your inquiry. We are pleased to submit our quote as follows:'
+export const maxQuotationParts = 8
+const searchKey = (value: string): string => value.normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+export function quotationMaterialSearch (
+  material: Pick<Material, 'code' | 'name' | 'model' | 'category' | 'brand'>, search: string
+): boolean {
+  const fields = [material.code, material.name, material.model, material.category, material.brand].map((item) => searchKey(item ?? ''))
+  return search.trim().split(/\s+/u).map(searchKey).filter(Boolean).every((word) => fields.some((field) => field.includes(word)))
+}
+
+export function quotationFilename (
+  quote: Pick<Quotation, 'number' | 'category' | 'signerInitials' | 'customer'>, initials?: string
+): string {
+  const clean = (value: string): string => value.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/[ .]+$/u, '')
+  const first = quote.customer.normalize('NFKC').trim().split(/\s+/u)[0] ?? ''
+  const customer = Array.from(searchKey(first)).slice(0, 20).join('')
+  const legacySuffix = /^ARQ\d{4}-\d+-[A-Z]+-([^\s]+)$/u.exec(quote.number)?.[1]
+  const number = clean(quote.number)
+  if (!/^ARQ\d{4}-\d{4}$/u.test(number)) return [number, customer].filter(Boolean).join('-') || 'Quotation'
+  return [number, quote.category ?? 'PARTS', searchKey(quote.signerInitials || initials || legacySuffix || 'NA'), customer || 'CUSTOMER']
+    .filter(Boolean).join('-')
+}
+
 export const isFreeLine = (line: Pick<QuotationLine, 'unitPrice'>): boolean => line.unitPrice === 0
 
 /** Round each extended price to cents before summing and clamp discounts to the subtotal. */

@@ -1,7 +1,7 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import core, { generateId, SortingOrder, type AccountUuid, type Class, type Doc, type DocumentClassQuery,
+import core, { generateId, TxProcessor, type AttachedDoc, type AccountUuid, type Class, type Doc, type DocumentClassQuery,
   type DomainParams, type Ref, type TxCUD } from '@hcengineering/core'
-import { materialClass, materialStockScope } from './materialRemoval'
+import { materialClass, materialStockScope, photoClass } from './materialRemoval'
 import { validDate, validQty, type MaterialsWrite } from './materialPurchases'
 import { companySettings, quotationSigner, validTerms, type QuoteCompany, type QuoteSigner } from './quotationSettings'
 
@@ -13,6 +13,12 @@ interface Pricing extends Doc {
   referenceRevision?: number
   referencePriceHistory?: Array<{ actor: AccountUuid, time: number, previous?: ReferencePrice, next: ReferencePrice }>
 }
+interface QuotePart {
+  id: string
+  material?: Ref<Pricing>
+  code: string
+  photo?: string | null
+}
 interface QuoteLine {
   id: string
   material?: Ref<Pricing>
@@ -23,6 +29,10 @@ interface QuoteLine {
   referencePrice?: number
   referenceCurrency?: string
   optional?: boolean
+  kind?: 'material' | 'free' | 'kit'
+  uom?: string
+  photo?: string | null
+  parts?: QuotePart[]
 }
 interface Quote extends Doc {
   number: string
@@ -32,6 +42,13 @@ interface Quote extends Doc {
   customerAddress?: string
   customerPhone?: string
   customerFax?: string
+  yourRef?: string
+  cc?: string
+  from?: string
+  validity?: string
+  deliveryTerm?: string
+  paymentTerm?: string
+  signerInitials?: string
   category?: string
   terms?: string[]
   contact: string
@@ -49,8 +66,8 @@ interface Quote extends Doc {
 export const quotationClass = 'materials:class:Quotation' as Ref<Class<Quote>>
 const pricingClass = materialClass as Ref<Class<Pricing>>
 const quoteScope = 'materials-quotations'
-const categories = ['TRADING', 'MANUFACTURING', 'SERVICE']
-const defaultTerm = 'Additional mechanical parts & controls out of this quotation will be charged accordingly'
+const categories = ['PARTS', 'TRADING', 'MANUFACTURING', 'SERVICE']
+const quotePhotoClass = photoClass as Ref<Class<AttachedDoc & { file: string }>>
 const priceFields = new Set(['referencePrice', 'referenceCurrency', 'referenceYear', 'referenceRevision', 'referencePriceHistory'])
 const text = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max
 const money = (value: unknown, max: number): value is number => typeof value === 'number' &&
@@ -67,13 +84,8 @@ export function touchesReferencePrices (data: object): boolean {
         (key === '$rename' && Object.values(value).some((target) => typeof target === 'string' && protectedKey(target))))))
 }
 
-export function quotationNumber (year: number, sequence: number, category: string, initials: string): string {
-  return ['ARQ' + year, sequence, category, initials].join('-')
-}
-
-async function configuredTerms (access: MaterialsWrite): Promise<string[]> {
-  const defaults = (await companySettings(access))?.company?.terms ?? []
-  return defaults.length === 0 ? [defaultTerm] : defaults
+export function quotationNumber (year: number, sequence: number): string {
+  return 'ARQ' + year + '-' + String(sequence).padStart(4, '0')
 }
 
 export async function quotationPrintDetails (
@@ -117,7 +129,7 @@ export async function setReferencePrices (args: DomainParams, access: MaterialsW
     ? {} : { error: 'conflict' }
 }
 
-export async function saveQuotation (args: DomainParams, access: MaterialsWrite): Promise<{ id?: Ref<Quote>, error?: string }> {
+export async function saveQuotation (args: DomainParams, access: MaterialsWrite): Promise<{ id?: Ref<Quote>, quote?: Quote, error?: string }> {
   const { actor, factory, findOne, apply } = access
   const { customer, contact, quoteDate, validDays, notes, status } = args
   const code = typeof args.currency === 'string' ? args.currency.trim().toUpperCase() : args.currency
@@ -145,8 +157,14 @@ export async function saveQuotation (args: DomainParams, access: MaterialsWrite)
   if (!text(args.customerAddress ?? '', 1500) || !text(args.customerPhone ?? '', 150) ||
     !text(args.customerFax ?? '', 150)) return { error: 'invalid' }
   const terms: string[] = args.terms === undefined
-    ? (existing?.terms ?? await configuredTerms(access))
+    ? existing?.terms ?? []
     : args.terms.map((term: string) => term.trim()).filter(Boolean)
+  const headerKeys = ['yourRef', 'cc', 'from', 'validity', 'deliveryTerm', 'paymentTerm'] as const
+  if (headerKeys.some((key) => !text(args[key] ?? '', 500))) return { error: 'invalid' }
+  const header = Object.fromEntries(headerKeys.map((key) => [key, (args[key] ?? existing?.[key] ?? '').trim()]))
+  const photoAllowed = async (material: Ref<Pricing> | undefined, photo: unknown, stored?: string | null): Promise<boolean> =>
+    photo == null || (idText(photo) && material !== undefined && (photo === stored ||
+      await findOne(quotePhotoClass, { attachedTo: material, file: photo }) !== undefined))
   const previous = new Map(existing?.lines.map((line) => [line.id, line]))
   const lines: QuoteLine[] = []
   const lineIds = new Set<string>()
@@ -156,11 +174,34 @@ export async function saveQuotation (args: DomainParams, access: MaterialsWrite)
       input.name.trim() === '' || !text(input.code, 200) || !validQty(input.quantity) || input.quantity > 100000 ||
       !money(input.unitPrice, 1e6) || (input.material !== undefined && !idText(input.material))) return { error: 'invalid' }
     lineIds.add(input.id)
-    const line: QuoteLine = { id: input.id, code: input.code.trim(), name: input.name.trim(),
-      quantity: input.quantity, unitPrice: input.unitPrice, optional: input.optional === true }
+    const old = previous.get(input.id)
+    const kind = input.kind ?? old?.kind ?? (input.material === undefined ? 'free' : 'material')
+    if (!['material', 'free', 'kit'].includes(kind) || (kind !== 'material' && input.material !== undefined) ||
+      !text(input.uom ?? 'UNIT', 24) || (input.uom ?? 'UNIT').trim() === '') return { error: 'invalid' }
+    const line: QuoteLine = { id: input.id, code: input.code.trim(), name: input.name.trim(), kind,
+      uom: (input.uom ?? 'UNIT').trim(), quantity: input.quantity, unitPrice: input.unitPrice, optional: input.optional === true }
+    if (kind === 'kit') {
+      const parts = input.parts ?? []
+      if (!Array.isArray(parts) || parts.length === 0 || parts.length > 8) return { error: 'invalid' }
+      const partsById = new Map(old?.parts?.map((part) => [part.id, part]))
+      const ids = new Set<string>()
+      line.parts = []
+      for (const part of parts) {
+        if (part == null || !idText(part.id) || ids.has(part.id) || !text(part.code, 200) || part.code.trim() === '' ||
+          (part.material !== undefined && !idText(part.material))) return { error: 'invalid' }
+        ids.add(part.id)
+        const partBefore = partsById.get(part.id)
+        const preservedPhoto = partBefore !== undefined && partBefore.material === part.material ? partBefore.photo : undefined
+        if (part.material !== undefined && partBefore?.material !== part.material &&
+          await findOne(pricingClass, { _id: part.material, space }) === undefined) return { error: 'materialMissing' }
+        if (!await photoAllowed(part.material, part.photo, preservedPhoto)) return { error: 'invalid' }
+        line.parts.push({ id: part.id, material: part.material, code: part.code.trim(), photo: part.photo })
+      }
+    }
     if (input.material !== undefined) {
       line.material = input.material
-      const old = previous.get(input.id)
+      if (!await photoAllowed(input.material, input.photo, old?.material === input.material ? old?.photo : undefined)) return { error: 'invalid' }
+      line.photo = input.photo
       if (old?.material === input.material && old !== undefined) {
         line.referencePrice = old.referencePrice
         line.referenceCurrency = old.referenceCurrency
@@ -177,29 +218,32 @@ export async function saveQuotation (args: DomainParams, access: MaterialsWrite)
 
   const values = { customer: customer.trim(), contact: contact.trim(), quoteDate, validDays, notes: notes.trim(),
     customerAddress: (args.customerAddress ?? '').trim(), customerPhone: (args.customerPhone ?? '').trim(),
-    customerFax: (args.customerFax ?? '').trim(), terms,
+    customerFax: (args.customerFax ?? '').trim(), terms, ...header,
     currency: code, lines, discount, status } as Pick<Quote, 'customer' | 'contact' | 'quoteDate' | 'validDays' | 'notes' |
       'currency' | 'lines' | 'discount' | 'status' | 'customerAddress' | 'customerPhone' | 'customerFax' | 'terms'>
   if (existing !== undefined) {
     const tx = factory.createTxUpdateDoc(quotationClass, space, existing._id, { ...values, revision: existing.revision + 1 })
     const batch = factory.createTxApplyIf(space, quoteScope,
       [{ _class: quotationClass, query: { _id: existing._id, revision: existing.revision } }], [], [tx], 'materials-quotation')
-    return await apply(batch) ? { id: existing._id } : { error: 'conflict' }
+    return await apply(batch) ? { id: existing._id, quote: { ...existing, ...values, revision: existing.revision + 1 } } : { error: 'conflict' }
   }
 
-  // The scope makes notMatch and creation indivisible across clients; a competing save gets a fresh sequence.
+  // The shared scope and uniqueness check let concurrent saves retry without consuming a number.
   const id = generateId<Quote>()
-  const { initials } = await quotationSigner(access, actor)
-  // Each category (TRADING / MANUFACTURING / SERVICE) counts on its own and restarts every year.
-  const annual = { year, category }
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const recent = await findOne(quotationClass, { ...annual, space }, { sort: { sequence: SortingOrder.Descending } })
-    const sequence = (recent?.sequence ?? 0) + 1
-    const number = quotationNumber(year, sequence, category, initials)
-    const tx = factory.createTxCreateDoc(quotationClass, space, { ...values, number, year, sequence, category, author: actor, revision: 0 }, id)
-    const batch = factory.createTxApplyIf(space, quoteScope, [], [{ _class: quotationClass, query: { ...annual, sequence } }, { _class: quotationClass, query: { number } }],
+  const { initials, name } = await quotationSigner(access, actor)
+  const annual = new RegExp('^ARQ' + year + '-([0-9]{4})$')
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const issued = await access.findAll(quotationClass, { number: { $like: 'ARQ' + year + '-%' }, space }, { projection: { number: 1 } })
+    const sequence = issued.reduce((max, quote) => Math.max(max, Number(annual.exec(quote.number)?.[1] ?? 0)), 0) + 1
+    if (sequence > 9999) return { error: 'quoteLimit' }
+    const number = quotationNumber(year, sequence)
+    const tx = factory.createTxCreateDoc(quotationClass, space, {
+      ...values, from: args.from === undefined ? name : args.from.trim(), signerInitials: initials,
+      number, year, sequence, category, author: actor, revision: 0
+    }, id)
+    const batch = factory.createTxApplyIf(space, quoteScope, [], [{ _class: quotationClass, query: { number, space } }],
       [tx], 'materials-quotation')
-    if (await apply(batch)) return { id }
+    if (await apply(batch)) return { id, quote: TxProcessor.createDoc2Doc(tx) }
   }
   return { error: 'conflict' }
 }

@@ -1,96 +1,215 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
   import { AccountRole, getCurrentAccount, hasAccountRole, SortingOrder, type Ref } from '@hcengineering/core'
+  import attachment, { type Photo } from '@hcengineering/attachment'
   import contact, { formatName } from '@hcengineering/contact'
   import { createQuery, departmentModuleLevel } from '@hcengineering/presentation'
-  import materials, { quoteTotals, type Quotation, type QuotationStatus } from '@hcengineering/materials'
+  import materials, { defaultPriceCurrency, quotationMaterialSearch, type Material, type ReferencePriceChange } from '@hcengineering/materials'
   import { chinese, t } from '../trStore'
-  import QuotationEditor from './QuotationEditor.svelte'
-  import QuotationSettingsDialog from './QuotationSettingsDialog.svelte'
   import { materialManagers } from '../materialManagers'
+  import PhotoDialog from './PhotoDialog.svelte'
+  import QuotationEditor from './QuotationEditor.svelte'
+  import QuotationHistory from './QuotationHistory.svelte'
+  import QuotationSettingsDialog from './QuotationSettingsDialog.svelte'
+  import QuotationThumbnail from './QuotationThumbnail.svelte'
+  import ReferencePriceDialog from './ReferencePriceDialog.svelte'
 
   const account = getCurrentAccount()
   const managers = materialManagers()
-  let settings = false
-  const authors = createQuery()
-  let quotes: Quotation[] = []
-  let names = new Map<string, string>()
-  let status: QuotationStatus | '' = ''
-  let search = ''
-  let from = ''
-  let to = ''
-  let editor = false
-  let selected: Ref<Quotation> | undefined
+  const viewKey = 'materials:quotation-price-view:' + account.uuid
+  type View = 'grid' | 'list'
+  function savedView (): View {
+    try { return localStorage.getItem(viewKey) === 'list' ? 'list' : 'grid' } catch { return 'grid' }
+  }
+  let view = savedView()
+  let all: Material[] = []
   let loaded = false
-  const normalize = (value: string): string => value.normalize('NFKC').trim().toLocaleLowerCase()
-  createQuery().query(materials.class.Quotation, {}, (items) => { quotes = items; loaded = true },
-    { sort: { modifiedOn: SortingOrder.Descending } })
-  $: if (quotes.length > 0) {
-    authors.query(contact.class.Person, { personUuid: { $in: [...new Set(quotes.map((quote) => quote.author))] } }, (people) => {
-      names = new Map(people.flatMap((person) => person.personUuid === undefined ? [] : [[String(person.personUuid), formatName(person.name)]]))
+  let search = ''
+  let category = ''
+  let withPhotos = false
+  let withPrice = false
+  let page = 0
+  const pageSize = 36
+  let checking = new Set<Ref<Material>>()
+  let photos = new Map<Ref<Material>, Photo>()
+  let people = new Map<string, string>()
+  let preview: Material | undefined
+  let pricing: Material[] | undefined
+  let drafting: Material[] | undefined
+  let history = false
+  let settings = false
+
+  const photoQuery = createQuery()
+  const photoIndexQuery = createQuery()
+  let photographed: Set<Ref<Material>> | undefined
+  const authors = createQuery()
+  createQuery().query(materials.class.Material, {}, (docs) => { all = docs; loaded = true },
+    { sort: { code: SortingOrder.Ascending } })
+  $: canEdit = hasAccountRole(account, AccountRole.User) && $departmentModuleLevel('materials') === 'edit'
+  $: canPrice = canEdit && $managers.supervisor
+  $: categories = [...new Set(all.map((item) => item.category).filter(Boolean))].sort()
+  $: if (withPhotos) {
+    photoIndexQuery.query(attachment.class.Photo, { attachedToClass: materials.class.Material }, (docs) => {
+      photographed = new Set(docs.map((photo) => photo.attachedTo as Ref<Material>))
+    }, { projection: { attachedTo: 1 } })
+  } else {
+    photoIndexQuery.unsubscribe()
+    photographed = undefined
+  }
+  $: items = all.filter((item) => (category === '' || item.category === category) &&
+    (!withPhotos || (photographed?.has(item._id) ?? (item.photos ?? 0) > 0)) && (!withPrice || item.referencePrice !== undefined) &&
+    quotationMaterialSearch(item, search))
+  $: maxPage = Math.max(0, Math.ceil(items.length / pageSize) - 1)
+  $: currentPage = Math.min(page, maxPage)
+  $: visible = items.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
+  $: byId = new Map(all.map((item) => [item._id, item]))
+  $: selected = [...checking].flatMap((id) => byId.get(id) ?? [])
+  $: if (visible.length > 0 && !history) {
+    photoQuery.query(attachment.class.Photo, { attachedTo: { $in: visible.map((item) => item._id) } }, (docs) => {
+      const first = new Map<Ref<Material>, Photo>()
+      for (const photo of docs) {
+        const id = photo.attachedTo as Ref<Material>
+        if (!first.has(id)) first.set(id, photo)
+      }
+      photos = first
+    }, { sort: { createdOn: SortingOrder.Ascending, _id: SortingOrder.Ascending } })
+  }
+  $: if (view === 'list') {
+    const actors = [...new Set(visible.flatMap((item) => {
+      const edit = lastPrice(item)
+      return edit === undefined ? [] : [edit.actor]
+    }))]
+    if (actors.length > 0) authors.query(contact.class.Person, { personUuid: { $in: actors } }, (docs) => {
+      people = new Map(docs.map((person) => [String(person.personUuid), formatName(person.name)]))
     })
   }
-  $: canEdit = hasAccountRole(account, AccountRole.User) && $departmentModuleLevel('materials') === 'edit'
-  $: keyword = normalize(search)
-  $: filtered = quotes.filter((quote) => (status === '' || status === quote.status) &&
-    (from === '' || quote.quoteDate >= from) && (to === '' || quote.quoteDate <= to) &&
-    [quote.number, quote.customer, quote.contact, names.get(quote.author) ?? ''].some((value) => normalize(value).includes(keyword)))
-  $: numberFormat = new Intl.NumberFormat($chinese ? 'zh' : 'en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  function open (id?: Ref<Quotation>): void {
-    selected = id
-    editor = true
+
+  function switchView (value: View): void {
+    view = value
+    try { localStorage.setItem(viewKey, value) } catch {}
   }
+
+  function toggle (id: Ref<Material>): void {
+    const next = new Set(checking)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    checking = next
+  }
+
+  function lastPrice (item: Material): ReferencePriceChange | undefined {
+    const entries = item.referencePriceHistory ?? []
+    return entries[entries.length - 1]
+  }
+  $: numberFormat = new Intl.NumberFormat($chinese ? 'zh' : 'en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 </script>
 
-<div class="page work-page">
-  <header>
-    <h1>{$t('报价单')}</h1>
+{#if history}
+  <QuotationHistory on:close={() => (history = false)} />
+{:else}
+  <section class="page work-page" aria-label={$t('物料价格表')}>
+    <header>
+      <h1>{$t('物料价格表')}</h1>
+      <div class="controls">
+        <button on:click={() => (history = true)}>{$t('历史报价')}</button>
+        {#if canEdit}<button on:click={() => (settings = true)}>{$t('报价单设置')}</button>{/if}
+      </div>
+    </header>
+    <div class="controls filters work-controls">
+      <input aria-label={$t('搜索物料')} placeholder={$t('搜编号、名称、型号、类别、品牌')} bind:value={search} on:input={() => (page = 0)} />
+      <select aria-label={$t('类别')} bind:value={category} on:change={() => (page = 0)}>
+        <option value="">{$t('全部')}</option>
+        {#each categories as value}<option {value}>{value}</option>{/each}
+      </select>
+      <label><input type="checkbox" bind:checked={withPhotos} on:change={() => (page = 0)} />{$t('只看有图片')}</label>
+      <label><input type="checkbox" bind:checked={withPrice} on:change={() => (page = 0)} />{$t('只看已定价')}</label>
+      <div class="view controls">
+        <button aria-pressed={view === 'grid'} on:click={() => switchView('grid')}>{$t('图片模式')}</button>
+        <button aria-pressed={view === 'list'} on:click={() => switchView('list')}>{$t('列表模式')}</button>
+      </div>
+    </div>
+    <div class="results">
+      {#if visible.length === 0}
+        <p role="status">{loaded ? $t('没有符合条件的记录') : $t('加载中')}</p>
+      {:else}
+        {#if view === 'list'}
+          <div class="list header-row"><span></span><span>{$t('图片')}</span><span>{$t('编号')}</span><span>{$t('名称')}</span>
+            <span>{$t('默认价格')}</span><span>{$t('价格年份')}</span><span>{$t('最后改价')}</span></div>
+        {/if}
+        <div class:grid={view === 'grid'}>
+          {#each visible as item (item._id)}
+            {@const change = lastPrice(item)}
+            {@const price = item.referencePrice === undefined ? $t('未定价') : (item.referenceCurrency ?? defaultPriceCurrency) + ' ' + numberFormat.format(item.referencePrice)}
+            <article class:card={view === 'grid'} class:list={view === 'list'} class:checked={checking.has(item._id)}>
+              {#if canEdit}
+                <input class="select-item" type="checkbox" checked={checking.has(item._id)} on:change={() => toggle(item._id)}
+                  aria-label={$t('选择物料 {code}').replace('{code}', () => item.code)} />
+              {:else}<span></span>{/if}
+              <button class="thumb" aria-label={$t('预览图片') + ' ' + item.name} on:click={() => (preview = item)} disabled={!photos.has(item._id)}>
+                <QuotationThumbnail file={photos.get(item._id)?.file} name={item.name} size={view === 'grid' ? 320 : 96} />
+              </button>
+              <span class="code">{item.code}</span>
+              <strong class="name" title={item.name}>{item.name}</strong>
+              {#if canPrice}<button class="price" on:click={() => (pricing = [item])} aria-label={$t('设定默认价格') + ' ' + item.code}>{price}</button>
+              {:else}<span class="price">{price}</span>{/if}
+              {#if view === 'list'}
+                <span>{item.referenceYear ?? '—'}</span>
+                <span>{change === undefined ? '—' : (people.get(String(change.actor)) ?? change.actor) + ' · ' + new Date(change.time).toLocaleString()}</span>
+              {/if}
+            </article>
+          {/each}
+        </div>
+      {/if}
+    </div>
+    <div class="navigation controls">
+      <span>{$t('第 {current} / {total} 页').replace('{current}', String(currentPage + 1)).replace('{total}', String(maxPage + 1))}</span>
+      <button disabled={currentPage === 0} on:click={() => (page = currentPage - 1)}>{$t('上一页')}</button>
+      <button disabled={currentPage === maxPage} on:click={() => (page = currentPage + 1)}>{$t('下一页')}</button>
+    </div>
     {#if canEdit}
-      <div><button on:click={() => (settings = true)}>{$t('报价单设置')}</button>
-      <button class="primary" on:click={() => open()}>{$t('新建报价单')}</button></div>
+      <footer class="controls">
+        <strong>{$t('已选 {count} 个物料').replace('{count}', String(selected.length))}</strong>
+        {#if canPrice}<button disabled={selected.length === 0} on:click={() => (pricing = selected)}>{$t('批量设定默认价格')}</button>{/if}
+        <button disabled={selected.length === 0} on:click={() => (checking = new Set())}>{$t('清空')}</button>
+        <button class="primary" disabled={selected.length === 0 || selected.length > 200} on:click={() => (drafting = selected)}>
+          {$t('导出报价单')} →
+        </button>
+        {#if selected.length > 200}<small role="status">{$t('一张报价单最多 200 行')}</small>{/if}
+      </footer>
     {/if}
-  </header>
-  <div class="filters work-controls">
-    <label>{$t('关键词')}<input bind:value={search} placeholder={$t('单号、客户或联系人')} /></label>
-    <label>{$t('状态')}<select bind:value={status}><option value="">{$t('全部')}</option>
-      <option value="draft">{$t('草稿')}</option><option value="sent">{$t('已发送')}</option></select>
-    </label>
-    <label>{$t('起始日期')}<input type="date" bind:value={from} /></label>
-    <label>{$t('截止日期')}<input type="date" bind:value={to} /></label>
-  </div>
-  <div class="table-wrap work-panel">
-    <table>
-      <thead><tr>{#each ['报价单号', '客户名称', '日期', '合计', '状态', '做单人'] as heading}<th>{$t(heading)}</th>{/each}</tr></thead>
-      <tbody>
-        {#each filtered as quote (quote._id)}
-          <tr>
-            <td><button class="link" on:click={() => open(quote._id)}>{quote.number}</button></td>
-            <td>{quote.customer}</td><td>{quote.quoteDate}</td>
-            <td>{quote.currency} {numberFormat.format(quoteTotals(quote.lines, quote.discount).total)}</td>
-            <td>{$t(quote.status === 'draft' ? '草稿' : '已发送')}</td><td>{names.get(quote.author) ?? quote.author}</td>
-          </tr>
-        {:else}<tr><td colspan="6">{loaded ? $t('没有符合条件的记录') : $t('加载中')}</td></tr>{/each}
-      </tbody>
-    </table>
-  </div>
-</div>
+  </section>
+{/if}
+
+{#if preview !== undefined}<PhotoDialog material={preview} on:close={() => (preview = undefined)} />{/if}
+{#if pricing !== undefined}<ReferencePriceDialog items={pricing} on:close={() => (pricing = undefined)} />{/if}
+{#if drafting !== undefined}<QuotationEditor seed={drafting} {canEdit} on:close={() => (drafting = undefined)} />{/if}
 {#if settings}<QuotationSettingsDialog administrator={$managers.administrator} on:close={() => (settings = false)} />{/if}
-{#if editor}<QuotationEditor quoteId={selected} {canEdit} on:close={() => (editor = false)} />{/if}
 
 <style>
-  .page { width: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 1.4rem; gap: 1rem; color: var(--theme-content-color); }
-  header, .filters { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
+  .page { width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.75rem; padding: 1.15rem; }
+  header, .controls, label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
   header { justify-content: space-between; }
   h1 { margin: 0; font-size: var(--theme-title-size); }
-  label { display: grid; gap: 0.2rem; color: var(--theme-caption-color); }
-  button, input, select { font: inherit; border: 1px solid var(--theme-button-border); background: var(--theme-button-default); color: var(--theme-content-color); border-radius: 0.4rem; padding: 0.45rem 0.65rem; }
-  select option { background: var(--theme-surface); }
+  .filters > input { flex: 1; min-width: 12rem; }
+  .view { margin-left: auto; }
+  button, input:not([type=checkbox]), select { font: inherit; border: 1px solid var(--theme-button-border); background: var(--theme-button-default); color: var(--theme-content-color); border-radius: 0.4rem; padding: 0.4rem 0.6rem; }
   button { cursor: pointer; }
-  .primary { background: var(--theme-accent); color: var(--theme-on-accent); }
-  .link { padding: 0; border: 0; background: transparent; text-decoration: underline; }
-  .table-wrap { overflow: auto; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; }
-  table { width: 100%; border-collapse: collapse; text-align: left; }
-  th, td { padding: 0.65rem; border-bottom: 1px solid var(--theme-divider-color); white-space: nowrap; }
-  th { color: var(--theme-caption-color); }
-  @media (max-width: 600px) { .page { padding: 0.75rem; } }
+  button:disabled { opacity: 0.55; cursor: default; }
+  button[aria-pressed=true], button.primary { background: var(--theme-accent); color: var(--theme-on-accent); }
+  .results { flex: 1; min-height: 0; overflow: auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.7rem; }
+  .card { position: relative; padding: 0.65rem; display: grid; gap: 0.35rem; justify-items: start; background: var(--theme-surface); border: 1px solid var(--theme-divider-color); border-radius: 0.55rem; min-width: 0; }
+  .card.checked, .list.checked { border-color: var(--theme-accent); }
+  .card .select-item { position: absolute; z-index: 1; top: 0.75rem; left: 0.75rem; }
+  .thumb { display: grid; place-items: center; overflow: hidden; }
+  .card .thumb { width: 100%; height: 9rem; }
+  .code { font-size: 0.8rem; color: var(--theme-caption-color); overflow-wrap: anywhere; }
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .price { white-space: nowrap; }
+  .list { display: grid; grid-template-columns: 1.4rem 3.35rem minmax(8rem, 1fr) minmax(11rem, 2fr) 8rem 5rem minmax(11rem, 1fr); align-items: center; min-width: 48rem; gap: 0.65rem; padding: 0.45rem; border-bottom: 1px solid var(--theme-divider-color); }
+  .header-row { position: sticky; top: 0; background: var(--theme-surface); z-index: 2; color: var(--theme-caption-color); }
+  .list .thumb { height: 2.8rem; }
+  .navigation { justify-content: flex-end; }
+  footer { border-top: 1px solid var(--theme-divider-color); justify-content: flex-end; padding-top: 0.65rem; }
+  footer strong { margin-right: auto; }
+  @media (max-width: 620px) { .page { padding: 0.65rem; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .card .thumb { height: 7.5rem; } }
 </style>

@@ -1251,6 +1251,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       actor: account.uuid,
       factory: new TxFactory(account.primarySocialId),
       findOne: async (cls, query, options) => (await this.next?.findAll(ctx, cls, query, { ...options, limit: 1 }))?.[0],
+      findAll: async (cls, query, options) => (await this.next?.findAll(ctx, cls, query, options)) ?? [],
       apply: async (batch) => {
         const result = await this.provideTx(ctx, [batch])
         return (Array.isArray(result) ? result[0] : result)?.success === true
