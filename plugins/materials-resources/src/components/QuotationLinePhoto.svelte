@@ -22,7 +22,7 @@
     <option value="first">{$t('第一张图片')}</option>
     <option value="">{$t('不显示图片')}</option>
     {#if photo && !pictures.some((item) => item.file === photo)}<option value={photo}>{$t('已保存图片')}</option>{/if}
-    {#each pictures as item (item._id)}<option value={item.file}>{item.name}</option>{/each}
+    {#each pictures as item, index (item._id)}<option value={item.file}>{$t('图片 {n}').replace('{n}', String(index + 1))}</option>{/each}
   </select>
 </div>
 

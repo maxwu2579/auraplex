@@ -27,6 +27,7 @@ export const en: Record<string, string> = {
   "一张报价单最多 200 行": 'A quotation can contain up to 200 lines',
   "报价图片": 'Quotation photo',
   "第一张图片": 'First photo',
+  "图片 {n}": 'Photo {n}',
   "不显示图片": 'Hide photo',
   "已保存图片": 'Saved photo',
   "零件": 'Parts',
