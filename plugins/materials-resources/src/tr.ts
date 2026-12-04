@@ -207,6 +207,8 @@ export const en: Record<string, string> = {
   "说明": 'Description',
   "标为发货中": 'Mark as shipping',
   "标为已收到": 'Mark as received',
+  "确认收货（无照片）": 'Confirm receipt (no photo)',
+  "无签收照片": 'No receipt photo',
   "标为问题件": 'Mark as an issue',
   "状态记录": 'Status history',
   "删除采购单": 'Delete purchase order',

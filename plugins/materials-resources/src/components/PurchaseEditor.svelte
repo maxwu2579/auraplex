@@ -53,6 +53,19 @@
     materialsLoaded = true
   })
   $: availableMaterials = new Set(materialsList.map((material) => material._id))
+  let suppliers: string[] = []
+  createQuery().query(materials.class.PurchaseOrder, {}, (docs) => {
+    suppliers = [...new Set(docs.map((doc) => doc.supplier.trim()).filter((name) => name !== ''))].sort()
+  }, { projection: { supplier: 1 } })
+  $: hasReceiptPhoto = photos.some((photo) => photo.description === 'receipt')
+  // A line typed without picking from the list is still linked when its text is exactly one material's code or name.
+  function exactMaterial (text: string): Ref<Material> | undefined {
+    const wanted = text.normalize('NFKC').trim().toLocaleLowerCase()
+    if (wanted === '') return undefined
+    const found = materialsList.filter((item) => item.code.normalize('NFKC').trim().toLocaleLowerCase() === wanted ||
+      item.name.normalize('NFKC').trim().toLocaleLowerCase() === wanted)
+    return found.length === 1 ? found[0]._id : undefined
+  }
   $: unresolvedMaterial = materialsLoaded && order?.lines.some((line) => purchaseMaterialDeleted(line, availableMaterials)) === true
   $: if (orderId !== undefined) {
     orders.query(materials.class.PurchaseOrder, { _id: orderId }, ([result]) => {
@@ -125,7 +138,7 @@
         error = '请检查必填项和数字'
         return
       }
-      input.push({ id: line.id, name: line.name, material: line.material, quantity, unitPrice })
+      input.push({ id: line.id, name: line.name, material: line.material ?? exactMaterial(line.name), quantity, unitPrice })
     }
     await execute('save', { number, supplier, orderDate, notes, lines: input })
   }
@@ -179,7 +192,8 @@
       <fieldset disabled={busy || !editable}>
         <div class="fields">
           <label>{$t('采购单号')} <input required maxlength="150" bind:value={number} /></label>
-          <label>{$t('供应商')} <input maxlength="500" bind:value={supplier} /></label>
+          <label>{$t('供应商')} <input maxlength="500" list="purchase-suppliers" bind:value={supplier} /></label>
+          <datalist id="purchase-suppliers">{#each suppliers as name}<option value={name}></option>{/each}</datalist>
           <label>{$t('下单日期')} <input type="date" required bind:value={orderDate} /></label>
           <label>{$t('备注')} <textarea rows="2" maxlength="5000" bind:value={notes}></textarea></label>
         </div>
@@ -265,7 +279,9 @@
             <button class="material-button" disabled={busy || dirty} on:click={() => status('shipping')}>{$t('标为发货中')}</button>
           {/if}
           {#if order.status === 'shipping' || order.status === 'problem'}
-            <button class="material-button" disabled={busy || dirty || !materialsLoaded || unresolvedMaterial} on:click={() => status('received')}>{$t('标为已收到')}</button>
+            <button class="material-button" disabled={busy || dirty || !materialsLoaded || unresolvedMaterial || (!hasReceiptPhoto && !canDelete)}
+              on:click={() => status('received')}>{$t(hasReceiptPhoto || !canDelete ? '标为已收到' : '确认收货（无照片）')}</button>
+            {#if !hasReceiptPhoto && !canDelete}<small>{$t('请先上传至少一张签收照片')}</small>{/if}
           {/if}
           {#if order.status !== 'problem'}
             <button class="material-button" disabled={busy || dirty} on:click={() => showingIssue ? status('problem') : (showingIssue = true)}>{$t('标为问题件')}</button>
@@ -277,7 +293,8 @@
         <ul>
           {#each order.history as event}
             <li>{new Date(event.time).toLocaleString()} · {people[event.actor] ?? event.actor} · {$t(purchaseLabel[event.status])}
-              {#if event.issue !== undefined} · {$t(issueLabel[event.issue])} · {event.detail}{/if}</li>
+              {#if event.issue !== undefined} · {$t(issueLabel[event.issue])} · {event.detail}{/if}
+              {#if event.noPhoto === true} · {$t('无签收照片')}{/if}</li>
           {/each}
         </ul>
       </details>

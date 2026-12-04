@@ -27,7 +27,7 @@ interface Purchase extends Doc {
   notes: string
   lines: Line[]
   status: State
-  history: Array<{ status: State, actor: AccountUuid, time: number, issue?: string, detail?: string }>
+  history: Array<{ status: State, actor: AccountUuid, time: number, issue?: string, detail?: string, noPhoto?: boolean }>
   revision: number
   receivedOn?: number
   source?: 'historical'
@@ -160,10 +160,13 @@ export async function materialsPurchase (args: DomainParams, access: PurchaseAcc
         (!issueCodes.includes(args.issue) || !text(args.detail, 5000) || args.detail.trim() === '')) return { error: 'issue' }
       const receive = args.op === 'status' && args.status === 'received'
       let lines = existing.lines
+      let noPhoto = false
       if (receive) {
         const proof = { attachedTo: existing._id, attachedToClass: purchaseClass, collection: 'photos', description: 'receipt' }
-        if (await findOne(purchasePhotoClass, proof) === undefined) return { error: 'proof' }
-        match.push({ _class: purchasePhotoClass, query: proof })
+        if (await findOne(purchasePhotoClass, proof) !== undefined) match.push({ _class: purchasePhotoClass, query: proof })
+        // Administrators may confirm a delivery without a receipt photo; the history marks it.
+        else if (access.canDelete) noPhoto = true
+        else return { error: 'proof' }
       }
       if (args.op === 'stockLine') {
         if (existing.source === 'historical') return { error: 'transition' }
@@ -208,7 +211,8 @@ export async function materialsPurchase (args: DomainParams, access: PurchaseAcc
       else {
         const status: State = args.status
         const history = [...existing.history, { status, actor, time: now,
-          ...(status === 'problem' ? { issue: args.issue, detail: args.detail.trim() } : {}) }]
+          ...(status === 'problem' ? { issue: args.issue, detail: args.detail.trim() } : {}),
+          ...(noPhoto ? { noPhoto: true } : {}) }]
         update(existing, { status, lines, history, ...(receive ? { receivedOn: now } : {}) })
       }
     } else forbid()

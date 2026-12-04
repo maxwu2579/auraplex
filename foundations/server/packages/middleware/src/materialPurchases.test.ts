@@ -52,7 +52,8 @@ test('competing normalized purchase numbers are prevented by notMatch', async ()
 })
 
 test('receipt requires a photo, stocks each linked line once and supports later linking', async () => {
-  const { command, batches, byClass, rows } = fixture()
+  const { command, batches, byClass, rows, access } = fixture()
+  access.canDelete = false
   const { id } = await command(draft)
   expect(await command({ op: 'status', id, revision: 0, status: 'shipping' })).toEqual({ id })
   expect(await command({ op: 'status', id, revision: 1, status: 'received' })).toEqual({ error: 'proof' })
@@ -121,4 +122,15 @@ test('a received purchase line cannot be stocked after its linked material is de
   expect(byClass(stockMovementClass)).toHaveLength(0)
   expect(Reflect.get(purchase, 'lines')[0]).toMatchObject({ name: 'Fixture A', material })
   expect(Reflect.get(purchase, 'lines')[0].stockedOn).toBeUndefined()
+})
+
+test('administrators can confirm a delivery without a receipt photo, and the history marks it', async () => {
+  const { command, byClass } = fixture()
+  const { id } = await command(draft)
+  await command({ op: 'status', id, revision: 0, status: 'shipping' })
+  expect(await command({ op: 'status', id, revision: 1, status: 'received' })).toEqual({ id })
+  const order = byClass(purchaseClass)[0]
+  expect(order).toMatchObject({ status: 'received' })
+  expect(Reflect.get(order, 'history').at(-1)).toMatchObject({ status: 'received', noPhoto: true })
+  expect(byClass(stockMovementClass).length).toBeGreaterThan(0)
 })

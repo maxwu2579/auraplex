@@ -25,6 +25,8 @@ export interface PurchaseChange {
   time: number
   issue?: PurchaseIssue
   detail?: string
+  /** An administrator confirmed the delivery without a receipt photo. */
+  noPhoto?: boolean
 }
 
 export interface PurchaseOrder extends Doc {
