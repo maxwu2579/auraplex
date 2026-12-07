@@ -14,7 +14,11 @@ export async function canDownloadApplicationAttachment (
   const workspaceLogin = await getClient(accountsUrl, serviceToken, 5000).selectWorkspace('', 'internal')
   if (workspaceLogin === undefined) return { allowed: false, restricted: true }
   if (file.startsWith('problem-file-')) {
-    if (callerToken === undefined || decodeToken(callerToken).workspace !== workspace) return { allowed: false, restricted: true }
+    if (callerToken === undefined) return { allowed: false, restricted: true }
+    // Internal services (the front gateway's storage calls, token without a workspace) sign with the server
+    // secret; the front checked the user already and only serves decrypted files after that check.
+    if (decodeToken(callerToken).account === systemAccountUuid) return { allowed: true, restricted: true }
+    if (decodeToken(callerToken).workspace !== workspace) return { allowed: false, restricted: true }
     const caller = await createClient(workspaceLogin.endpoint, callerToken, undefined, 5000)
     try {
       const response = await caller.domainRequest<{ allowed: boolean }>('problems' as OperationDomain, { op: 'fileAccess', file })
