@@ -13,6 +13,16 @@ export async function canDownloadApplicationAttachment (
   const serviceToken = generateToken(systemAccountUuid, workspace, { service: 'application-attachment' })
   const workspaceLogin = await getClient(accountsUrl, serviceToken, 5000).selectWorkspace('', 'internal')
   if (workspaceLogin === undefined) return { allowed: false, restricted: true }
+  if (file.startsWith('problem-file-')) {
+    if (callerToken === undefined || decodeToken(callerToken).workspace !== workspace) return { allowed: false, restricted: true }
+    const caller = await createClient(workspaceLogin.endpoint, callerToken, undefined, 5000)
+    try {
+      const response = await caller.domainRequest<{ allowed: boolean }>('problems' as OperationDomain, { op: 'fileAccess', file })
+      return { allowed: response.value?.allowed === true, restricted: true }
+    } finally {
+      await caller.close()
+    }
+  }
   const resolver = await createClient(workspaceLogin.endpoint, serviceToken, undefined, 5000)
   let parents: Array<Ref<Doc>>
   try {

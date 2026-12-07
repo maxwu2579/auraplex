@@ -90,6 +90,12 @@ export function createModel (builder: Builder): void {
     }
   })
 
+  builder.createDoc(serverCore.class.Trigger, core.space.Model, {
+    trigger: serverNotification.trigger.OnProblem,
+    isAsync: true,
+    txMatch: { objectClass: 'departments:class:Problem' as any }
+  })
+
   // Auraplex applications: close open steps and tell the approvers when the applicant withdraws or cancels.
   builder.createDoc(serverCore.class.Trigger, core.space.Model, {
     trigger: serverNotification.trigger.OnApplicationCancelled,

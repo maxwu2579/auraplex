@@ -31,6 +31,7 @@ import sharp, { type Sharp } from 'sharp'
 import { canDownloadApplicationAttachment } from '@hcengineering/server-client'
 import { getClient as getAccountClient } from '@hcengineering/account-client'
 import { preConditions } from './utils'
+import { downloadProblemFile, encryptProblemFile, problemFileOverhead, problemFilePrefix, problemFileType } from './problemFiles'
 
 import fs, { createReadStream, mkdtempSync } from 'fs'
 import { rm, writeFile } from 'fs/promises'
@@ -54,11 +55,19 @@ async function storageUpload (
   file: UploadedFile
 ): Promise<{ uuid: string, etag: string }> {
   const uuid = file.name
-  const data = file.tempFilePath !== undefined ? fs.createReadStream(file.tempFilePath) : file.data
+  const source = file.tempFilePath !== undefined ? fs.createReadStream(file.tempFilePath) : file.data
+  const isProblem = uuid.startsWith(problemFilePrefix)
+  const existing = isProblem ? await storageAdapter.stat(ctx, wsIds, uuid) : undefined
+  if (existing?.contentType === problemFileType) {
+    if (!Buffer.isBuffer(source)) source.destroy()
+    return { uuid, etag: existing.etag }
+  }
+  const data = isProblem ? encryptProblemFile(source, wsIds.uuid, uuid) : source
   const resp = await ctx.with(
     'storage upload',
     {},
-    (ctx) => storageAdapter.put(ctx, wsIds, uuid, data, file.mimetype, file.size),
+    (ctx) => storageAdapter.put(ctx, wsIds, uuid, data, isProblem ? problemFileType : file.mimetype,
+      file.size + (isProblem ? problemFileOverhead : 0)),
     { file: file.name, contentType: file.mimetype, workspace: wsIds.uuid }
   )
 
@@ -577,6 +586,11 @@ export function start (
             return
           }
 
+          if (uuid.startsWith(problemFilePrefix)) {
+            await downloadProblemFile(config.storageAdapter, ctx, wsIds, blobInfo, req, res)
+            return
+          }
+
           if (req.method === 'HEAD') {
             res.writeHead(200, {
               'accept-ranges': 'bytes',
@@ -694,6 +708,10 @@ export function start (
             res.status(403).send()
             return
           }
+          if (file.name.startsWith(problemFilePrefix) && !file.name.startsWith(problemFilePrefix + decodeToken(token).account + '-')) {
+            res.status(403).send()
+            return
+          }
           step = 'storage'
           const { uuid, etag } = await storageUpload(ctx, config.storageAdapter, workspaceDataId, file)
 
@@ -754,6 +772,10 @@ export function start (
         return
       }
 
+      if (typeof uuid === 'string' && uuid.startsWith(problemFilePrefix)) {
+        res.status(403).send()
+        return
+      }
       // TODO: We need to allow delete only of user attached documents. (https://front.hc.engineering/workbench/platform/tracker/TSK-1081)
       await config.storageAdapter.remove(ctx, workspaceDataId, [uuid])
 

@@ -9,6 +9,8 @@
   import CustomerReplyQueue from './CustomerReplyQueue.svelte'
   import TaskFeed from './TaskFeed.svelte'
   import TaskRow from './TaskRow.svelte'
+  import ProblemDesk from './ProblemDesk.svelte'
+  import { problemSourceKey, taskProblemSource } from '../problems'
 
   const owner = getCurrentAccount().role === AccountRole.Owner
   const s = departments.string
@@ -28,6 +30,7 @@
 <WorkSurface>
 <section class="today work-page">
   <h2><Label label={s.TodayTasks} /></h2>
+  <ProblemDesk let:linked let:report={openReport} let:details>
   <CustomerReplyQueue />
   <TaskFeed includeDepartment let:mine let:reports let:manages let:now>
     {#if manages}
@@ -40,7 +43,8 @@
       {#each reports as report (report.person._id)}
         <details>
           <summary>{formatName(report.person.name)} · <Label label={s.TaskOverdueCount} params={{ count: report.overdue.length }} /></summary>
-          <ul>{#each report.overdue as item (item.source._id)}<TaskRow {item} {now} overdue actions={owner} />{/each}</ul>
+          <ul>{#each report.overdue as item (item.source._id)}<TaskRow {item} {now} overdue actions={owner} reportProblems={owner} problem={linked.get(problemSourceKey(taskProblemSource(item)))}
+            on:report={(event) => openReport(event.detail)} on:problem={(event) => details(event.detail)} />{/each}</ul>
         </details>
       {:else}
         <p><Label label={s.TaskEmpty} /></p>
@@ -65,13 +69,15 @@
           <h3 class="work-section-title" class:overdue={section === 0}><Label {label} /></h3>
           <ul>
             {#each sectionRows as { item } (item.source._id)}
-              <TaskRow {item} {now} overdue={section === 0} actions />
+              <TaskRow {item} {now} overdue={section === 0} actions reportProblems problem={linked.get(problemSourceKey(taskProblemSource(item)))}
+                on:report={(event) => openReport(event.detail)} on:problem={(event) => details(event.detail)} />
             {/each}
           </ul>
         {/if}
       {/each}
     {/if}
   </TaskFeed>
+  </ProblemDesk>
 </section>
 </WorkSurface>
 

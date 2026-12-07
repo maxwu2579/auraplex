@@ -24,6 +24,7 @@ import { digestIsDue, formatDigest, sendDailyDigest } from './taskDigest'
 import { taskMailLabel } from './taskMailLabels'
 import { taskSnapshot } from './taskSnapshot'
 import { runApplicationRules, runOverdueRules, sendRuleMails } from './ruleJobs'
+import { sendProblemMail } from './problemMail'
 import { recordTaskFailure, sendOverdueReminders, type SendTaskMail } from './taskReminders'
 
 const config = readConfig(process.env)
@@ -116,6 +117,18 @@ async function ruleJobs (workspace: WorkspaceUuid, records: ScheduledRecords, no
   await sendRuleMails(client, records, active === undefined ? undefined : taskSender(client, active))
 }
 
+async function problemMailJobs (workspace: WorkspaceUuid, records: ScheduledRecords, now: number): Promise<void> {
+  const active = await workspaceSettings(workspace)
+  if (!mailConfigured(active)) return
+  const account = taskAccount(workspace)
+  const [client, info] = await Promise.all([workspaceClient(workspace), account.getWorkspaceInfo()])
+  const send = taskSender(client, active)
+  if (send === undefined) return
+  await sendProblemMail(client, records, send, async () =>
+    (await account.getWorkspaceMembers()).filter((member) => member.role === AccountRole.Owner).map((member) => member.person),
+  info.url, config.taskFrontUrl, now, recordTaskFailure)
+}
+
 async function checkScheduledTasks (now: number): Promise<void> {
   if (config.workspace === undefined) return
   const day = singaporeClock(now)
@@ -129,7 +142,10 @@ async function checkScheduledTasks (now: number): Promise<void> {
   const runKey = settings === undefined ? '' : `${day.date}:${settings.time}`
   const shouldDigest = settings !== undefined && lastDigestRun !== runKey && digestIsDue(settings, day)
   const shouldRemind = workdays.includes(day.weekday)
-  await ruleJobs(workspace, records, now, shouldRemind).catch(() => { recordTaskFailure('rules') })
+  await Promise.all([
+    ruleJobs(workspace, records, now, shouldRemind).catch(() => { recordTaskFailure('rules') }),
+    problemMailJobs(workspace, records, now).catch(() => { recordTaskFailure('problem-mail-scan') })
+  ])
   if (!shouldRemind && !shouldDigest) return
   const [client, info, active] = await Promise.all([
     workspaceClient(workspace),

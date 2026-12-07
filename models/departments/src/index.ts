@@ -36,6 +36,8 @@ import departments, {
   type RuleRun
 } from '@hcengineering/departments'
 
+import { TProblem } from './problem'
+
 export const DOMAIN_ORDERS = 'orders' as Domain
 /** Tracking records live in their own table so their volume never slows the rest down. */
 export const DOMAIN_AUDIT = 'audit' as Domain
@@ -212,7 +214,11 @@ export class TCustomerWork extends TDoc implements CustomerWork {
   @Hidden() labels?: string[]
 }
 export function createModel (builder: Builder): void {
-  builder.createModel(TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
+  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
+  builder.mixin(departments.class.Problem, core.class.Class, core.mixin.IndexConfiguration, {
+    indexes: [],
+    searchDisabled: true
+  })
   // Inbox: show orders by number and title, and open them on the orders page.
   // Mixin ids are written out so this model does not need the view model package.
   builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectTitle' as any, {

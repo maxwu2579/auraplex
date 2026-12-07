@@ -22,6 +22,7 @@ import core, {
   type ModuleExtra,
   type DepartmentModuleException,
   type DocumentQuery,
+  type Domain,
   type DomainParams,
   type DomainResult,
   type OperationDomain,
@@ -70,6 +71,7 @@ import {
 import { ruleDepartments, validRule, type RuleLike } from './ruleShape'
 import { canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPaymentBlocksAction, type OrderLike, type RoleOf } from './orderPolicy'
 import { isOwner, isSystem } from './utils'
+import { problemClass, problemDomain, problemsRequest } from './problems'
 import { auditEventClass, materialClass, materialRemovalPermissions } from './materialRemoval'
 import { materialsPurchase, purchaseClass, purchasePhotoClass, type MaterialsWrite } from './materialPurchases'
 import { manageQuotationSettings, quotationSettingsClass } from './quotationSettings'
@@ -405,6 +407,36 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   override async domainRequest (
     ctx: MeasureContext<SessionData>, domain: OperationDomain, args: DomainParams
   ): Promise<DomainResult> {
+    if (domain === problemDomain) {
+      const account = ctx.contextData?.account
+      if (account === undefined || !hasAccountRole(account, AccountRole.User)) forbidden()
+      if (!this.context.hierarchy.hasClass(problemClass)) return { domain, value: { error: 'unavailable' } }
+      const departments = (await this.next?.findAll(ctx, departmentClass, {})) ?? []
+      const teams = departments.map((doc: Doc & { name?: string, archived?: boolean }) => readDepartment(doc) ?? {
+        _id: doc._id, name: doc.name, createdOn: doc.createdOn, archived: doc.archived === true, spaces: [],
+        members: { admin: [], supervisor: [], employee: [], reader: [] }
+      })
+      // These records have their own append-only history and are read through checked requests.
+      ctx.contextData.broadcast.targets ??= {}
+      ctx.contextData.broadcast.targets.problems = async (tx) =>
+        (tx as TxCUD<Doc>).objectClass === problemClass ? { target: [] } : undefined
+      const value = await problemsRequest(args, {
+        actor: account.uuid,
+        owner: isOwner(account, ctx),
+        teams,
+        factory: new TxFactory(account.primarySocialId, true),
+        approval: (cls) => this.context.hierarchy.isDerived(cls, 'process:class:ProcessToDo' as Ref<Class<Doc>>),
+        blobExists: async (file) =>
+          (await this.context.storageAdapter?.stat(ctx, this.context.workspace, file))?.contentType === 'application/x-auraplex-problem-file',
+        findOne: async (cls, query, options) => (await this.next?.findAll(ctx, cls, query, { ...options, limit: 1 }))?.[0],
+        findAll: async (cls, query, options) => (await this.next?.findAll(ctx, cls, query, options)) ?? [],
+        apply: async (batch) => {
+          const result = await this.provideTx(ctx, [batch])
+          return (Array.isArray(result) ? result[0] : result)?.success === true
+        }
+      })
+      return { domain, value }
+    }
     if (domain === 'materials-reference-price' || domain === 'materials-reference-price-import') {
       const access = await this.materialsWrite(ctx)
       if (!this.isMaterialManager(ctx)) forbidden()
@@ -917,7 +949,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   ): Promise<FindResult<T>> {
     // Internal loads (e.g. space security init) run without a user context.
     if (ctx.contextData === undefined || isSystem(ctx.contextData.account, ctx)) return await this.provideFindAll(ctx, _class, query, options)
-    if (_class === quotationSettingsClass || _class === 'departments:class:DashboardLayout' || _class === 'departments:class:CustomerWork') return toFindResult([])
+    if (_class === problemClass || _class === quotationSettingsClass || _class === 'departments:class:DashboardLayout' || _class === 'departments:class:CustomerWork') return toFindResult([])
     const allowed = await this.moduleAccess(ctx)
     const canSeeAll = isOwner(ctx.contextData.account, ctx) || ctx.contextData.account.role === AccountRole.Maintainer
     const joins = options?.lookup !== undefined || options?.associations !== undefined
@@ -926,7 +958,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       : new Set<string>()
     if (allowed === undefined && hidden.size === 0 && !joins) return await this.provideFindAll(ctx, _class, query, options)
     const canRead = (cls: Ref<Class<Doc>>): boolean => {
-      if (cls === quotationSettingsClass) return false
+      if (cls === problemClass || cls === quotationSettingsClass) return false
       const alias = this.protectedModule(cls)
       return alias === undefined || allowed?.(alias) !== 'none'
     }
@@ -1004,6 +1036,13 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     return toFindResult(page, visible.length, safeLookupMap)
   }
 
+  override async groupBy<T, P extends Doc> (
+    ctx: MeasureContext<SessionData>, domain: Domain, field: string, query?: DocumentQuery<P>
+  ): Promise<Map<T, number>> {
+    if (domain === problemDomain && ctx.contextData !== undefined && !isSystem(ctx.contextData.account, ctx)) return new Map()
+    return await super.groupBy(ctx, domain, field, query)
+  }
+
   override async searchFulltext (
     ctx: MeasureContext<SessionData>, query: SearchQuery, options: SearchOptions
   ): Promise<SearchResult> {
@@ -1014,7 +1053,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const [allowed, hidden] = await Promise.all([this.moduleAccess(ctx), this.hiddenApplications(ctx)])
     if (allowed === undefined && hidden.size === 0) return await super.searchFulltext(ctx, query, options)
     const canRead = (cls: Ref<Class<Doc>>): boolean => {
-      if (cls === quotationSettingsClass) return false
+      if (cls === problemClass || cls === quotationSettingsClass) return false
       const alias = this.protectedModule(cls)
       return alias === undefined || allowed?.(alias) !== 'none'
     }
@@ -1096,7 +1135,8 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   private async check (ctx: MeasureContext<SessionData>, tx: Tx, newDepartments?: Set<Ref<Doc>>): Promise<void> {
     if (tx._class === core.class.TxApplyIf) {
       const pending = new Set<Ref<Doc>>()
-      const children = (tx as TxApplyIf).txes
+      const { txes: children, match, notMatch } = tx as TxApplyIf
+      if ([...(match ?? []), ...(notMatch ?? [])].some((entry) => entry._class === problemClass)) forbidden()
       for (const it of children) {
         await this.check(ctx, it, pending)
         if (it._class === core.class.TxCreateDoc && (it as TxCreateDoc<Doc>).objectClass === departmentClass) {
@@ -1110,6 +1150,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const cud = tx as TxCUD<Doc>
     if (cud._class === core.class.TxMixin &&
       (cud as TxMixin<Doc, Doc>).mixin === 'departments:mixin:DepartmentAutoMembers') forbidden()
+    if (cud.objectClass === problemClass || cud.attachedToClass === problemClass) forbidden()
     if (cud.objectClass === quotationSettingsClass || cud.objectClass === quotationClass || cud.objectClass === purchaseClass || cud.attachedToClass === purchaseClass) forbidden()
     const hierarchy = this.context.hierarchy
     const inMaterialsDomain = cud.objectClass === materialClass ||

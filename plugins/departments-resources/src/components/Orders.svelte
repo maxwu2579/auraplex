@@ -11,7 +11,8 @@
     type Order,
     type OrderAction,
     type OrderActionKind,
-    type OrderStage
+    type OrderStage,
+    type ProblemView
   } from '@hcengineering/departments'
   import hr, { type Department } from '@hcengineering/hr'
   import { getResource, translate, translateCB, type IntlString } from '@hcengineering/platform'
@@ -24,6 +25,7 @@
   import QRCode from 'qrcode'
   import { getCurrentLocation } from '@hcengineering/ui'
   import { recordAudit } from '../audit'
+  import { problemRequest } from '../problems'
 
   function localizer (language: string) {
     return (id: IntlString, params: Record<string, string | number> = {}): string => {
@@ -229,7 +231,29 @@
   let openStage = ''
   let adjusting = false
   let showAllHistory = false
-  $: history = actions.filter((item) => item.kind !== 'step')
+  let reportedProblems: ProblemView[] = []
+  let historyRequest = 0
+  async function readProblemHistory (id?: Ref<Order>): Promise<void> {
+    const request = ++historyRequest
+    if (id === undefined) { reportedProblems = []; return }
+    try {
+      const result = await problemRequest<{ problems?: ProblemView[] }>('order', { id })
+      if (request === historyRequest) reportedProblems = result.problems ?? []
+    } catch {
+      if (request === historyRequest) reportedProblems = []
+    }
+  }
+  $: { reportedProblems = []; void readProblemHistory(selectedId) }
+  onMount(() => {
+    const timer = setInterval(() => { if (selectedId !== undefined) void readProblemHistory(selectedId) }, 15_000)
+    return () => { clearInterval(timer); ++historyRequest }
+  })
+  $: history = [
+    ...actions.filter((item) => item.kind !== 'step').map((action) => ({
+      key: action._id as string, at: action.createdOn ?? action.modifiedOn, action, problem: undefined
+    })),
+    ...reportedProblems.map((problem) => ({ key: problem._id as string, at: problem.history[0].time, action: undefined, problem }))
+  ].sort((a, b) => b.at - a.at)
   let busy = false
   let error = ''
   let notice = ''
@@ -818,13 +842,23 @@
 
         <h4><Label label={departments.string.OrderPage25} /></h4>
         <ul class="history">
-          {#each (showAllHistory ? history : history.slice(0, 3)) as a (a._id)}
+          {#each (showAllHistory ? history : history.slice(0, 3)) as entry (entry.key)}
+            {#if entry.action !== undefined}
+            {@const a = entry.action}
             <li>
               <span class="hint">{time(a.createdOn ?? a.modifiedOn)}</span>
               {a.auto === true && a.kind !== 'takeover' ? local(departments.string.OrderAutomatic) : name(a.actor)}：{a.kind === 'complete' && a.auto === true ? local(departments.string.OrderPaymentCompletedStage) : a.kind === 'complete' && selected.stages.find((item) => item.id === a.stage)?.approval ? local(departments.string.OrderApprovalSubmitted) : kindText[a.kind]}（{selected.stages.find((s) => s.id === a.stage)?.name ?? ''}{a.kind === 'return'
                 ? ` → ${selected.stages.find((s) => s.id === a.target)?.name ?? ''}`
                 : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' ? ` → ${a.name ?? ''}` : ''}）{a.kind === 'takeover' ? ' · ' + local(departments.string.OrderFormerAssignee, { person: name(a.previousAssignee) }) : ''}{a.reason ? `：${a.reason}` : ''}
             </li>
+            {:else if entry.problem !== undefined}
+              {@const event = entry.problem.history[0]}
+              <li>
+                <span class="hint">{time(entry.at)}</span>
+                {name(event.actor)} · <Label label={departments.string.ProblemOrderHistory} params={{ department: event.departmentName }} />
+                · {event.note}
+              </li>
+            {/if}
           {/each}
           {#if history.length === 0}<li class="hint"><Label label={departments.string.OrderPage26} /></li>{/if}
         </ul>

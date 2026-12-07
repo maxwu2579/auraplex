@@ -35,6 +35,9 @@ import departments, {
   type AuditEvent,
   type Order,
   type OrderAction,
+  type Problem,
+  type ProblemEvent,
+  problemNoticeText,
   type OrderStage,
   type TrackingSettings
 } from '@hcengineering/departments'
@@ -42,7 +45,7 @@ import hr from '@hcengineering/hr'
 import { generateToken } from '@hcengineering/server-token'
 import { Analytics } from '@hcengineering/analytics'
 import chunter, { ChatMessage } from '@hcengineering/chunter'
-import contact, { Employee, type Person } from '@hcengineering/contact'
+import contact, { Employee, formatName, type Person } from '@hcengineering/contact'
 import core, {
   AccountUuid,
   AccountRole,
@@ -1776,7 +1779,7 @@ async function notifyOrder (
   control: TriggerControl,
   results: Tx[],
   tx: TxCUD<Doc>,
-  order: Order,
+  order: Doc,
   accounts: AccountUuid[],
   header: CommonInboxNotification['header'],
   zh: string,
@@ -2331,6 +2334,35 @@ export async function OnApplicationCancelled (txes: Tx[], control: TriggerContro
   return results
 }
 
+export async function OnProblem (txes: Tx[], control: TriggerControl): Promise<Tx[]> {
+  const results: Tx[] = []
+  for (const tx of txes as Array<TxCUD<Problem>>) {
+    if (tx.objectClass !== departments.class.Problem) continue
+    let problem: Problem | undefined
+    let event: ProblemEvent | undefined
+    if (tx._class === core.class.TxCreateDoc) {
+      problem = TxProcessor.createDoc2Doc(tx as TxCreateDoc<Problem>)
+      event = problem.history[0]
+    } else if (tx._class === core.class.TxUpdateDoc) {
+      event = (tx as TxUpdateDoc<Problem>).operations.history?.at(-1)
+      if (event === undefined) continue
+      problem = (await control.findAll(control.ctx, departments.class.Problem, { _id: tx.objectId }, { limit: 1 }))[0]
+    }
+    if (problem === undefined || event === undefined) continue
+    const reporter = (await control.findAll(control.ctx, contact.class.Person, { personUuid: problem.reporter }, { limit: 1 }))[0]
+    const body = problemNoticeText(problem, event, reporter === undefined ? String(problem.reporter) : formatName(reporter.name))
+    const targets = new Set([...event.recipients, ...(event.notifyOwners === true ? await workspaceOwners(control) : [])])
+    const header = event.kind === 'report' ? departments.string.ProblemNotice
+      : event.kind === 'resolve' ? departments.string.ProblemResolved : departments.string.ProblemTransferred
+    await notifyOrder(control, results, tx, problem, [...targets], header, body)
+    const informed = event.informed?.filter((person) => !targets.has(person)) ?? []
+    if (informed.length > 0) {
+      await notifyOrder(control, results, tx, problem, informed, departments.string.ProblemInformed, body)
+    }
+  }
+  return results
+}
+
 export async function OnOrder (txes: Tx[], control: TriggerControl): Promise<Tx[]> {
   const results: Tx[] = []
   for (const tx of txes) {
@@ -2519,6 +2551,7 @@ export default async () => ({
     OnEmployeeDeactivate,
     OnMaterialStockMovement,
     OnOrder,
+    OnProblem,
     OnApplicationCancelled,
     OnApplicationRule,
     OnAuditLogin,

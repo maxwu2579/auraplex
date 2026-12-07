@@ -38,3 +38,21 @@ test('attachment access checks every protected parent with the caller identity',
   expect(resolver.close).toHaveBeenCalledTimes(4)
   expect(caller.close).toHaveBeenCalledTimes(2)
 })
+
+test('reserved problem files require the workspace caller and the problem permission check', async () => {
+  const workspace = 'fake-workspace' as WorkspaceUuid
+  const caller = { domainRequest: jest.fn(), close: jest.fn() }
+  const file = 'problem-file-fixture'
+  ;(getClient as jest.Mock).mockReturnValue({ selectWorkspace: async () => ({ endpoint: 'ws://fake.test' }) })
+  ;(decodeToken as jest.Mock).mockReturnValue({ workspace })
+  ;(createClient as jest.Mock).mockResolvedValue(caller)
+  await expect(canDownloadApplicationAttachment('http://fake.test', workspace, file))
+    .resolves.toEqual({ allowed: false, restricted: true })
+  expect(caller.domainRequest).not.toHaveBeenCalled()
+  caller.domainRequest.mockResolvedValueOnce({ value: { allowed: true } }).mockResolvedValueOnce({ value: { error: 'denied' } })
+  await expect(canDownloadApplicationAttachment('http://fake.test', workspace, file, 'fake-caller'))
+    .resolves.toEqual({ allowed: true, restricted: true })
+  await expect(canDownloadApplicationAttachment('http://fake.test', workspace, file, 'fake-caller'))
+    .resolves.toEqual({ allowed: false, restricted: true })
+  expect(caller.domainRequest).toHaveBeenCalledWith('problems', { op: 'fileAccess', file })
+})

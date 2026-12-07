@@ -1,21 +1,27 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
-  import departments, { singaporeZone, taskDayMs, type ScheduledTask } from '@hcengineering/departments'
+  import departments, { singaporeZone, taskDayMs, type ProblemView, type ScheduledTask } from '@hcengineering/departments'
   import { getCurrentEmployee } from '@hcengineering/contact'
-  import core, { AccountRole, getCurrentAccount } from '@hcengineering/core'
+  import core, { AccountRole, getCurrentAccount, hasAccountRole } from '@hcengineering/core'
   import { departmentModuleLevel, getClient } from '@hcengineering/presentation'
   import processModel from '@hcengineering/process'
   import type { ToDo } from '@hcengineering/time'
   import { Label, languageStore } from '@hcengineering/ui'
+  import { createEventDispatcher } from 'svelte'
+  import { taskProblemSource } from '../problems'
 
   export let item: ScheduledTask
   export let now: number
   export let overdue: boolean
   export let actions = false
+  export let problem: ProblemView | undefined = undefined
+  export let reportProblems = false
+  const dispatch = createEventDispatcher()
   const s = departments.string
   const client = getClient()
   const me = getCurrentAccount().uuid
   const owner = getCurrentAccount().role === AccountRole.Owner
+  const member = hasAccountRole(getCurrentAccount(), AccountRole.User)
   let busy = false
   let failed = false
 
@@ -51,6 +57,7 @@
   $: due = item.due === undefined ? '' : new Intl.DateTimeFormat($languageStore, {
     dateStyle: 'medium', timeStyle: 'short', timeZone: singaporeZone
   }).format(item.due)
+  $: source = actionableTodo || item.kind !== 'todo' ? taskProblemSource(item) : undefined
   $: typeLabel = item.kind === 'order' ? s.TaskTypeOrder : item.kind === 'issue' ? s.TaskTypeIssue
     : item.kind === 'approval' ? s.TaskTypeApproval : s.TaskTypeTodo
 </script>
@@ -69,6 +76,16 @@
     }} /> <Label label={s.TaskFinishTodo} /></label>
   {:else if actions && item.order?.stage.status === 'active' && (item.assignee === me || owner) && $departmentModuleLevel('orders') !== 'none'}
     <button disabled={busy} on:click={finish}><Label label={s.OrderCompleteStage} /></button>
+  {/if}
+  {#if member && reportProblems && source !== undefined && (item.assignee === me || owner)}
+    {#if problem !== undefined}
+      <button on:click={() => dispatch('problem', problem?._id)}>
+        <Label label={problem.status === 'resolved' ? s.ProblemResolved : s.ProblemReportedTo} params={{ department: problem.departmentName }} />
+      </button>
+    {/if}
+    {#if problem?.status !== 'open'}
+      <button on:click={() => dispatch('report', source)}><Label label={s.ProblemReport} /></button>
+    {/if}
   {/if}
   {#if failed}<span role="alert"><Label label={s.OrderActionDenied} /></span>{/if}
 </li>

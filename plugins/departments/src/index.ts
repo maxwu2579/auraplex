@@ -4,6 +4,7 @@ import type { MasterTag } from '@hcengineering/card'
 import type { CompanyModuleDefaults, AccountUuid, Class, Client, Doc, Mixin, ModuleAccess, ModuleExtra, Ref, Space } from '@hcengineering/core'
 import type { Department } from '@hcengineering/hr'
 import type { OrderRule, RuleRun } from './rules'
+import type { Problem } from './problems'
 import { plugin, type IntlString, type Plugin, type Resource } from '@hcengineering/platform'
 import type { AnyComponent } from '@hcengineering/ui'
 
@@ -12,6 +13,7 @@ export * from './orderTimeline'
 export * from './tasks'
 export * from './board'
 export * from './rules'
+export * from './problems'
 
 export type DepartmentPermission = 'create' | 'update' | 'delete' | 'comment' | 'invite' | 'manageMembers'
 export interface DepartmentAccess extends Department {
@@ -203,6 +205,7 @@ export default plugin(departmentsId, {
     Order: '' as Ref<Class<Order>>,
     OrderFlow: '' as Ref<Class<OrderFlow>>,
     OrderAction: '' as Ref<Class<OrderAction>>,
+    Problem: '' as Ref<Class<Problem>>,
     AuditEvent: '' as Ref<Class<AuditEvent>>,
     TrackingSettings: '' as Ref<Class<TrackingSettings>>,
     OrderRule: '' as Ref<Class<OrderRule>>,
@@ -623,6 +626,41 @@ export default plugin(departmentsId, {
     OrderUnpaid: '' as IntlString,
     OrderMarkPaid: '' as IntlString,
     OrderPaymentContinues: '' as IntlString,
+    ProblemReport: '' as IntlString,
+    ProblemDepartment: '' as IntlString,
+    ProblemSelectDepartment: '' as IntlString,
+    ProblemAssignee: '' as IntlString,
+    ProblemHandler: '' as IntlString,
+    ProblemDepartmentLeads: '' as IntlString,
+    ProblemDescription: '' as IntlString,
+    ProblemNote: '' as IntlString,
+    ProblemReporter: '' as IntlString,
+    ProblemAttachments: '' as IntlString,
+    ProblemAttachmentFailed: '' as IntlString,
+    ProblemRemoveFile: '' as IntlString,
+    ProblemFilesLimit: '' as IntlString,
+    ProblemDuplicate: '' as IntlString,
+    ProblemChanged: '' as IntlString,
+    ProblemDenied: '' as IntlString,
+    ProblemFailed: '' as IntlString,
+    ProblemResolve: '' as IntlString,
+    ProblemTransfer: '' as IntlString,
+    ProblemResolved: '' as IntlString,
+    ProblemTransferred: '' as IntlString,
+    ProblemNotice: '' as IntlString,
+    ProblemInformed: '' as IntlString,
+    ProblemClose: '' as IntlString,
+    ProblemSubmit: '' as IntlString,
+    ProblemSaving: '' as IntlString,
+    ProblemLoading: '' as IntlString,
+    ProblemPendingCount: '' as IntlString,
+    ProblemMine: '' as IntlString,
+    ProblemReportedTo: '' as IntlString,
+    ProblemEmpty: '' as IntlString,
+    ProblemTask: '' as IntlString,
+    ProblemHistory: '' as IntlString,
+    ProblemDetail: '' as IntlString,
+    ProblemOrderHistory: '' as IntlString,
     OrderUndoPayment: '' as IntlString,
     OrderPaymentAmount: '' as IntlString,
     OrderPaymentNote: '' as IntlString,

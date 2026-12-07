@@ -103,7 +103,8 @@ export function setUploadGuard (guard: UploadGuard | undefined): void {
 /** @public */
 export async function uploadFile (
   file: File,
-  uuid?: Ref<PlatformBlob>
+  uuid?: Ref<PlatformBlob>,
+  options?: { storage?: FileStorage, omitMetadata?: boolean }
 ): Promise<{ uuid: Ref<PlatformBlob>, metadata: Record<string, any> }> {
   if (uploadGuard !== undefined) {
     await uploadGuard(file)
@@ -114,7 +115,7 @@ export async function uploadFile (
   const token = getToken()
   const workspace = getCurrentWorkspaceUuid()
 
-  const storage = getFileStorage()
+  const storage = options?.storage ?? getFileStorage()
   // Auraplex: the file store sometimes answers 500 once; retry the same file id twice before giving up.
   for (let attempt = 0; ; attempt++) {
     try {
@@ -126,7 +127,7 @@ export async function uploadFile (
     }
   }
 
-  const metadata = (await getFileMetadata(file, uuid)) ?? {}
+  const metadata = options?.omitMetadata === true ? {} : (await getFileMetadata(file, uuid)) ?? {}
 
   return { uuid, metadata }
 }

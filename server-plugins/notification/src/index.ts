@@ -124,6 +124,7 @@ export default plugin(serverNotificationId, {
     OnEmployeeDeactivate: '' as Resource<TriggerFunc>,
     OnMaterialStockMovement: '' as Resource<TriggerFunc>,
     OnOrder: '' as Resource<TriggerFunc>,
+    OnProblem: '' as Resource<TriggerFunc>,
     OnApplicationCancelled: '' as Resource<TriggerFunc>,
     OnApplicationRule: '' as Resource<TriggerFunc>,
     OnAuditLogin: '' as Resource<TriggerFunc>,

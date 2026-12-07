@@ -599,6 +599,11 @@ export async function selectInboxContext (
   const { objectId, objectClass } = context
   const loc = getCurrentLocation()
 
+  if (objectClass === ('departments:class:Problem' as Ref<Class<Doc>>)) {
+    navigate({ path: [loc.path[0], loc.path[1], 'today-tasks'], query: { problem: objectId } })
+    return
+  }
+
   if (isMentionNotification(notification) && isActivityMessageClass(notification.mentionedInClass)) {
     const selectedMsg = notification.mentionedIn as Ref<ActivityMessage>
 
