@@ -10,6 +10,8 @@ interface Options {
   byEmployee: ReadonlyMap<string, string>
   now: number
   earliest: number
+  /** Readable name of a card type (approval breakdown); falls back to the class id. */
+  typeName?: (cls: string) => string | undefined
 }
 
 const dayMs = 86_400_000
@@ -40,7 +42,7 @@ export async function dashboardData (options: Options): Promise<Map<DashboardCar
         const person = byEmployee.get(request.user)
         if (!visible(person)) continue
         const row = { id: request._id, title: doc.title, at: request.doneOn ?? request.createdOn ?? request.modifiedOn, person,
-          group: doc._class, href: '#' + encodeURIComponent(['card:component:EditCard', doc._id, doc._class, 'content'].join('|')) }
+          group: options.typeName?.(doc._class) ?? doc._class, href: '#' + encodeURIComponent(['card:component:EditCard', doc._id, doc._class, 'content'].join('|')) }
         const key = request.group + ':' + (request.approved ?? 'pending')
         if (request.doneOn == null && person === actor) push('mineApproval', row)
         if (totals.has(key)) continue

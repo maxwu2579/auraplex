@@ -97,8 +97,8 @@
             <td data-caption={$t('供应商')}>{order.supplier || '—'}</td>
             <td data-caption={$t('物料')}>{order.lines.slice(0, 2).map((line) => line.name).join(' · ')}
               {#if order.lines.length > 2} {$t('等 {count} 项').replace('{count}', String(order.lines.length))}{/if}</td>
-            <td data-caption={$t('下单日期')}>{order.orderDate}</td><td data-caption={$t('状态')}>{$t(purchaseLabel[order.status])}</td><td data-caption={$t('入库情况')}>{$t(receiptLabel[receiptStatus(order.lines, order.source)])}</td>
-            <td data-caption={$t('来源')}>{$t(order.source === 'historical' ? '历史导入' : '新建')}</td>
+            <td class="short" data-caption={$t('下单日期')}>{order.orderDate}</td><td class="short" data-caption={$t('状态')}>{$t(purchaseLabel[order.status])}</td><td class="short" data-caption={$t('入库情况')}>{$t(receiptLabel[receiptStatus(order.lines, order.source)])}</td>
+            <td class="short" data-caption={$t('来源')}>{$t(order.source === 'historical' ? '历史导入' : '新建')}</td>
             <td data-caption={$t('最后修改')}>{new Date(order.modifiedOn).toLocaleString()}</td>
           </tr>
         {:else}
@@ -124,10 +124,11 @@
   button { cursor: pointer; }
   button:disabled { opacity: 0.55; cursor: default; }
   .primary { background: var(--theme-accent); color: var(--theme-on-accent); }
-  .link { padding: 0; border: 0; background: transparent; text-decoration: underline; }
+  .link { padding: 0; border: 0; background: transparent; text-decoration: underline; text-align: start; }
   .table-wrap { overflow: auto; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; }
   table { width: 100%; border-collapse: collapse; text-align: left; }
-  th, td { padding: var(--theme-work-gap); border-bottom: 1px solid var(--theme-line); overflow-wrap: anywhere; }
+  th, td { padding: var(--theme-work-gap); border-bottom: 1px solid var(--theme-line); overflow-wrap: break-word; }
+  td.short { white-space: nowrap; }
   @container (max-width: 45rem) {
     table, tbody { display: block; }
     thead { display: none; }

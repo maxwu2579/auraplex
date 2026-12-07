@@ -23,5 +23,5 @@
 
 <style>
   img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  span { color: var(--theme-caption-color); font-size: 0.75rem; }
+  span { color: var(--theme-caption-color); font-size: min(0.75rem, 1em); text-align: center; }
 </style>

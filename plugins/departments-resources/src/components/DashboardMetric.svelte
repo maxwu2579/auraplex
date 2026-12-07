@@ -82,7 +82,7 @@
 </div>
 
 <style>
-  .headline { color: var(--theme-heading); display: grid; justify-items: start; text-align: start; gap: var(--theme-work-gap-xs);
+  .headline { color: var(--theme-heading); display: grid; justify-items: start; justify-content: start; text-align: start; gap: var(--theme-work-gap-xs);
     width: 100%; min-width: 0; padding: 0; overflow-wrap: anywhere; }
   .headline span { font-size: var(--theme-metric-size); font-weight: 650; font-variant-numeric: tabular-nums; }
   .meta { color: var(--theme-muted); font-size: var(--theme-section-size); margin-block: var(--theme-work-gap-xs); overflow-wrap: anywhere; }

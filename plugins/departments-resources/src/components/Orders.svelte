@@ -960,7 +960,7 @@
   button:disabled { opacity: 0.45; cursor: default; }
   .body { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
   .order-list { flex: 1 1 28rem; max-width: 100%; min-width: 0; container-type: inline-size; }
-  .order-identity button { display: grid; gap: var(--theme-work-gap-xs); width: 100%; text-align: start; border: 0; background: transparent; padding: 0; color: var(--theme-link-color); white-space: normal; overflow-wrap: anywhere; }
+  .order-identity button { display: grid; justify-items: start; justify-content: start; gap: var(--theme-work-gap-xs); width: 100%; text-align: start; border: 0; background: transparent; padding: 0; color: var(--theme-link-color); white-space: normal; overflow-wrap: anywhere; }
   .order-identity button span { color: var(--theme-muted); font-size: var(--theme-section-size); }
   .cell-caption { display: none; }
   @container (max-width: 49rem) {

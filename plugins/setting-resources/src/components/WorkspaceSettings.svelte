@@ -140,3 +140,8 @@
 {:else if category}
   <Component is={category.component} props={{ kind: 'content', ...category.props }} on:change />
 {/if}
+
+<style>
+  /* Auraplex: line the group title up with the item icons below it. */
+  .workspace-settings-group h2 { padding-block: var(--theme-work-gap, 0.5rem); padding-inline: 1.375rem 0.75rem; margin: 0; }
+</style>

@@ -830,7 +830,13 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     }
     const rows = await dashboardData({
       find, allowed: selected, actor: actor.uuid, people: limited.people, byEmployee, now: Date.now(),
-      earliest: Math.max(0, start - (end - start))
+      earliest: Math.max(0, start - (end - start)),
+      typeName: (cls) => {
+        const label = this.context.hierarchy.hasClass(cls as Ref<Class<Doc>>)
+          ? this.context.hierarchy.getClass(cls as Ref<Class<Doc>>).label as string | undefined
+          : undefined
+        return label?.startsWith('embedded:') === true ? label.replace(/^(embedded:)+/, '') : undefined
+      }
     })
     if (args.op === 'list') {
       return { domain, value: Array.from(new Set([...rows.values()].flat()

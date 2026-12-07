@@ -238,7 +238,7 @@
     .price-date small, .price-history small { display: block; color: var(--theme-muted); font-size: var(--theme-section-size); }
   }
   .header-row { position: sticky; top: 0; background: var(--theme-surface); z-index: 2; color: var(--theme-caption-color); }
-  .list .thumb { height: 2.8rem; }
+  .list .thumb { height: 2.8rem; font-size: 0.625rem; line-height: 1.1; }
   .navigation { justify-content: flex-end; }
   footer { border-top: 1px solid var(--theme-divider-color); justify-content: flex-end; padding-top: 0.65rem; }
   footer strong { margin-right: auto; }

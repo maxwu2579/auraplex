@@ -129,7 +129,7 @@
   nav { display: flex; gap: var(--theme-work-gap); flex-wrap: wrap; }
   nav button { padding: var(--theme-work-gap); color: var(--theme-text); white-space: normal; text-align: start; }
   nav button[aria-pressed='true'] { color: var(--theme-link-color); }
-  .overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); margin: var(--theme-work-gap-md) 0; }
+  .overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); margin: var(--theme-work-gap-md) 0; }
   .overview button { display: grid; gap: var(--theme-work-gap-xs); padding: var(--theme-card-padding); font-size: var(--theme-section-size); }
   .overview strong { font-size: var(--theme-metric-size); line-height: 1; }
   .late-count strong { color: var(--theme-overdue); }
