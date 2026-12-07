@@ -154,6 +154,7 @@ export const en: Record<string, string> = {
   '最近 12 个月': 'Last 12 months',
   '最近 24 个月': 'Last 24 months',
   月份: 'Month',
+  数量: 'Quantity',
   采购数量: 'Quantity purchased',
   采购次数: 'Purchase orders',
   平均单价: 'Average unit price',

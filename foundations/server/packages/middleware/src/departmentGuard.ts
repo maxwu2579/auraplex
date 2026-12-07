@@ -412,9 +412,10 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       if (account === undefined || !hasAccountRole(account, AccountRole.User)) forbidden()
       if (!this.context.hierarchy.hasClass(problemClass)) return { domain, value: { error: 'unavailable' } }
       const departments = (await this.next?.findAll(ctx, departmentClass, {})) ?? []
-      const teams = departments.map((doc: Doc & { name?: string, archived?: boolean }) => readDepartment(doc) ?? {
-        _id: doc._id, name: doc.name, createdOn: doc.createdOn, archived: doc.archived === true, spaces: [],
-        members: { admin: [], supervisor: [], employee: [], reader: [] }
+      // Only real departments (with department access settings), as on the Departments page; skips the HR root "Organization".
+      const teams = departments.flatMap((doc) => {
+        const team = readDepartment(doc)
+        return team === undefined ? [] : [team]
       })
       // These records have their own append-only history and are read through checked requests.
       ctx.contextData.broadcast.targets ??= {}
