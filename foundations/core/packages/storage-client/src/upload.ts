@@ -69,7 +69,9 @@ export async function uploadXhr (upload: XHRUpload, options?: FileStorageUploadO
             responseText: xhr.responseText
           })
         } else {
-          reject(new Error(`Upload failed with status ${xhr.status}: ${xhr.statusText}`))
+          // Auraplex: add the server's short reason (e.g. "File storage failed (ref …)") so screenshots show where it broke.
+          const reason = typeof xhr.responseText === 'string' && xhr.responseText.length > 0 && xhr.responseText.length <= 200 ? ` - ${xhr.responseText}` : ''
+          reject(new Error(`Upload failed with status ${xhr.status}: ${xhr.statusText}${reason}`))
         }
       }
 

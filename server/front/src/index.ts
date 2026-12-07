@@ -685,6 +685,8 @@ export function start (
           return
         }
 
+        let step: 'workspace' | 'storage' = 'workspace' // Auraplex: which part failed, for the log and the browser
+        const started = Date.now()
         try {
           const token = authHeader.split(' ')[1]
           const workspaceDataId = await getWorkspaceIds(ctx, token, req.path)
@@ -692,6 +694,7 @@ export function start (
             res.status(403).send()
             return
           }
+          step = 'storage'
           const { uuid, etag } = await storageUpload(ctx, config.storageAdapter, workspaceDataId, file)
 
           res.status(200).send([
@@ -712,8 +715,19 @@ export function start (
             res.status(401).send()
             return
           }
-          ctx.error('error-post-files', error)
-          res.status(500).send()
+          // Auraplex: an Error object logs as {}; write its text and a reference the user also sees.
+          const ref = Math.random().toString(36).slice(2, 10)
+          ctx.error('error-post-files', {
+            ref,
+            step,
+            message: String(error?.message ?? error),
+            code: error?.code ?? error?.Code,
+            name: error?.name,
+            size: file.size,
+            contentType: file.mimetype,
+            ms: Date.now() - started
+          })
+          res.status(500).send(`${step === 'storage' ? 'File storage' : 'Workspace lookup'} failed (ref ${ref})`)
         }
       },
       { url: req.path, query: req.query }
