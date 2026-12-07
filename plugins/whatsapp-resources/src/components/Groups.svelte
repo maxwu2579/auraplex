@@ -19,17 +19,19 @@
 
   export let supervisor = false
   export let standalone = false
+  // Auraplex: opened from a settings card, so the list shows at once without the toggle button.
+  export let expanded = false
   let employees: Array<{ id: string, name: string }> = []
   let groups: Array<{ id: string, name: string }> = []
   let messages: Array<WhatsappMessageDisplay & { id: string, timestamp: number, fromMe: boolean, sender: string, body: string, hasMedia: boolean }> = []
   let group = ''
   let employee = ''
-  let open = standalone
+  let open = standalone || expanded
   let engine = ''
   let now = Date.now()
   onMount(() => {
     const timer = setInterval(() => { now = Date.now() }, 30_000)
-    if (standalone) void loadGroups()
+    if (open) void loadGroups()
     void request<{ engine: string }>('workspace-feature', 'POST', { op: 'capabilities' }).then((value) => { engine = value.engine }).catch(() => {})
     return () => clearInterval(timer)
   })
@@ -154,7 +156,7 @@
 <WorkSurface>
 <WahaControls>
 <section class="groups">
-  {#if !standalone}<button class="work-surface-button" aria-expanded={open} on:click={() => { open = !open; if (open) void loadGroups() }}><Label label={s.AuraplexGroups} /></button>{/if}
+  {#if !standalone && !expanded}<button class="work-surface-button" aria-expanded={open} on:click={() => { open = !open; if (open) void loadGroups() }}><Label label={s.AuraplexGroups} /></button>{/if}
   {#if open}
     {#if employees.length > 0}
       <select class="waha-field" bind:value={employee} on:change={() => loadGroups()}>

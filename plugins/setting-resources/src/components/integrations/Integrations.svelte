@@ -14,7 +14,6 @@
 -->
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { fade } from 'svelte/transition'
   import { createQuery, departmentModuleLevel, getCurrentWorkspaceUuid, hasResource } from '@hcengineering/presentation'
   import { type IntegrationType, IntegrationError } from '@hcengineering/setting'
   import setting from '@hcengineering/setting'
@@ -29,7 +28,9 @@
     themeStore,
     TabItem,
     Switcher,
-    Loading
+    Loading,
+    SettingTile,
+    languageStore
   } from '@hcengineering/ui'
   import { translate } from '@hcengineering/platform'
   import { onIntegrationEvent } from '@hcengineering/integration-client'
@@ -49,7 +50,6 @@
   const accountClient = getAccountClient()
   const role = getCurrentAccount().role
   const canManageMail = role === AccountRole.Owner || role === AccountRole.Maintainer
-  let showTaskMail = false
 
   let connections: Integration[] = []
   let integrations: Integration[] = []
@@ -275,19 +275,23 @@
     </svelte:fragment>
   </Header>
   </div>
-  {#if canManageMail}
-    <div class="task-mail-settings">
-      <Button label={setting.string.TaskMailSettings} selected={showTaskMail} on:click={() => { showTaskMail = !showTaskMail }} />
-      {#if showTaskMail}<DailyTaskMail />{/if}
-    </div>
-  {/if}
-  {#if hasResource(whatsappAdministration)}<Component is={whatsappAdministration} />{/if}
-  {#if isLoading}
-    <div class="loading-container">
-      <Loading />
-    </div>
-  {:else}
-    <div class="cards_grid" transition:fade={{ duration: 300 }}>
+  <!-- Auraplex: built-in settings are cards in the same grid; the whole grid scrolls. -->
+  <div class="cards_grid">
+    {#if canManageMail}
+      <SettingTile glyph="✉" color="#2F80ED"
+        title={$languageStore === 'zh' ? '每日清单' : 'Daily task list'}
+        description={$languageStore === 'zh'
+          ? '每天按时给每个人发一封邮件，列出今天要做的事和已经过期的任务。可以设发送时间和哪几天发。'
+          : "Emails everyone a list of today's tasks and overdue work. Choose the time and the days."}>
+        <DailyTaskMail />
+      </SettingTile>
+    {/if}
+    {#if hasResource(whatsappAdministration)}<Component is={whatsappAdministration} />{/if}
+    {#if isLoading}
+      <div class="loading-container">
+        <Loading />
+      </div>
+    {:else}
       {#each filteredIntegrationTypes as integrationInfo (getIntegrationKey(integrationInfo))}
         {#if integrationInfo.integrationType !== undefined}
           <IntegrationCard
@@ -296,20 +300,18 @@
           />
         {/if}
       {/each}
-      {#if filteredIntegrationTypes.length === 1}
-        <div class="flex" />
-        <!-- Spacer to fill the grid -->
-      {/if}
-    </div>
-  {/if}
+    {/if}
+  </div>
 </div>
 
 <style lang="scss">
-  .integrations-header, .task-mail-settings { flex: 0 0 auto; }
-  .task-mail-settings { padding: 0.5rem 1.5rem; }
+  .integrations-header { flex: 0 0 auto; }
   .cards_grid {
+    flex: 1 1 0;
+    min-height: 0;
+    align-content: start;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
     grid-auto-rows: minmax(14.5rem, auto);
     grid-gap: 1.5rem;
     padding: 1.5rem;
@@ -321,7 +323,7 @@
       overflow-y: auto;
     }
     .cards_grid {
-      flex-shrink: 0;
+      flex: 0 0 auto;
       overflow: visible;
     }
   }

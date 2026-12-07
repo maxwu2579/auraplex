@@ -5,7 +5,7 @@
   import { AccountRole, getCurrentAccount, type Class, type Doc, type Ref } from '@hcengineering/core'
   import contact, { formatName } from '@hcengineering/contact'
   import { getClient } from '@hcengineering/presentation'
-  import { Button, Label, ModernCheckbox, SearchInput } from '@hcengineering/ui'
+  import { Button, Label, ModernCheckbox, SearchInput, SettingTile } from '@hcengineering/ui'
   import whatsapp from '@hcengineering/whatsapp'
   import { onMount } from 'svelte'
   import AutomaticReplySettings from './AutomaticReplySettings.svelte'
@@ -87,11 +87,12 @@
     void request<{ allowed: boolean }>('supervision').then((status) => { allowed = status.allowed }).catch(() => {})
   })
 
+  // Each part opens from its own card on the integrations page.
   async function open (value: 'settings' | 'supervision'): Promise<void> {
     key = ''
     aiKey = ''
     password = ''
-    if (section === value) { section = undefined; return }
+    saved = false
     section = value
     busy = true
     error = false
@@ -216,20 +217,27 @@
     else supervisors.add(id)
     supervisors = new Set(supervisors)
   }
+  $: zh = $languageStore === 'zh'
   $: term = search?.trim().toLocaleLowerCase() ?? ''
   $: matches = conversations.filter((row) => row.name.toLocaleLowerCase().includes(term) || row.phone.includes(term))
 </script>
 
-<Groups supervisor={allowed} />
-{#if owner}<AutomaticReplySettings company />{/if}
-
-{#if owner || allowed}
-  <section class="administration work-page work-controls">
-    <div class="buttons">
-      {#if owner}<Button label={s.ServiceSettings} selected={section === 'settings'} on:click={() => { void open('settings') }} />{/if}
-      {#if allowed}<Button label={s.Supervision} selected={section === 'supervision'} on:click={() => { void open('supervision') }} />{/if}
-    </div>
-    {#if section === 'settings' && settings !== undefined}
+<SettingTile glyph="#" color="#25A35A" title={zh ? 'WhatsApp 群聊' : 'WhatsApp groups'}
+  description={zh ? '查看 WhatsApp 群里的聊天记录，也可以在群里回复。主管还能查看员工所在的群。' : "Read and reply in WhatsApp groups. Supervisors can also see their staff's groups."}>
+  <Groups supervisor={allowed} expanded />
+</SettingTile>
+{#if owner}
+  <SettingTile glyph="◷" color="#F2994A" title={zh ? 'WhatsApp 上班时间' : 'WhatsApp working hours'}
+    description={zh ? '设定公司上班时间（周一到周五，新加坡时间）。下班后客户发来消息，系统按员工的设置自动回复。' : 'Company working hours (Monday to Friday, Singapore time). After hours, customers get the staff automatic reply.'}>
+    <AutomaticReplySettings company />
+  </SettingTile>
+  <SettingTile glyph="⚙" color="#6B7280" title={zh ? '服务设置' : 'Service settings'} open={section === 'settings'}
+    description={zh ? '连接 WhatsApp 服务、名片 AI 识别和公司邮箱，设置密钥和监督名单。一般只要设置一次。' : 'Connect the WhatsApp service, business card AI and company mailbox; keys and the supervision list. Usually set once.'}
+    on:open={() => { void open('settings') }} on:close={() => { section = undefined }}>
+    <section class="administration work-page work-controls">
+    {#if settings === undefined}
+      {#if busy}<p>{zh ? '正在读取…' : 'Loading…'}</p>{/if}
+    {:else}
       {#key serviceStatusVersion}<WahaServiceStatus />{/key}
       <WahaSessionControls on:changed={() => { serviceStatusVersion++ }} />
       <WahaProfileAdmin />
@@ -300,7 +308,17 @@
         })} />
       </form>{/if}
       {#if saved}<p role="status"><Label label={settings.warning ? s.ServiceSavedWarning : s.ServiceSaved} /></p>{/if}
-    {:else if section === 'supervision'}
+    {/if}
+      {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
+    </section>
+  </SettingTile>
+{/if}
+{#if allowed}
+  <SettingTile glyph="◉" color="#9B51E0" title={zh ? 'WhatsApp 监督' : 'WhatsApp supervision'} open={section === 'supervision'}
+    description={zh ? '选一个员工和日期，查看这位员工和客户的 WhatsApp 聊天记录。' : 'Pick an employee and a date to read their WhatsApp chats with customers.'}
+    on:open={() => { void open('supervision') }} on:close={() => { section = undefined }}>
+    <section class="administration work-page work-controls">
+    {#if section === 'supervision'}
       <label><Label label={s.ChooseEmployee} />
         <select bind:value={employee} on:change={() => loadChat()}>
           <option value="">—</option>
@@ -329,18 +347,15 @@
       {/each}
     {/if}
     {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
-  </section>
+    </section>
+  </SettingTile>
 {/if}
 
 <style>
-  .administration { padding: var(--spacing-3); max-height: 65vh; overflow: auto; color: var(--theme-content-color); }
-  @media (max-width: 680px) {
-    /* Phones: let the settings page scroll as a whole instead of a small inner box. */
-    .administration { max-height: none; overflow: visible; }
-  }
+  .administration { padding: var(--spacing-1); color: var(--theme-content-color); }
   form { padding: var(--theme-card-padding); }
   form, .roster, label { display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-1); }
-  .buttons, .conversations { display: flex; flex-wrap: wrap; gap: var(--spacing-1); }
+  .conversations { display: flex; flex-wrap: wrap; gap: var(--spacing-1); }
   input, select { max-width: 100%; color: var(--theme-content-color); background: var(--theme-popup-color); border: 1px solid var(--theme-divider-color); }
   .roster { width: 100%; }
   .group { display: flex; align-items: center; gap: var(--spacing-1); padding: 0.3rem 0; background: none; border: none; color: inherit; cursor: pointer; font-weight: 500; }
