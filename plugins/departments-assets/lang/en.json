@@ -1,5 +1,15 @@
 {
   "string": {
+    "DirectoryOneMember": "1 member",
+    "TodayMoreActions": "More actions",
+    "DashboardRange": "Time range",
+    "DashboardOtherRanges": "Other time ranges",
+    "DashboardCustom": "Custom",
+    "DashboardNoChart": "No chart data for this range",
+    "DashboardEmptyRange": "No activity in this time range. Try viewing this month.",
+    "ProblemMineCount": "My reported problems ({count}) · last 30 days",
+    "TodayMyTasks": "My tasks",
+    "TodayReplyCount": "Unassigned replies",
     "ProblemReport": "Report a problem",
     "ProblemDepartment": "Handling department",
     "ProblemSelectDepartment": "Select a department",

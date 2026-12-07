@@ -3,6 +3,7 @@
   import { AccountRole, getCurrentAccount, hasAccountRole, SortingOrder, type Ref } from '@hcengineering/core'
   import { createQuery, departmentModuleLevel } from '@hcengineering/presentation'
   import materials, { purchaseStatuses, receiptStatus, type PurchaseOrder, type PurchaseStatus, type ReceiptStatus } from '@hcengineering/materials'
+  import { WorkDateInput } from '@hcengineering/ui'
   import { t } from '../trStore'
   import { recordExport } from '../audit'
   import { datedFilename, downloadWorkbook, createWorkbook } from '../xlsx'
@@ -81,8 +82,8 @@
     <label>{$t('供应商')}<select bind:value={supplier}><option value="">{$t('全部')}</option>
       {#each suppliers as value}<option {value}>{value}</option>{/each}
     </select></label>
-    <label>{$t('起始日期')}<input type="date" bind:value={from} /></label>
-    <label>{$t('截止日期')}<input type="date" bind:value={to} /></label>
+    <div class="date-filter"><span>{$t('起始日期')}</span><WorkDateInput bind:value={from} name={$t('起始日期')} clearName={$t('清空')} /></div>
+    <div class="date-filter"><span>{$t('截止日期')}</span><WorkDateInput bind:value={to} name={$t('截止日期')} clearName={$t('清空')} /></div>
   </div>
   <div class="table-wrap work-panel">
     <table>
@@ -92,13 +93,13 @@
       <tbody>
         {#each filtered as order (order._id)}
           <tr>
-            <td><button class="link" on:click={() => open(order._id)}>{order.number}</button></td>
-            <td>{order.supplier || '—'}</td>
-            <td>{order.lines.slice(0, 2).map((line) => line.name).join(' · ')}
+            <td data-caption={$t('采购单号')}><button class="link" on:click={() => open(order._id)}>{order.number}</button></td>
+            <td data-caption={$t('供应商')}>{order.supplier || '—'}</td>
+            <td data-caption={$t('物料')}>{order.lines.slice(0, 2).map((line) => line.name).join(' · ')}
               {#if order.lines.length > 2} {$t('等 {count} 项').replace('{count}', String(order.lines.length))}{/if}</td>
-            <td>{order.orderDate}</td><td>{$t(purchaseLabel[order.status])}</td><td>{$t(receiptLabel[receiptStatus(order.lines, order.source)])}</td>
-            <td>{$t(order.source === 'historical' ? '历史导入' : '新建')}</td>
-            <td>{new Date(order.modifiedOn).toLocaleString()}</td>
+            <td data-caption={$t('下单日期')}>{order.orderDate}</td><td data-caption={$t('状态')}>{$t(purchaseLabel[order.status])}</td><td data-caption={$t('入库情况')}>{$t(receiptLabel[receiptStatus(order.lines, order.source)])}</td>
+            <td data-caption={$t('来源')}>{$t(order.source === 'historical' ? '历史导入' : '新建')}</td>
+            <td data-caption={$t('最后修改')}>{new Date(order.modifiedOn).toLocaleString()}</td>
           </tr>
         {:else}
           <tr><td colspan="8">{loaded ? $t('没有符合条件的记录') : $t('加载中')}</td></tr>
@@ -111,12 +112,14 @@
 {#if editing}<PurchaseEditor {orderId} {canEdit} canDelete={canEdit && $managers.administrator} on:close={() => (editing = false)} />{/if}
 
 <style>
-  .page { width: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 1.4rem; gap: 1rem; color: var(--theme-content-color); }
-  header, .actions, .filters { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
+  .page { container-type: inline-size; width: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--theme-work-gap-xl); gap: var(--theme-work-gap-lg); color: var(--theme-content-color); }
+  header, .actions, .filters { display: flex; align-items: center; flex-wrap: wrap; gap: var(--theme-work-gap); }
   header { justify-content: space-between; }
   h1 { margin: 0; font-size: var(--theme-title-size); }
-  label { display: grid; gap: 0.2rem; color: var(--theme-caption-color); }
+  label, .date-filter { min-width: 0; display: grid; gap: 0.2rem; color: var(--theme-caption-color); }
   button, input, select { font: inherit; border: 1px solid var(--theme-button-border); background: var(--theme-button-default); color: var(--theme-content-color); border-radius: 0.4rem; padding: 0.45rem 0.65rem; }
+  label:first-child { flex: 1 1 min(17rem, 100%); }
+  .filters :is(input, select) { min-width: 0; }
   select option { background: var(--theme-surface); }
   button { cursor: pointer; }
   button:disabled { opacity: 0.55; cursor: default; }
@@ -124,7 +127,15 @@
   .link { padding: 0; border: 0; background: transparent; text-decoration: underline; }
   .table-wrap { overflow: auto; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; }
   table { width: 100%; border-collapse: collapse; text-align: left; }
-  th, td { padding: 0.65rem; border-bottom: 1px solid var(--theme-divider-color); white-space: nowrap; }
+  th, td { padding: var(--theme-work-gap); border-bottom: 1px solid var(--theme-line); overflow-wrap: anywhere; }
+  @container (max-width: 45rem) {
+    table, tbody { display: block; }
+    thead { display: none; }
+    tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--theme-work-gap-xs); border-block-end: 1px solid var(--theme-line); }
+    td { min-width: 0; border: 0; }
+    td:first-child, td:nth-child(3) { grid-column: 1 / -1; }
+    td[data-caption]::before { content: attr(data-caption); display: block; color: var(--theme-muted); font-size: var(--theme-section-size); }
+  }
   th { color: var(--theme-caption-color); }
   @media (max-width: 600px) { .page { padding: 0.75rem; } }
 </style>

@@ -1,6 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
-  import { Breadcrumb, Button, Component, DropdownLabels, EditBox, Header, Label, Toggle, languageStore, WorkPrioritySelect, WorkPriorityMark, type AnyComponent } from '@hcengineering/ui'
+  import { Button, Component, DropdownLabels, EditBox, Label, Toggle, languageStore, WorkPrioritySelect, WorkPriorityMark, WorkMenu, type AnyComponent } from '@hcengineering/ui'
   import { clearDashboardListFilter, dashboardListFilter, departmentModuleLevel } from '@hcengineering/presentation'
   $: moduleCanEdit = $departmentModuleLevel('orders') === 'edit'
   import chunter from '@hcengineering/chunter'
@@ -50,6 +50,7 @@
   // QR codes: an order's code opens it here; company admins, department admins and super admins may scan.
   $: L = (zhText: string, enText: string): string => ($languageStore === 'zh' ? zhText : enText)
   let startLater = false
+  let showCreate = false
   let scanning = false
   let showQr = false
   let qrImage = ''
@@ -412,6 +413,7 @@
       title = ''
       customer = ''
       note = ''
+      showCreate = false
       selectedId = id
     } catch {
       error = local(departments.string.OrderCreateDenied)
@@ -556,13 +558,23 @@
 
 <section class="orders work-page">
   <div class="head">
-    <Header adaptive="disabled"><Breadcrumb label={departments.string.OrderPage1} size="large" isCurrent /></Header>
+    <header class="orders-heading">
+      <h1><Label label={departments.string.OrderPage1} /></h1>
+      {#if focusId === undefined}
+        <div class="heading-actions">
+          {#if canScan}<button class="scan-btn" on:click={() => { scanning = true }}>{L('扫码', 'Scan')}</button>{/if}
+          {#if moduleCanEdit}
+            <Button kind={showCreate ? 'regular' : 'primary'} label={showCreate ? departments.string.OrderPage16 : departments.string.OrderPage5}
+              disabled={busy} on:click={() => { showCreate = !showCreate }} />
+          {/if}
+        </div>
+      {/if}
+    </header>
     {#if focusId === undefined}<div class="tabs work-surface-tabs">
       <button class:on={filter === 'todo'} on:click={() => setFilter('todo')}><Label label={departments.string.OrderWaitingOnMe} />{#if todoCount > 0}<span class="work-surface-count">{todoCount}</span>{/if}</button>
       <button class:on={filter === 'mine'} on:click={() => setFilter('mine')}><Label label={departments.string.OrderPage2} /></button>
       <button class:on={filter === 'late'} on:click={() => setFilter('late')}><Label label={departments.string.OrderPage3} /></button>
       <button class:on={filter === 'all'} on:click={() => setFilter('all')}><Label label={departments.string.OrderPage4} /></button>
-      {#if canScan}<button class="scan-btn" on:click={() => { scanning = true }}>📷 {L('扫码', 'Scan')}</button>{/if}
     </div>{/if}
     {#if focusId === undefined && $dashboardList.active}
       <button class="scan-btn" on:click={clearDashboardListFilter}>{L('来自仪表板的筛选', 'Dashboard filters')} ×</button>
@@ -570,7 +582,7 @@
     {/if}
   </div>
 
-  {#if moduleCanEdit && focusId === undefined}<div class="create work-panel work-controls">
+  {#if moduleCanEdit && focusId === undefined && showCreate}<div class="create work-panel work-controls">
     <EditBox placeholder={departments.string.OrderOrderTitle} bind:value={title} />
     <EditBox placeholder={departments.string.OrderCustomer} bind:value={customer} />
     <EditBox placeholder={departments.string.OrderOptionalNote} bind:value={note} />
@@ -582,24 +594,28 @@
 
   <div class="body">
     <div class="order-list work-panel"><table>
-      <thead><tr><th><Label label={departments.string.OrderPage6} /></th><th><Label label={departments.string.OrderPage1} /></th><th><Label label={departments.string.OrderPage7} /></th><th><Label label={departments.string.OrderPage8} /></th><th><Label label={departments.string.OrderPage9} /></th><th><Label label={departments.string.OrderPage10} /></th><th><Label label={departments.string.OrderPage11} /></th><th><Label label={departments.string.OrderPaid} /></th></tr></thead>
+      <thead><tr><th><Label label={departments.string.OrderPage1} /></th><th><Label label={departments.string.OrderPage7} /></th><th><Label label={departments.string.OrderPage8} /></th><th><Label label={departments.string.OrderPage9} /></th><th><Label label={departments.string.OrderPage10} /></th><th><Label label={departments.string.OrderPage11} /></th><th><Label label={departments.string.OrderPaid} /></th></tr></thead>
       <tbody>
         {#each shown as it (it._id)}
           {@const cur = it.stages[it.current]}
           {@const left = it.state === 'done' || it.state === 'cancelled' ? undefined : countdown(cur)}
           <tr class:sel={it._id === selectedId} on:click={() => open(it)}>
-            <td><WorkPriorityMark value={it.workPriority ?? 'normal'} />{it.number}</td>
-            <td>{it.title}</td>
-            <td>{it.customer}</td>
-            <td>{#if it.state === 'done'}<StatusTag status="done" label={departments.string.OrderCompleted} />{:else if it.state === 'cancelled'}<StatusTag status="late" text={L('已取消', 'Cancelled')} />{:else if it.paidOn === undefined && cur?.status === 'waiting' && (cur.waitForPayment ?? (it.current === 1))}<StatusTag status="waiting" label={departments.string.OrderWaitingForPayment} />{:else if it.state === 'pending'}<StatusTag status="waiting" text={L('未开始', 'Not started')} />{:else}{cur?.name ?? ''}{#if cur?.status === 'approval'} <StatusTag status="approval" label={departments.string.OrderAwaitingApproval} />{/if}{/if}</td>
-            <td>{name(cur?.assignee)}</td>
-            <td>{#if it.state === 'active' && (cur?.status === 'active' || cur?.status === 'approval')}{#if left !== undefined}<StatusTag status={left.late ? 'late' : 'active'} text={left.text} />{:else}{local(departments.string.OrderElapsed, { duration: days(cur?.startedOn) })}{/if}{/if}</td>
-            <td>{name(it.salesOwner)}</td>
-            <td><StatusTag status={it.paidOn === undefined ? 'waiting' : 'done'}
+            <td class="order-identity">
+              <button on:click|stopPropagation={() => open(it)}>
+                <span><WorkPriorityMark value={it.workPriority ?? 'normal'} />{it.number}</span>
+                <strong>{it.title}</strong>
+              </button>
+            </td>
+            <td><span class="cell-caption"><Label label={departments.string.OrderPage7} /></span>{it.customer}</td>
+            <td><span class="cell-caption"><Label label={departments.string.OrderPage8} /></span>{#if it.state === 'done'}<StatusTag status="done" label={departments.string.OrderCompleted} />{:else if it.state === 'cancelled'}<StatusTag status="muted" text={L('已取消', 'Cancelled')} />{:else if it.paidOn === undefined && cur?.status === 'waiting' && (cur.waitForPayment ?? (it.current === 1))}<StatusTag status="waiting" label={departments.string.OrderWaitingForPayment} />{:else if it.state === 'pending'}<StatusTag status="waiting" text={L('未开始', 'Not started')} />{:else}{cur?.name ?? ''}{#if cur?.status === 'approval'} <StatusTag status="approval" label={departments.string.OrderAwaitingApproval} />{/if}{/if}</td>
+            <td><span class="cell-caption"><Label label={departments.string.OrderPage9} /></span>{name(cur?.assignee)}</td>
+            <td><span class="cell-caption"><Label label={departments.string.OrderPage10} /></span>{#if it.state === 'active' && (cur?.status === 'active' || cur?.status === 'approval')}{#if left !== undefined}<StatusTag status={left.late ? 'late' : 'active'} text={left.text} />{:else}{local(departments.string.OrderElapsed, { duration: days(cur?.startedOn) })}{/if}{/if}</td>
+            <td><span class="cell-caption"><Label label={departments.string.OrderPage11} /></span>{name(it.salesOwner)}</td>
+            <td><span class="cell-caption"><Label label={departments.string.OrderPaid} /></span><StatusTag status={it.paidOn === undefined ? 'waiting' : 'done'}
               label={it.paidOn === undefined ? departments.string.OrderUnpaid : departments.string.OrderPaid} /></td>
           </tr>
         {/each}
-        {#if shown.length === 0}<tr><td colspan="8" class="hint"><Label label={orders.length === 0 ? departments.string.OrderEmptyHint : departments.string.OrderPage12} /></td></tr>{/if}
+        {#if shown.length === 0}<tr><td colspan="7" class="hint table-empty"><Label label={orders.length === 0 ? departments.string.OrderEmptyHint : departments.string.OrderPage12} /></td></tr>{/if}
       </tbody>
     </table></div>
 
@@ -643,9 +659,16 @@
               {/if}
             </section>
           {/if}
-          <h3>{selected.number} {selected.title}{#if canEditInfo}<Button kind="regular" label={departments.string.OrderPage17} on:click={startEdit} />{/if}
+          <header class="detail-title">
+            <h3>{selected.number} {selected.title}</h3>
+            {#if canEditInfo}<Button kind="regular" label={departments.string.OrderPage17} on:click={startEdit} />{/if}
             <button class="qr-btn" on:click={() => { showQr = !showQr }}>{L('二维码', 'QR code')}</button>
-            {#if canCancel}<button class="qr-btn" on:click={() => { cancelOpen = !cancelOpen }}>{L('取消订单', 'Cancel order')}</button>{/if}</h3>
+            {#if canCancel}
+              <WorkMenu compact label={L('更多操作', 'More actions')} let:close>
+                <button class="danger" on:click={() => { close(); cancelOpen = !cancelOpen }}>{L('取消订单', 'Cancel order')}</button>
+              </WorkMenu>
+            {/if}
+          </header>
           <div class="pending">
             <StatusTag status={selected.paidOn === undefined ? 'waiting' : 'done'}
               label={selected.paidOn === undefined ? departments.string.OrderUnpaid : departments.string.OrderPaid} />
@@ -676,12 +699,12 @@
             <div class="cancel-box">
               <p class="hint">{L('取消后订单不能再继续，所有待办会关闭，销售负责人会收到通知。必须写原因。', 'A cancelled order cannot continue; its to-dos close and the salesperson is told. A reason is required.')}</p>
               <input bind:value={cancelReason} placeholder={L('取消原因', 'Reason')} />
-              <button disabled={busy || cancelReason.trim() === ''} on:click={cancelOrder}>{L('确认取消', 'Confirm cancel')}</button>
+              <button class="danger-text" disabled={busy || cancelReason.trim() === ''} on:click={cancelOrder}>{L('确认取消', 'Confirm cancel')}</button>
               <button disabled={busy} on:click={() => { cancelOpen = false }}>{L('不取消', 'Keep order')}</button>
             </div>
           {/if}
           {#if selected.state === 'cancelled'}
-            <div class="pending"><StatusTag status="late" text={L('已取消', 'Cancelled')} /></div>
+            <div class="pending"><StatusTag status="muted" text={L('已取消', 'Cancelled')} /></div>
           {/if}
           {#if showQr}
             <div class="qr-box">
@@ -885,15 +908,6 @@
   .big { padding: 0.6rem 1.4rem; font-size: 1rem; border-radius: 0.5rem; border: none; background: var(--theme-accent); color: var(--theme-on-accent); cursor: pointer; }
   .scanned { margin: 0; color: var(--theme-link-color); font-size: 0.8rem; }
   @media (max-width: 720px) {
-    /* Phones: the order list becomes one card per order. */
-    .body > table, .body > table tbody { display: block; width: 100%; }
-    .body > table thead { display: none; }
-    .body > table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 0.75rem; padding: 0.6rem 0.75rem; margin-bottom: 0.5rem; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; }
-    .body > table td { padding: 0; border: none; }
-    .body > table td:nth-child(1) { font-weight: 600; color: var(--theme-caption-color); }
-    .body > table td:nth-child(2) { grid-column: 1 / -1; order: -1; font-size: 1rem; color: var(--theme-caption-color); }
-    .head, .create { gap: 0.4rem; }
-    .orders :global(table) { font-size: 0.8rem; }
     .big { width: 100%; padding: 0.9rem; font-size: 1.1rem; }
     .qr-box { flex-direction: column; align-items: flex-start; }
   }
@@ -911,17 +925,26 @@
   .order-progress progress { width: 100%; accent-color: var(--theme-link-color); }
   .progress-stages { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; color: var(--theme-content-color); }
   .waiting-stages { color: var(--theme-dark-color); }
-  .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+  .head { display: grid; gap: var(--theme-work-gap); }
+  .head > button { justify-self: start; }
+  .orders-heading, .heading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--theme-work-gap); }
+  .orders-heading h1 { margin: 0; }
+  .tabs .work-surface-count { margin-inline-start: var(--theme-work-gap-xs); padding-inline: var(--theme-work-gap-xs); border-radius: var(--theme-card-radius); background: var(--theme-active-surface); }
+  .heading-actions .scan-btn { margin: 0; min-height: var(--theme-row-control-height); }
   h2, h3, h4 { margin: 0; }
   .tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--theme-line); }
-  .tabs button, .scan-btn { white-space: nowrap; flex-shrink: 0; }
+  .tabs button, .scan-btn { white-space: normal; }
   .create, .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
   /* The new-order fields look like boxes, so it is clear where to type. */
   .create { padding: 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; }
   .create > :global(*:not(label):not(button)) { flex: 1 1 10rem; min-width: 8rem; padding: 0.4rem 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.375rem; background: var(--theme-bg-color); }
   .start-later input { margin: 0; }
   .detail { position: relative; }
-  .detail-close { position: absolute; top: 0.5rem; right: 0.5rem; width: 1.75rem; height: 1.75rem; border-radius: 0.375rem; border: 1px solid var(--theme-divider-color); background: var(--theme-button-default); color: var(--theme-caption-color); cursor: pointer; }
+  .detail-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--theme-work-gap); }
+  .detail-title h3 { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+  .detail-title .qr-btn { margin: 0; }
+  .danger-text { color: var(--theme-danger); }
+  .detail-close { align-self: flex-end; width: 1.75rem; height: 1.75rem; border-radius: 0.375rem; border: 1px solid var(--theme-divider-color); background: var(--theme-button-default); color: var(--theme-caption-color); cursor: pointer; }
   .detail-close:hover { background: var(--theme-button-hovered); }
   .create input { flex: 1 1 10rem; }
   .row input { flex: 1 1 14rem; }
@@ -936,9 +959,20 @@
   button { cursor: pointer; }
   button:disabled { opacity: 0.45; cursor: default; }
   .body { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
-  .order-list { flex: 1 1 28rem; max-width: 100%; overflow-x: auto; scrollbar-width: auto; }
+  .order-list { flex: 1 1 28rem; max-width: 100%; min-width: 0; container-type: inline-size; }
+  .order-identity button { display: grid; gap: var(--theme-work-gap-xs); width: 100%; text-align: start; border: 0; background: transparent; padding: 0; color: var(--theme-link-color); white-space: normal; overflow-wrap: anywhere; }
+  .order-identity button span { color: var(--theme-muted); font-size: var(--theme-section-size); }
+  .cell-caption { display: none; }
+  @container (max-width: 49rem) {
+    .order-list table, .order-list tbody { display: block; }
+    .order-list thead { display: none; }
+    tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--theme-work-gap-xs) var(--theme-work-gap-md); padding: var(--theme-work-gap) var(--theme-card-padding); border-block-end: 1px solid var(--theme-line); }
+    tbody td { min-width: 0; border: 0; padding: 0; }
+    .order-identity, .table-empty { grid-column: 1 / -1; }
+    .cell-caption { display: block; color: var(--theme-muted); font-size: var(--theme-section-size); }
+  }
   table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--theme-divider-color); white-space: nowrap; }
+  th, td { text-align: start; padding: var(--theme-work-gap-xs) var(--theme-work-gap); border-bottom: 1px solid var(--theme-line); overflow-wrap: anywhere; }
   tbody tr { cursor: pointer; }
   tbody tr.sel { background: var(--theme-button-hovered); }
   .detail { flex: 1 1 26rem; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; padding: 0.8rem; }
@@ -956,7 +990,6 @@
   .err { color: var(--theme-error-color); margin: 0; }
   .ok { color: var(--theme-success-text); margin: 0; }
 
-  .head :global(.hulyBreadcrumb-container.large.current .hulyBreadcrumb-label) { font-size: var(--theme-title-size); }
   .create, .detail { border-radius: var(--theme-card-radius); padding: var(--theme-card-padding); }
   .card { background: var(--theme-column-background); border-radius: var(--theme-card-radius); }
   .tabs button:not(.scan-btn) { min-height: var(--theme-row-control-height); background: transparent; border: 0; border-radius: 0; border-bottom: 2px solid transparent; }

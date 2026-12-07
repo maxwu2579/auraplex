@@ -3,10 +3,10 @@
   import { onMount, tick } from 'svelte'
   import { AccountRole, getCurrentAccount, hasAccountRole, type Ref } from '@hcengineering/core'
   import contact, { type Employee } from '@hcengineering/contact'
-  import departments, { type Problem, type ProblemView } from '@hcengineering/departments'
+  import departments, { singaporeZone, type Problem, type ProblemView } from '@hcengineering/departments'
   import { createQuery } from '@hcengineering/presentation'
   import type { IntlString } from '@hcengineering/platform'
-  import { Label, getCurrentLocation, location, navigate } from '@hcengineering/ui'
+  import { Label, getCurrentLocation, languageStore, location, navigate } from '@hcengineering/ui'
   import { getProblem, problemError, problemPerson, problemRequest, problemSourceKey,
     type ProblemForm as Form, type ProblemOverview } from '../problems'
   import ProblemDetails from './ProblemDetails.svelte'
@@ -27,6 +27,9 @@
   let lastLink: string | undefined
 
   createQuery().query(contact.mixin.Employee, {}, (docs) => { people = docs })
+  $: date = new Intl.DateTimeFormat($languageStore || undefined, {
+    weekday: 'short', year: 'numeric', day: 'numeric', month: 'long', timeZone: singaporeZone
+  }).format(new Date())
   $: linked = new Map(overview.linked.slice().reverse().map((problem) => [problemSourceKey(problem.source), problem]))
 
   async function refresh (): Promise<void> {
@@ -103,11 +106,23 @@
   })
 </script>
 
+<header class="today-heading">
+  <div class="today-title"><h1><Label label={s.TodayTasks} /></h1><span>{date}</span></div>
+  {#if allowed}<button class="work-surface-button" on:click={() => report()} disabled={overview.teams.length === 0}><Label label={s.ProblemReport} /></button>{/if}
+</header>
+
+<slot {linked} {report} {details} />
+
 {#if allowed}
-  <button class="work-surface-button" on:click={() => report()} disabled={overview.teams.length === 0}><Label label={s.ProblemReport} /></button>
   {#if listError !== undefined}<p role="alert"><Label label={listError} /></p>{/if}
 
   {#if overview.manages}
+    {#if overview.pending.length === 0}
+      <details class="problem-list">
+        <summary><Label label={s.ProblemPendingCount} params={{ count: 0 }} /></summary>
+        <p><Label label={s.ProblemEmpty} /></p>
+      </details>
+    {:else}
     <section class="problem-list" aria-labelledby="problems-pending">
       <h3 id="problems-pending"><Label label={s.ProblemPendingCount} params={{ count: overview.pending.length }} /></h3>
       {#each overview.pending as problem (problem._id)}
@@ -117,13 +132,12 @@
           <button class="work-surface-button" on:click={() => handle('resolve', problem)}><Label label={s.ProblemResolve} /></button>
           <button class="work-surface-button" on:click={() => handle('transfer', problem)}><Label label={s.ProblemTransfer} /></button>
         </details>
-      {:else}
-        <p><Label label={s.ProblemEmpty} /></p>
       {/each}
     </section>
+    {/if}
   {/if}
-  <section class="problem-list" aria-labelledby="problems-mine">
-    <h3 id="problems-mine"><Label label={s.ProblemMine} /></h3>
+  <details class="problem-list" open={overview.mine.length > 0}>
+    <summary><Label label={s.ProblemMineCount} params={{ count: overview.mine.length }} /></summary>
     <ul>
       {#each overview.mine as problem (problem._id)}
         <li>
@@ -134,10 +148,8 @@
         <li><Label label={s.ProblemEmpty} /></li>
       {/each}
     </ul>
-  </section>
+  </details>
 {/if}
-
-<slot {linked} {report} {details} />
 
 {#if form !== undefined}
   <ProblemForm {form} teams={overview.teams} {people} on:close={() => { form = undefined }} on:saved={(event) => saved(event.detail)} />
@@ -161,12 +173,17 @@
 {/if}
 
 <style>
-  .problem-list { padding: 0.45rem 0; }
+  .today-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--theme-work-gap); }
+  .today-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--theme-work-gap); }
+  .today-title span { color: var(--theme-muted); font-size: var(--theme-section-size); }
+  .today-heading h1 { margin: 0; }
+  .problem-list { margin-block-start: var(--theme-work-gap-md); padding: var(--theme-work-gap) var(--theme-card-padding);
+    border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); background: var(--theme-surface); }
   h3 { margin: 0.35rem 0; }
   ul { list-style: none; margin: 0.35rem 0; padding: 0; }
   li, details { padding: 0.3rem 0; overflow-wrap: anywhere; }
   summary { cursor: pointer; }
-  li button { max-width: min(26rem, 70vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
   dialog { width: min(36rem, 92vw); max-height: 90vh; border: 1px solid var(--theme-divider-color); border-radius: 0.7rem; background: var(--theme-bg-color); color: var(--theme-caption-color); padding: 1.15rem; }
   dialog::backdrop { background: #0008; }
   footer { display: flex; justify-content: flex-end; }

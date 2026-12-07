@@ -2,6 +2,16 @@
 // Short page texts in Chinese with their English versions; other languages use English.
 
 export const en: Record<string, string> = {
+  "导入/导出": 'Import / Export',
+  "管理": 'Manage',
+  "导入情况": 'Import status',
+  "最近导入 {time}": 'Last import {time}',
+  "已选 {count} 项": '{count} selected',
+  "缺 {count}": 'Short by {count}',
+  "更多操作": 'More actions',
+  "上一页": 'Previous',
+  "下一页": 'Next',
+  "勾选物料后导出报价单": 'Select materials to export a quotation',
   是: 'Yes',
   "物料价格表": 'Material price list',
   "历史报价": 'Quotation history',

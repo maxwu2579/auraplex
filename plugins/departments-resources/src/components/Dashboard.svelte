@@ -3,15 +3,24 @@
   import { onMount } from 'svelte'
   import { dashboardListDestinations } from '@hcengineering/core'
   import type { DashboardCardId, DashboardRow, DashboardTile, DashboardTotal, OperationDomain } from '@hcengineering/core'
+  import { translateCB } from '@hcengineering/platform'
   import { formatName } from '@hcengineering/contact'
   import departments, { singaporeClock, taskDayMs } from '@hcengineering/departments'
   import { getClient } from '@hcengineering/presentation'
-  import { getCurrentLocation, Label, navigate, WorkSurface, showPanel } from '@hcengineering/ui'
+  import { getCurrentLocation, Label, navigate, WorkSurface, WorkDateInput, showPanel, languageStore } from '@hcengineering/ui'
   import CustomerReplyQueue from './CustomerReplyQueue.svelte'
   import DashboardMetric from './DashboardMetric.svelte'
 
   const s = departments.string
   const client = getClient()
+  let otherRangesLabel = ''
+  let fromLabel = ''
+  let toLabel = ''
+  $: {
+    translateCB(s.DashboardOtherRanges, {}, $languageStore, (label) => { otherRangesLabel = label })
+    translateCB(s.DashboardFrom, {}, $languageStore, (label) => { fromLabel = label })
+    translateCB(s.DashboardTo, {}, $languageStore, (label) => { toLabel = label })
+  }
   const domain = 'dashboard' as OperationDomain
   const options = [
     s.DashboardToday, s.DashboardYesterday, s.DashboardThisWeek, s.DashboardLastWeek, s.DashboardThisMonth, s.DashboardLastMonth,
@@ -28,7 +37,11 @@
   }
   let from = format(today)
   let to = from
+  const mainPeriods = [0, 2, 4, 7]
+  const otherPeriods = [1, 3, 5, 6, 8, 9, 10, 11]
   let period = 0
+  let unowned = 0
+  let unownedVisible = false
   let employee = ''
   let department = ''
   let data: Report | undefined
@@ -42,6 +55,11 @@
   let selected: DashboardCardId | undefined
   let details: DashboardRow[] = []
   let serial = 0
+
+  function changePeriod (index: number): void {
+    if (index === -1) period = index
+    else preset(index)
+  }
 
   function preset (index: number): void {
     period = index
@@ -140,14 +158,21 @@
 <div class="dashboard work-page">
   <header>
     <h1><Label label={s.Dashboard} /></h1>
-    <button aria-pressed={!chart} on:click={() => { chart = false }}><Label label={s.DashboardNumber} /></button>
-    <button aria-pressed={chart} on:click={() => { chart = true }}><Label label={s.DashboardChart} /></button>
+    <button aria-pressed={!chart} on:click={() => { chart = false; selected = undefined }}><Label label={s.DashboardNumber} /></button>
+    <button aria-pressed={chart} on:click={() => { chart = true; selected = undefined }}><Label label={s.DashboardChart} /></button>
     <button disabled={busy} on:click={refresh}><Label label={s.DashboardRefresh} /></button>
     <button on:click={() => { editing = !editing; if (!editing) tiles = data?.tiles ?? [] }}><Label label={editing ? s.DashboardCancel : s.DashboardEdit} /></button>
   </header>
   <div class="filters work-controls">
-    <label><Label label={s.DashboardFrom} /><input type="date" bind:value={from} on:change={() => { period = -1 }} /></label>
-    <label><Label label={s.DashboardTo} /><input type="date" bind:value={to} on:change={() => { period = -1 }} /></label>
+    <label><Label label={s.DashboardRange} />
+      <select value={period} on:change={(event) => changePeriod(Number(event.currentTarget.value))}>
+        {#each mainPeriods as index}<option value={index}><Label label={options[index]} /></option>{/each}
+        <option value={-1}><Label label={s.DashboardCustom} /></option>
+        <optgroup label={otherRangesLabel}>
+          {#each otherPeriods as index}<option value={index}><Label label={options[index]} /></option>{/each}
+        </optgroup>
+      </select>
+    </label>
     <label class="employee-filter"><span><Label label={s.DashboardEmployee} /></span><select bind:value={employee} on:change={refresh}>
       <option value=""><Label label={s.DashboardEveryone} /></option>
       {#each data?.people ?? [] as person (person.id)}<option value={person.id}>{formatName(person.name)}</option>{/each}
@@ -157,11 +182,12 @@
       {#each data?.departments ?? [] as dept (dept.id)}<option value={dept.id}>{dept.name}</option>{/each}
     </select></label>
   </div>
-  <div class="presets work-surface-tabs">
-    {#each options as label, index (label)}
-      <button class="work-surface-button" aria-pressed={period === index} on:click={() => preset(index)}><Label {label} /></button>
-    {/each}
-  </div>
+  {#if period === -1}
+    <div class="filters work-controls">
+      <div class="date-field"><Label label={s.DashboardFrom} /><WorkDateInput bind:value={from} name={fromLabel} allowClear={false} /></div>
+      <div class="date-field"><Label label={s.DashboardTo} /><WorkDateInput bind:value={to} name={toLabel} allowClear={false} /></div>
+    </div>
+  {/if}
   {#if failed}<p role="alert"><Label label={s.DashboardError} /></p>{/if}
   {#if editing && data}
     <div class="filters work-controls">
@@ -190,10 +216,21 @@
       {:else}<p><Label label={s.DashboardEmpty} /></p>{/each}
     </div>
   {:else}
+    {#if data !== undefined && !busy && !editing && period !== 4 && unowned === 0 &&
+      tiles.some((tile) => data?.totals[tile.id] !== undefined) &&
+      tiles.every((tile) => (data?.totals[tile.id]?.value ?? 0) === 0)}
+      <div class="range-hint work-panel">
+        <Label label={s.DashboardEmptyRange} />
+        <button on:click={() => preset(4)}><Label label={s.DashboardThisMonth} /></button>
+      </div>
+    {/if}
     <div class="tiles">
       {#each tiles as tile (tile.id)}
         {@const value = data?.totals[tile.id]}
-        <article class="work-surface-card" class:wide={tile.size === 'wide'} draggable={editing}
+        {@const count = tile.id === 'inboxUnowned' && unownedVisible ? unowned : (value?.value ?? 0)}
+        <article class="work-surface-card" class:wide={tile.size === 'wide'}
+          class:attention={count > 0 && ['mineApproval', 'orderUrgent', 'inboxUnowned'].includes(tile.id)}
+          class:overdue={count > 0 && tile.id === 'orderLate'} draggable={editing}
           on:dragstart={(event) => { dragging = tile.id; event.dataTransfer?.setData('text/plain', tile.id) }}
           on:dragover|preventDefault on:drop|preventDefault={() => { if (dragging) reorder(dragging, tile.id); dragging = undefined }}>
           {#if editing}
@@ -206,7 +243,15 @@
               <button on:click={() => { tiles = tiles.filter((item) => item.id !== tile.id) }}><Label label={s.DashboardRemove} /></button>
             </div>
           {/if}
-          {#if tile.id === 'inboxUnowned'}<CustomerReplyQueue showEmpty />{:else if value}<DashboardMetric metric={tile.id} {value} charts={chart} on:click={() => look(tile.id)} />{/if}
+          {#if tile.id === 'inboxUnowned'}
+            {#if unownedVisible}
+              <h2 class="reply-title"><Label label={s.Dashboard_inboxUnowned} /></h2>
+              <strong class="reply-total">{unowned}</strong>
+            {/if}
+            <CustomerReplyQueue showEmpty compact bind:count={unowned} bind:available={unownedVisible} />
+          {:else if value}
+            <DashboardMetric metric={tile.id} {value} charts={chart} on:click={() => look(tile.id)} />
+          {/if}
         </article>
       {/each}
     </div>
@@ -215,18 +260,27 @@
 </WorkSurface>
 
 <style>
-  .dashboard { padding: clamp(.75rem, 3vw, 1.5rem); overflow: auto; flex: 1; color: var(--theme-caption-color); }
-  header, .filters, .presets, .edit { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-bottom: .7rem; }
+  .dashboard { container-type: inline-size; padding: clamp(var(--theme-work-gap-md), 3vw, var(--theme-work-gap-xl)); overflow: auto; flex: 1; color: var(--theme-caption-color); }
+  header, .filters, .edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--theme-work-gap); margin-bottom: var(--theme-work-gap-md); }
   header h1, header h2 { margin: 0; margin-inline-end: auto; }
-  button, input, select { color: var(--theme-caption-color); background: var(--theme-button-default); border: 1px solid var(--theme-divider-color); border-radius: .35rem; padding: .35rem .55rem; }
+  button, input, select { color: var(--theme-caption-color); background: var(--theme-button-default); border: 1px solid var(--theme-divider-color); border-radius: var(--theme-card-radius); padding: var(--theme-work-gap-xs) var(--theme-work-gap); }
   button[aria-pressed='true'], .detail button { color: var(--theme-link-color); }
   label { display: flex; align-items: center; gap: .3rem; }
   .employee-filter { min-width: 0; max-width: 100%; }
   .employee-filter span { flex: 0 0 auto; white-space: nowrap; }
   .employee-filter select { min-width: 0; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .85rem; }
+  .filters .date-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--theme-work-gap); }
+  .filters label { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+  .filters select { min-width: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(14rem, calc((100% - 3 * var(--theme-work-gap-md)) / 4))), 1fr)); gap: var(--theme-work-gap-md); }
   article.work-surface-card { padding: var(--theme-card-padding); border: 1px solid var(--theme-divider-color); background: var(--theme-popup-color); border-radius: var(--theme-dashboard-radius); box-shadow: var(--theme-card-shadow); min-width: 0; }
+  article.attention { border-inline-start: var(--theme-work-gap-xs) solid var(--theme-warn); }
+  article.overdue { border-inline-start: var(--theme-work-gap-xs) solid var(--theme-overdue); }
+  .range-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: var(--theme-work-gap); margin-block-end: var(--theme-work-gap-md); padding: var(--theme-work-gap) var(--theme-card-padding); color: var(--theme-muted); }
+  .reply-title { font-size: var(--theme-body-size); margin: 0 0 var(--theme-work-gap-xs); color: var(--theme-heading); }
+  .reply-total { font-size: var(--theme-metric-size); font-variant-numeric: tabular-nums; }
   .wide { grid-column: span 2; }
   [role='alert'] { color: var(--theme-error-color); }
-  @media (max-width: 650px) { .wide { grid-column: span 1; } }
+  @container (max-width: 29rem) { .wide { grid-column: span 1; } }
 </style>

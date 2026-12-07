@@ -258,7 +258,7 @@
         <p role="alert"><Label label={s.Unavailable} /></p>
       {:else if !connection?.connected && (tab === 'groups' || !employee)}
         <p><Label label={s.WorkspaceBindHint} /></p>
-        <button class="work-surface-button work-surface-primary" on:click={() => openTab('number')}><Label label={s.WorkspaceMyNumber} /></button>
+        <button class="work-surface-button work-surface-primary bind-number" on:click={() => openTab('number')}><Label label={s.WorkspaceMyNumber} /></button>
       {:else if tab === 'groups'}
         <Groups standalone />
       {:else}
@@ -387,6 +387,7 @@
   .chat-page:has(.chat-layout) { overflow: hidden; }
   .workspace > :not(.chat-layout) { flex-shrink: 0; }
   .workspace > select { align-self: flex-start; min-height: var(--theme-row-control-height); max-width: 100%; }
+  .bind-number { align-self: flex-start; max-width: 100%; white-space: normal; }
   .workspace h1 { font-size: var(--theme-title-size); }
   nav { margin-bottom: .75rem; }
   .chat-layout { display: grid; flex: 1; min-width: 0; min-height: 0; width: 100%; grid-template: minmax(0, 1fr) / 15rem minmax(0, 1fr); gap: .65rem; }

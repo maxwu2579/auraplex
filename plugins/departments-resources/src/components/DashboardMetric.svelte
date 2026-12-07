@@ -38,7 +38,7 @@
     {/if}
   </button>
   {#if delta !== undefined}
-    <p class:gain={delta > 0} class:loss={delta < 0}>
+    <p class="meta">
       <Label label={s.DashboardChange} params={{ change: (delta > 0 ? '+' : '') + format.format(delta) + '%' }} />
     </p>
   {/if}
@@ -47,6 +47,9 @@
     {#if value.top} · <Label label={s.DashboardTop} params={{ value: value.top }} />{/if}
   </p>
   {#if charts}
+    {#if value.trend.length === 0 && value.breakdown.length === 0 && ranks.length === 0}
+      <p class="meta"><Label label={s.DashboardNoChart} /></p>
+    {/if}
     {#if value.trend.length > 0}
       <svg viewBox="0 0 320 108" role="img" aria-label={value.trend.map((point) => `${point.name}: ${point.value}`).join(', ')}>
         <path d="M12 100h296" class="axis" />
@@ -79,11 +82,10 @@
 </div>
 
 <style>
-  .headline { color: var(--theme-caption-color); display: grid; text-align: start; gap: .4rem; width: 100%; }
-  .headline span { font-size: 2rem; font-weight: 650; }
-  .meta { color: var(--theme-content-color); font-size: .78rem; }
-  .gain { color: var(--theme-success-text); }
-  .loss { color: var(--theme-error-color); }
+  .headline { color: var(--theme-heading); display: grid; justify-items: start; text-align: start; gap: var(--theme-work-gap-xs);
+    width: 100%; min-width: 0; padding: 0; overflow-wrap: anywhere; }
+  .headline span { font-size: var(--theme-metric-size); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .meta { color: var(--theme-muted); font-size: var(--theme-section-size); margin-block: var(--theme-work-gap-xs); overflow-wrap: anywhere; }
   svg { width: 100%; max-height: 8rem; }
   svg polyline, .axis { stroke: var(--theme-link-color); fill: none; stroke-width: 2; }
   .axis { stroke: var(--theme-divider-color); }
@@ -94,5 +96,5 @@
   ul { margin: 0; padding: 0; list-style: none; }
   i { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; margin-inline-end: .3rem; }
   table { width: 100%; margin-top: .65rem; text-align: start; }
-  td, th { color: var(--theme-caption-color); padding: .25rem; border-bottom: 1px solid var(--theme-divider-color); }
+  td, th { overflow-wrap: anywhere; color: var(--theme-caption-color); padding: .25rem; border-bottom: 1px solid var(--theme-divider-color); }
 </style>

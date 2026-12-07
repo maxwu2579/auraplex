@@ -604,8 +604,8 @@
           }
         }
       }
-      // Auraplex: on a computer, an app opened for the first time shows its first page instead of an empty area.
-      const first = space === undefined && !$deviceInfo.navigator.float
+      // Auraplex: the first tab fills the page on desktop and for Orders on a floating navigator.
+      const first = space === undefined && (app === 'orders' || !$deviceInfo.navigator.float)
         ? navigatorModel?.specials?.find((it) => it.position !== 'bottom' && it.visibleIf === undefined &&
             it.checkIsDisabled === undefined && (it.accessLevel === undefined || hasAccountRole(account, it.accessLevel)))
         : undefined

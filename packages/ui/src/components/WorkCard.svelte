@@ -18,7 +18,7 @@
 <svelte:element this={href === undefined ? 'button' : 'a'} {href} type={href === undefined ? 'button' : undefined}
   class="work-card-content" {draggable} on:click on:dragstart on:dragend>
   {#if label}<span class="tag work-surface-tag">{label}</span>{/if}
-  {#if code}<small>{code}</small>{/if}
+  {#if $$slots.leading}<slot name="leading" />{:else if code}<small>{code}</small>{/if}
   <strong><WorkPriorityMark value={priority} />{title}</strong>
   {#if subtitle}<span>{subtitle}</span>{/if}
   {#if $$slots.default}<slot />{/if}

@@ -6,8 +6,9 @@
   import { departmentModuleLevel, getClient } from '@hcengineering/presentation'
   import processModel from '@hcengineering/process'
   import type { ToDo } from '@hcengineering/time'
-  import { Label, languageStore } from '@hcengineering/ui'
+  import { Label, WorkMenu, languageStore } from '@hcengineering/ui'
   import { createEventDispatcher } from 'svelte'
+  import { translateCB } from '@hcengineering/platform'
   import { taskProblemSource } from '../problems'
 
   export let item: ScheduledTask
@@ -24,6 +25,8 @@
   const member = hasAccountRole(getCurrentAccount(), AccountRole.User)
   let busy = false
   let failed = false
+  let moreLabel = ''
+  $: translateCB(s.TodayMoreActions, {}, $languageStore, (label) => { moreLabel = label })
 
   async function finish (): Promise<void> {
     if (busy) return
@@ -62,13 +65,16 @@
     : item.kind === 'approval' ? s.TaskTypeApproval : s.TaskTypeTodo
 </script>
 
-<li class:overdue>
+<li>
   <a href={item.href}>{item.title}</a>
+  <div class="task-meta">
   <span class="tag"><Label label={typeLabel} /></span>
   {#if due}<time datetime={new Date(item.due ?? 0).toISOString()}>{due}</time>{/if}
   {#if overdue && item.due !== undefined}
-    <span><Label label={s.OrderOverdueDays} params={{ count: Math.ceil((now - item.due) / taskDayMs) }} /></span>
+    <span class="late"><Label label={s.OrderOverdueDays} params={{ count: Math.ceil((now - item.due) / taskDayMs) }} /></span>
   {/if}
+  </div>
+  <div class="task-actions">
   {#if actions && actionableTodo && (item.assignee === me || owner)}
     <label><input type="checkbox" checked={false} disabled={busy} on:change={(event) => {
       event.currentTarget.checked = false
@@ -84,16 +90,34 @@
       </button>
     {/if}
     {#if problem?.status !== 'open'}
-      <button on:click={() => dispatch('report', source)}><Label label={s.ProblemReport} /></button>
+      <WorkMenu compact label={moreLabel} let:close>
+        <button on:click={() => { close(); dispatch('report', source) }}><Label label={s.ProblemReport} /></button>
+      </WorkMenu>
     {/if}
   {/if}
   {#if failed}<span role="alert"><Label label={s.OrderActionDenied} /></span>{/if}
+  </div>
 </li>
 
 <style>
-  li { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.6rem 0; }
-  a { color: var(--theme-link-color); overflow-wrap: anywhere; }
-  .tag { border: 1px solid var(--theme-divider-color); padding: 0.1rem 0.4rem; border-radius: 0.4rem; }
-  .overdue, .overdue a { color: var(--theme-error-color); }
-  button { padding: 0.4rem 0.8rem; color: var(--theme-caption-color); background: var(--theme-button-default); border: 1px solid var(--theme-button-border); border-radius: 0.4rem; cursor: pointer; }
+  li { list-style: none; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, auto);
+    gap: var(--theme-work-gap); align-items: center; padding: var(--theme-work-gap) var(--theme-card-padding);
+    background: var(--theme-surface); border-bottom: 1px solid var(--theme-line); overflow-wrap: anywhere; }
+  a { color: var(--theme-heading); font-weight: 600; }
+  a:hover { color: var(--theme-link-color); text-decoration: underline; }
+  .task-meta, .task-actions { display: flex; gap: var(--theme-work-gap); align-items: center; flex-wrap: wrap; min-width: 0; }
+  .task-actions { justify-content: flex-end; }
+  .task-meta { color: var(--theme-muted); font-size: var(--theme-section-size); font-variant-numeric: tabular-nums; }
+  .tag, .late { padding: var(--theme-work-gap-xs) var(--theme-work-gap); border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); }
+  .late { color: var(--theme-overdue); }
+  button { padding: var(--theme-work-gap-xs) var(--theme-work-gap); color: var(--theme-text); background: var(--theme-surface);
+    min-height: var(--theme-row-control-height); border: 1px solid var(--theme-control-border); border-radius: var(--theme-card-radius); cursor: pointer; }
+  @media (max-width: 60rem) {
+    li { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+    li > a { grid-column: 1 / -1; }
+  }
+  @media (max-width: 40rem) {
+    li { grid-template-columns: minmax(0, 1fr); }
+    .task-actions { justify-content: flex-start; }
+  }
 </style>

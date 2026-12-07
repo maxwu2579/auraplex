@@ -151,7 +151,7 @@
     class:border-right={category?.component === undefined}
     class:fly={$deviceInfo.navigator.float}
   >
-    <div class="antiPanel-wrap__content hulyNavPanel-container">
+    <div class="antiPanel-wrap__content hulyNavPanel-container settings-navigation">
       <div class="hulyNavPanel-header">
         <Label label={setting.string.Settings} />
       </div>
@@ -242,3 +242,7 @@
     {/key}
   </div>
 {/if}
+
+<style>
+  .settings-navigation :global(.hulyNavGroup-header__label) { padding-inline-start: var(--theme-work-gap); }
+</style>

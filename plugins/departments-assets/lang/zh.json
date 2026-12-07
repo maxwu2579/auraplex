@@ -1,5 +1,15 @@
 {
   "string": {
+    "DirectoryOneMember": "1 人",
+    "TodayMoreActions": "更多操作",
+    "DashboardRange": "时间范围",
+    "DashboardOtherRanges": "其他时间范围",
+    "DashboardCustom": "自定义",
+    "DashboardNoChart": "这个时间范围没有图表数据",
+    "DashboardEmptyRange": "当前时间范围内没有业务数据，可切换到本月查看。",
+    "ProblemMineCount": "我上报的问题 ({count}) · 最近 30 天",
+    "TodayMyTasks": "我的任务",
+    "TodayReplyCount": "待认领回复",
     "ProblemReport": "上报问题",
     "ProblemDepartment": "处理部门",
     "ProblemSelectDepartment": "请选择部门",

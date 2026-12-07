@@ -8,7 +8,7 @@
   import departments, { type DepartmentAccess, type DepartmentPermission, type ModuleGrant, type ModuleSettings } from '@hcengineering/departments'
   import hr, { type Department } from '@hcengineering/hr'
   import { createQuery, getClient } from '@hcengineering/presentation'
-  import { AvailableSpacesInput, Breadcrumb, Button, Header, Icon, Label, ModernCheckbox, SelectPopup, eventToHTMLElement, getCurrentLocation, languageStore, location, navigate, SearchInput, showPopup, Toggle } from '@hcengineering/ui'
+  import { AvailableSpacesInput, Button, Icon, Label, ModernCheckbox, SelectPopup, eventToHTMLElement, getCurrentLocation, languageStore, location, navigate, SearchInput, showPopup, Toggle } from '@hcengineering/ui'
 
   function localize (language: string) {
     return (id: IntlString): string => {
@@ -642,30 +642,32 @@
 </script>
 
 <section class="hulyComponent departments work-page">
-  <Header adaptive="disabled">
-    <Breadcrumb label={departments.string.Departments} size="large" isCurrent={live === undefined} on:click={returnToList} />
-    {#if live}
-      <span class="breadcrumb-separator" aria-hidden="true">›</span>
-      <Breadcrumb title={live.name} size="large" isCurrent />
+  <header class="directory-heading">
+    <h1>
+      {#if live === undefined}<Label label={departments.string.Departments} />
+      {:else}
+        <button type="button" class="breadcrumb-link" on:click={returnToList}><Label label={departments.string.Departments} /></button>
+        <span aria-hidden="true">›</span> {live.name}
+      {/if}
+    </h1>
+    {#if canCreateDepartment && selected === undefined}
+      <Button kind="primary" label={departments.string.CreateDepartment} on:click={() => { showCreate = !showCreate }} />
     {/if}
-    <svelte:fragment slot="extra">
+  </header>
   {#if owner && selected === undefined}
-    <label class="module-control">
-      <input type="checkbox" checked={moduleSettings?.enabled === true} disabled={busy}
-        on:change={(event) => {
-          const enabled = event.currentTarget.checked
-          event.currentTarget.checked = moduleSettings?.enabled === true
-          void toggleModuleSettings(enabled)
-        }} />
-      <Label label={departments.string.DirectoryControlModules} />
+    <div class="module-control work-panel">
+      <label>
+        <input type="checkbox" checked={moduleSettings?.enabled === true} disabled={busy}
+          on:change={(event) => {
+            const enabled = event.currentTarget.checked
+            event.currentTarget.checked = moduleSettings?.enabled === true
+            void toggleModuleSettings(enabled)
+          }} />
+        <Label label={departments.string.DirectoryControlModules} />
+      </label>
       <small><Label label={departments.string.DirectoryControlHint} /></small>
-    </label>
+    </div>
   {/if}
-  {#if canCreateDepartment && selected === undefined}
-    <Button kind="regular" label={departments.string.CreateDepartment} on:click={() => { showCreate = !showCreate }} />
-  {/if}
-    </svelte:fragment>
-  </Header>
   {#if selected === undefined}
     <details class="company-defaults work-panel">
       <summary><Label label={departments.string.DirectoryCompanyDefaults} /></summary>
@@ -723,12 +725,13 @@
     {#if selected === undefined}
       <nav aria-label={local(departments.string.Departments)}>
         {#each orderedRows as row (row._id)}
+          {@const count = new Set(roles.flatMap((role) => row[role.field])).size}
           <button class="department-card work-panel" class:archived={row.archived} on:click={() => choose(row)}>
             <span class="department-icon" aria-hidden="true"><Icon icon={hr.icon.Department} size="medium" /></span>
             <span class="department-summary">
               <strong>{row.name}</strong>
               <span><Label label={departments.string.DirectoryAdminName} params={{ name: names(row.administrators) || '—' }} /></span>
-              <span><Label label={departments.string.DirectoryCount} params={{ count: new Set(roles.flatMap((role) => row[role.field])).size }} />{#if row.archived} · <Label label={departments.string.DirectoryArchived} />{/if}</span>
+              <span><Label label={count === 1 ? departments.string.DirectoryOneMember : departments.string.DirectoryCount} params={{ count }} />{#if row.archived} · <Label label={departments.string.DirectoryArchived} />{/if}</span>
             </span>
           </button>
         {/each}
@@ -1004,7 +1007,7 @@
     width: 100%;
     min-width: 0;
     max-width: none;
-    padding: 1.25rem;
+    padding: var(--theme-work-gap-xl);
     overflow: auto;
   }
   .create,
@@ -1016,7 +1019,16 @@
   .layout { width: 100%; min-width: 0; }
   .create { flex-wrap: wrap; padding: var(--theme-card-padding); }
   .member-toolbar, .grant-footer { flex-wrap: wrap; }
-  .departments :global(.hulyBreadcrumb-container.large.current .hulyBreadcrumb-label) { font-size: var(--theme-title-size); }
+  .directory-heading, .module-control {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--theme-work-gap) var(--theme-work-gap-lg);
+    margin-block-end: var(--theme-work-gap-md);
+  }
+  .directory-heading { justify-content: space-between; }
+  .directory-heading h1 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+  .directory-heading .breadcrumb-link { font: inherit; color: var(--theme-link-color); border: 0; background: transparent; padding: 0; }
+  .module-control { padding: var(--theme-work-gap) var(--theme-card-padding); }
+  .module-control label { display: flex; align-items: baseline; gap: var(--theme-work-gap); }
+  .module-control small { color: var(--theme-muted); font-size: var(--theme-section-size); }
   .company-defaults {
     padding: 0.75rem 1rem;
     border: 1px solid var(--theme-divider-color);
@@ -1029,14 +1041,14 @@
   nav {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
-    gap: 1.5rem;
+    gap: var(--theme-work-gap-md);
     width: 100%;
   }
   .department-card {
     display: grid;
     text-align: start;
     gap: 0.5rem;
-    padding: 1rem;
+    padding: var(--theme-card-padding);
     border: 1px solid var(--theme-button-border);
     border-radius: var(--theme-card-radius);
     background: var(--theme-surface);
@@ -1045,7 +1057,7 @@
   .department-card strong { color: var(--theme-caption-color); }
   button.department-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0.75rem; }
   .department-icon { display: flex; color: var(--theme-caption-color); }
-  .department-summary { display: grid; gap: 0.35rem; }
+  .department-summary { display: grid; gap: var(--theme-work-gap-xs); min-width: 0; overflow-wrap: anywhere; }
   .module-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 1.25rem; width: 100%; padding-top: 0.5rem; }
   .permissionModuleCard {
     display: flex; flex-direction: column; width: 100%; overflow: hidden;
@@ -1075,7 +1087,6 @@
     padding: 0.625rem 0 0.625rem 0.25rem; min-height: 2.5rem; color: var(--theme-content-color);
   }
   .permissionRow + .permissionRow { border-top: 1px solid var(--theme-navpanel-divider); }
-  .breadcrumb-separator { color: var(--theme-content-color); padding-inline: 0.35rem; }
   .departments { color: var(--theme-content-color); }
   .departments button:not(.department-card), .departments select, .departments input:not([type='checkbox']) {
     color: var(--theme-caption-color); background-color: var(--theme-bg-color);
@@ -1177,8 +1188,5 @@
   .grant-dialog button.close { border: 0; background: transparent; font-size: 1.4rem; line-height: 1; padding: 0 0.25rem; cursor: pointer; }
   @media (max-width: 680px) {
     .grant-row { grid-template-columns: minmax(0, 1fr); }
-    /* Auraplex: phones - keep the page title readable next to the toggle and button. */
-    .module-control small { display: none; }
-    .module-control { font-size: 0.75rem; }
   }
 </style>

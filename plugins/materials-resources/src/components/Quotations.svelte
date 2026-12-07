@@ -20,7 +20,7 @@
   const viewKey = 'materials:quotation-price-view:' + account.uuid
   type View = 'grid' | 'list'
   function savedView (): View {
-    try { return localStorage.getItem(viewKey) === 'list' ? 'list' : 'grid' } catch { return 'grid' }
+    try { return localStorage.getItem(viewKey) === 'grid' ? 'grid' : 'list' } catch { return 'list' }
   }
   let view = savedView()
   let all: Material[] = []
@@ -110,7 +110,10 @@
 {:else}
   <section class="page work-page" aria-label={$t('物料价格表')}>
     <header>
-      <h1>{$t('物料价格表')}</h1>
+      <div class="page-title">
+        <h1>{$t('物料价格表')}</h1>
+        {#if canEdit}<span>{$t('勾选物料后导出报价单')}</span>{/if}
+      </div>
       <div class="controls">
         {#if canPrice}<button disabled={!loaded} on:click={() => (importing = true)}>{$t('导入价格')}</button>{/if}
         <button on:click={() => (history = true)}>{$t('历史报价')}</button>
@@ -129,7 +132,7 @@
         <option value="priced">{$t('已定价')}</option>
         <option value="unpriced">{$t('未定价')}</option>
       </select>
-      <div class="view controls">
+      <div class="view controls work-surface-tabs">
         <button aria-pressed={view === 'grid'} on:click={() => switchView('grid')}>{$t('图片模式')}</button>
         <button aria-pressed={view === 'list'} on:click={() => switchView('list')}>{$t('列表模式')}</button>
       </div>
@@ -155,12 +158,12 @@
                 <QuotationThumbnail file={photos.get(item._id)?.file} name={item.name} size={view === 'grid' ? 320 : 96} />
               </button>
               <span class="code">{item.code}</span>
-              <strong class="name" title={item.name}>{item.name}</strong>
+              <strong class="name">{item.name}</strong>
               {#if canPrice}<button class="price" on:click={() => (pricing = [item])} aria-label={$t('设定默认价格') + ' ' + item.code}>{price}</button>
               {:else}<span class="price">{price}</span>{/if}
               {#if view === 'list'}
-                <span>{priceDateLabel(item.referenceYear, item.referenceMonth)}</span>
-                <span>{change === undefined ? '—' : (people.get(String(change.actor)) ?? change.actor) + ' · ' + new Date(change.time).toLocaleString()}</span>
+                <span class="price-date"><small>{$t('价格年月')}</small>{priceDateLabel(item.referenceYear, item.referenceMonth)}</span>
+                <span class="price-history"><small>{$t('最后改价')}</small>{change === undefined ? '—' : (people.get(String(change.actor)) ?? change.actor) + ' · ' + new Date(change.time).toLocaleString()}</span>
               {/if}
             </article>
           {/each}
@@ -193,31 +196,52 @@
 {#if settings}<QuotationSettingsDialog administrator={$managers.administrator} on:close={() => (settings = false)} />{/if}
 
 <style>
-  .page { width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.75rem; padding: 1.15rem; }
-  header, .controls, label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
+  .page { container-type: inline-size; width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--theme-work-gap-md); padding: var(--theme-work-gap-lg); }
+  header, .controls, label { display: flex; align-items: center; flex-wrap: wrap; gap: var(--theme-work-gap); }
   header { justify-content: space-between; }
   h1 { margin: 0; font-size: var(--theme-title-size); }
-  .filters > input { flex: 1; min-width: 12rem; }
+  .page-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--theme-work-gap); }
+  .page-title > span { color: var(--theme-muted); font-size: var(--theme-body-size); }
+  .filters > input { flex: 1; min-width: min(16rem, 100%); }
+  .filters select { min-width: 0; max-width: 100%; }
   .view { margin-left: auto; }
-  button, input:not([type=checkbox]), select { font: inherit; border: 1px solid var(--theme-button-border); background: var(--theme-button-default); color: var(--theme-content-color); border-radius: 0.4rem; padding: 0.4rem 0.6rem; }
+  button, input:not([type=checkbox]), select { font: inherit; border: 1px solid var(--theme-button-border); background: var(--theme-button-default); color: var(--theme-content-color); border-radius: var(--theme-card-radius); padding: var(--theme-work-gap-xs) var(--theme-work-gap); }
   button { cursor: pointer; }
   button:disabled { opacity: 0.55; cursor: default; }
-  button[aria-pressed=true], button.primary { background: var(--theme-accent); color: var(--theme-on-accent); }
+  button.primary { background: var(--theme-accent); color: var(--theme-on-accent); }
+  .view button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; background: transparent; }
+  .view button[aria-pressed=true] { color: var(--theme-accent); border-bottom-color: var(--theme-accent); }
   .results { flex: 1; min-height: 0; overflow: auto; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.7rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); gap: 0.7rem; }
   .card { position: relative; padding: 0.65rem; display: grid; gap: 0.35rem; justify-items: start; background: var(--theme-surface); border: 1px solid var(--theme-divider-color); border-radius: 0.55rem; min-width: 0; }
   .card.checked, .list.checked { border-color: var(--theme-accent); }
   .card .select-item { position: absolute; z-index: 1; top: 0.75rem; left: 0.75rem; }
   .thumb { display: grid; place-items: center; overflow: hidden; }
   .card .thumb { width: 100%; height: 9rem; }
   .code { font-size: 0.8rem; color: var(--theme-caption-color); overflow-wrap: anywhere; }
-  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-  .price { white-space: nowrap; }
-  .list { display: grid; grid-template-columns: 1.4rem 3.35rem minmax(8rem, 1fr) minmax(11rem, 2fr) 8rem 5rem minmax(11rem, 1fr); align-items: center; min-width: 48rem; gap: 0.65rem; padding: 0.45rem; border-bottom: 1px solid var(--theme-divider-color); }
+  .name { min-width: 0; overflow-wrap: anywhere; }
+  .price { font-weight: 600; overflow-wrap: anywhere; }
+  button.price { border: 0; background: transparent; text-align: start; padding: 0; color: var(--theme-link-color); min-height: var(--theme-row-control-height); }
+  button.price:hover { text-decoration: underline; }
+  .list { display: grid; grid-template-columns: auto var(--theme-control-height) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, .65fr) minmax(0, 1.1fr);
+    align-items: center; gap: var(--theme-work-gap); padding: var(--theme-work-gap); border-bottom: 1px solid var(--theme-line); overflow-wrap: anywhere; }
+  .price-date small, .price-history small { display: none; }
+  @container (max-width: 43rem) {
+    .list.header-row { display: none; }
+    .list { grid-template-columns: auto var(--theme-control-height) repeat(2, minmax(0, 1fr)); }
+    .list .select-item { grid-column: 1; grid-row: 1; }
+    .list .thumb { grid-column: 2; grid-row: 1 / 3; }
+    .list .code, .list .name { grid-column: 3 / -1; }
+    .list .name { grid-row: 2; }
+    .list .price { grid-column: 1 / 3; }
+    .price-history { grid-column: 1 / -1; }
+    .price-date small, .price-history small { display: block; color: var(--theme-muted); font-size: var(--theme-section-size); }
+  }
   .header-row { position: sticky; top: 0; background: var(--theme-surface); z-index: 2; color: var(--theme-caption-color); }
   .list .thumb { height: 2.8rem; }
   .navigation { justify-content: flex-end; }
   footer { border-top: 1px solid var(--theme-divider-color); justify-content: flex-end; padding-top: 0.65rem; }
   footer strong { margin-right: auto; }
-  @media (max-width: 620px) { .page { padding: 0.65rem; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .card .thumb { height: 7.5rem; } }
+  @media (max-width: 40rem) { .page { padding: var(--theme-work-gap-md); } }
+  @container (max-width: 24rem) { .card .thumb { height: 7.5rem; } }
 </style>

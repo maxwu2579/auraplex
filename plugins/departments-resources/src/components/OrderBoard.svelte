@@ -73,13 +73,14 @@
   function open (order: Order): void {
     showPanel(departments.component.OrderPanel, order._id, order._class, 'content')
   }
-  $: deptName = (id: string | undefined): string => teams.find((it) => it._id === id)?.name ?? L('未指定部门', 'No department')
+  $: deptName = (id: string | undefined): string | undefined => teams.find((it) => it._id === id)?.name
 </script>
 
 <WorkSurface>
 <div class="page work-page">
   <header>
     <h1>{L('生产看板', 'Production board')}</h1>
+    <div class="board-filters work-controls">
     <label>{L('部门', 'Department')}
       <select bind:value={department}>
         <option value="all">{L('全部', 'All')}</option>
@@ -89,6 +90,7 @@
     </label>
     <WorkPrioritySelect value={priority} allowAll on:change={(event) => { priority = event.detail }} />
     <label class="check"><input type="checkbox" bind:checked={onlyMine} /> {L('只看我的', 'Only mine')}</label>
+    </div>
   </header>
   <div class="board">
     {#each boardColumns as column (column)}
@@ -97,18 +99,29 @@
         <h2>{titles[column]} <span class="count work-surface-count">{items.length}</span></h2>
         {#each items as { order, place } (order._id)}
           {@const stage = place.stage}
+          {@const due = stage?.startedOn !== undefined && stage.limitDays !== undefined ? stage.startedOn + stage.limitDays * 86_400_000 : undefined}
+          {@const departmentName = deptName(stage?.department)}
+          {@const near = place.days !== undefined && stage?.limitDays !== undefined &&
+            stage.limitDays > 0 && place.days >= Math.ceil(stage.limitDays * 0.8)}
           <WorkCard href={panelLink(base, 'departments:component:OrderPanel', order)}
-            title={order.title} code={order.number} subtitle={order.customer} label={L('订单', 'Order')}
-            priority={order.workPriority ?? 'normal'} assignee={name(stage?.assignee)} late={column === 'overdue'}
-            due={stage?.startedOn !== undefined && stage.limitDays !== undefined ? new Date(stage.startedOn + stage.limitDays * 86400000).toLocaleDateString($languageStore) : ''}
+            title={order.title} subtitle={order.customer} priority={order.workPriority ?? 'normal'}
             on:click={(event) => { event.preventDefault(); open(order) }}>
-            <span>{stage?.name ?? '—'} · {deptName(stage?.department)}</span>
-            <span>
-              {#if place.days !== undefined}{L('已用', 'Used')} {place.days} {L('天', 'd')}{/if}{#if stage?.limitDays !== undefined} / {L('限时', 'limit')} {stage.limitDays} {L('天', 'd')}{/if}
-            </span>
-            {#if place.blockedBy === 'payment'}<span class="tag">{L('等付款', 'Awaiting payment')}</span>{/if}
-            {#if place.blockedBy === 'approval'}<span class="tag">{L('等审批', 'Awaiting approval')}</span>{/if}
-            {#if order.state === 'pending'}<span class="tag">{L('还没开始', 'Not started')}</span>{/if}
+            <div slot="leading" class="card-line card-top">
+              <span>{order.number}</span>
+              {#if stage?.name}<span>{stage.name}{#if departmentName !== undefined} · {departmentName}{/if}</span>{/if}
+            </div>
+            <div class="card-line card-bottom">
+              {#if place.days !== undefined}
+                <span class:warn={near && column !== 'overdue'} class:late={column === 'overdue'}>
+                  {L('已用', 'Used')} {place.days} {L('天', 'd')}{#if stage?.limitDays !== undefined} / {L('限时', 'limit')} {stage.limitDays} {L('天', 'd')}{/if}
+                </span>
+              {/if}
+              {#if due !== undefined}<time class:late={column === 'overdue'} datetime={new Date(due).toISOString()}>{new Date(due).toLocaleDateString($languageStore)}</time>{/if}
+              {#if place.blockedBy === 'payment'}<span class="tag warn">{L('等付款', 'Awaiting payment')}</span>{/if}
+              {#if place.blockedBy === 'approval'}<span class="tag warn">{L('等审批', 'Awaiting approval')}</span>{/if}
+              {#if order.state === 'pending'}<span class="tag">{L('还没开始', 'Not started')}</span>{/if}
+              <span class="assignee">{name(stage?.assignee)}</span>
+            </div>
           </WorkCard>
         {:else}
           <p class="empty">{L('没有', 'None')}</p>
@@ -120,23 +133,22 @@
 </WorkSurface>
 
 <style>
-  .page { padding: 1.5rem; overflow: auto; min-width: 0; color: var(--theme-content-color); }
-  header { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; margin-bottom: 1rem; }
-  header h1 { flex: 1 1 auto; margin: 0; font-size: 1.2rem; white-space: nowrap; }
-  label { display: flex; gap: 0.4rem; align-items: center; }
-  select { color: var(--theme-content-color); background: var(--theme-button-default); border: 1px solid var(--theme-button-border); padding: 0.35rem; border-radius: 0.3rem; }
-  select option { background: var(--theme-popup-color); color: var(--theme-content-color); }
-  .board { display: grid; grid-template-columns: repeat(4, minmax(14rem, 1fr)); gap: 0.8rem; overflow-x: auto; }
-  section { background: var(--theme-column-background); border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); padding: var(--theme-card-padding); min-width: 14rem; }
-  h2 { font-size: 1rem; margin: 0 0 0.6rem; display: flex; gap: 0.4rem; align-items: center; }
-  .count { border: 1px solid var(--theme-divider-color); border-radius: 1rem; padding: 0 0.5rem; font-size: 0.85rem; }
-  .overdue h2 { color: var(--theme-overdue); }
-  .tag { align-self: flex-start; border: 1px solid var(--theme-divider-color); border-radius: 0.4rem; padding: 0 0.4rem; font-size: 0.85rem; }
-  .empty { opacity: 0.5; margin: 0.4rem; }
-  /* Phones: one column under the other instead of four narrow ones side by side. */
-  @media (max-width: 700px) {
-    .page { padding: 1rem 0.6rem; }
-    .board { grid-template-columns: 1fr; overflow-x: visible; }
-    section { min-width: 0; }
-  }
+  .page { padding: var(--theme-work-gap-xl); overflow: auto; min-width: 0; color: var(--theme-text); }
+  header { display: grid; gap: var(--theme-work-gap-md); margin-block-end: var(--theme-work-gap-lg); }
+  header h1 { margin: 0; }
+  .board-filters, label { display: flex; flex-wrap: wrap; gap: var(--theme-work-gap); align-items: center; min-width: 0; }
+  select { min-width: 0; max-width: 100%; color: var(--theme-text); background: var(--theme-surface); border: 1px solid var(--theme-control-border); padding: var(--theme-work-gap-xs); border-radius: var(--theme-card-radius); }
+  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, calc((100% - 3 * var(--theme-work-gap-md)) / 4))), 1fr)); gap: var(--theme-work-gap-md); align-items: start; }
+  section { min-width: 0; background: var(--theme-column-background); border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); padding: var(--theme-card-padding); }
+  h2 { font-size: var(--theme-subtitle-size); margin: 0 0 var(--theme-work-gap); display: flex; flex-wrap: wrap; gap: var(--theme-work-gap-xs); align-items: center; }
+  .count { border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); padding-inline: var(--theme-work-gap-xs); font-size: var(--theme-section-size); }
+  .card-line { display: flex; flex-wrap: wrap; gap: var(--theme-work-gap-xs) var(--theme-work-gap); align-items: center;
+    color: var(--theme-muted); font-size: var(--theme-section-size); overflow-wrap: anywhere; }
+  .card-top > :first-child, time { font-variant-numeric: tabular-nums; }
+  .card-bottom .assignee { margin-inline-start: auto; }
+  .overdue h2, .late { color: var(--theme-overdue); }
+  .warn { color: var(--theme-warn); }
+  .tag { border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); padding-inline: var(--theme-work-gap-xs); }
+  .empty { color: var(--theme-muted); margin: var(--theme-work-gap-xs); }
+  @media (max-width: 40rem) { .page { padding: var(--theme-work-gap-md); } }
 </style>

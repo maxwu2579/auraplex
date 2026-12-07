@@ -21,7 +21,7 @@
   import core, { generateId, isOwnerOrMaintainer, type Ref } from '@hcengineering/core'
   import { type IntlString } from '@hcengineering/platform'
   import { createQuery, departmentModuleLevel, getBlobRef, getClient, uploadFile } from '@hcengineering/presentation'
-  import { Label } from '@hcengineering/ui'
+  import { Label, WorkMenu, languageStore } from '@hcengineering/ui'
   import materials, {
     formatQuantity,
     isLowStock,
@@ -216,16 +216,14 @@
       ascending = key !== 'modifiedOn'
     }
   }
-  const timeFormat = new Intl.DateTimeFormat(undefined, {
+  $: timeFormat = new Intl.DateTimeFormat($languageStore || undefined, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit'
   })
-  function formatTime (value: number): string {
-    return timeFormat.format(new Date(value))
-  }
+  $: formatTime = (value: number): string => timeFormat.format(new Date(value))
   function arrow (key: SortKey, current: SortKey, up: boolean): string {
     return key === current ? (up ? ' ▲' : ' ▼') : ''
   }
@@ -472,17 +470,17 @@
   <header>
     <h1><Label label={materials.string.Directory} /></h1>
     <div class="header-actions">
-      {#if mayDelete}
-        <button disabled={selectedRows.length === 0 || preparingDeletion} on:click={() => prepareDeletion(selectedRows)}>
-          {$t('删除所选')}
-        </button>
-        <button disabled={selectedRows.length === 0} on:click={() => (priceTargets = selectedRows)}>{$t('设定默认价格')}</button>
-      {/if}
+      <WorkMenu label={$t('导入/导出')} let:close>
+        {#if isOwnerOrMaintainer()}
+          <button on:click={() => { close(); importing = true }}><Label label={materials.string.PageImportExcel} /></button>
+        {/if}
+        <button disabled={filtered.length === 0} on:click={() => { close(); exportList() }}><Label label={materials.string.PageExportExcel} /></button>
+      </WorkMenu>
       {#if isOwnerOrMaintainer()}
-        <button on:click={() => (importing = true)}><Label label={materials.string.PageImportExcel} /></button>
-        <button on:click={() => (editingRecipients = true)}><Label label={materials.string.PageRecipients} /></button>
+        <WorkMenu label={$t('管理')} let:close>
+          <button on:click={() => { close(); editingRecipients = true }}><Label label={materials.string.PageRecipients} /></button>
+        </WorkMenu>
       {/if}
-      <button disabled={filtered.length === 0} on:click={exportList}><Label label={materials.string.PageExportExcel} /></button>
       <button
         class="primary"
         on:click={() => {
@@ -507,20 +505,30 @@
     >
     {#if latestImport !== undefined}
       <label
-        ><span>导入情况（最近一次：{formatDateTime(latestImport)}）</span><select bind:value={importFilter}>
+        ><span>{$t('导入情况')}</span><select bind:value={importFilter}>
           <option value=""><Label label={materials.string.PageAll} /></option>
           <option value="missed"><Label label={materials.string.PageMissedImport} /></option>
         </select></label
       >
+      <small class="import-time">{$t('最近导入 {time}').replace('{time}', formatTime(latestImport))}</small>
     {/if}
   </div>
+  {#if mayDelete && selectedRows.length > 0}
+    <div class="selection-bar">
+      <strong>{$t('已选 {count} 项').replace('{count}', String(selectedRows.length))}</strong>
+      <button on:click={() => (priceTargets = selectedRows)}>{$t('设定默认价格')}</button>
+      <button class="danger-text" disabled={preparingDeletion} on:click={() => prepareDeletion(selectedRows)}>
+        {$t('删除所选')}
+      </button>
+    </div>
+  {/if}
   {#if deletionLoadFailed}<p class="error" role="alert">{$t('无法读取删除检查结果，请重试')}</p>{/if}
   <div class="table-wrap work-panel">
     <table>
       <thead>
         <tr>
           {#if mayDelete}
-            <th>
+            <th class="select-all">
               <input type="checkbox" bind:this={selectAll} checked={allChecked} disabled={filtered.length === 0}
                 aria-label={$t('全选当前筛选结果')} title={$t('全选当前筛选结果')}
                 on:change={(event) => setChecked(filtered, event.currentTarget.checked)} />
@@ -584,54 +592,47 @@
           {@const needsAdministrator = !canDeleteWithActivity && activity.has(item._id)}
           <tr>
             {#if mayDelete}
-              <td>
+              <td class="selected-cell">
                 <input type="checkbox" checked={checked.has(item._id)}
                   aria-label={($t('选择物料 {code}')).replace('{code}', () => item.code)}
                   title={needsAdministrator ? $t('有出入库记录，只有管理员可以删除') : undefined}
                   on:change={(event) => setChecked([item], event.currentTarget.checked)} />
               </td>
             {/if}
-            <td class="name" title={item.code}>{item.code}</td>
-            <td class="name" title={item.name}>{item.name}</td>
+            <td class="identity"><button class="text-button" on:click={() => (photoTarget = item)}>{item.code}</button></td>
+            <td class="identity"><button class="text-button" on:click={() => (photoTarget = item)}>{item.name}</button></td>
             <td class="number" class:low={isLowStock(item)}>
+              <span class="cell-caption"><Label label={materials.string.Stock} /></span>
               {formatQuantity(item.stock)}
+              {#if isLowStock(item)}
+                <small>{$t('缺 {count}').replace('{count}', formatQuantity((item.minimumStock ?? 0) - item.stock))}</small>
+              {/if}
             </td>
-            <td class="number"
-              >{item.minimumStock !== undefined && item.minimumStock !== null
-                ? formatQuantity(item.minimumStock)
-                : '—'}</td
-            >
-            <td>{item.model}</td>
-            <td>{item.category}</td>
-            <td>{[item.rack, item.level].filter((part) => part !== undefined && part !== '').join(' / ')}</td>
-            <td class="time">{formatTime(item.modifiedOn)}</td>
-            <td class="actions-col"
-              ><div class="row-actions">
-                <button on:click={() => (photoTarget = item)}><Label label={materials.string.PageView} /></button>
-                <button on:click={() => (stockTarget = { material: item, kind: 'in' })}
-                  ><Label label={materials.string.StockIn} /></button
-                >
-                <button on:click={() => (stockTarget = { material: item, kind: 'out' })}
-                  ><Label label={materials.string.StockOut} /></button
-                >
-                <button on:click={() => (stockTarget = { material: item, kind: 'adjust' })}
-                  ><Label label={materials.string.Adjust} /></button
-                >
-                <button on:click={() => (historyTarget = item)}><Label label={materials.string.History} /></button>
-                <button on:click={() => (trendTarget = item)} aria-label={$t('采购趋势')} title={$t('趋势')}>📈</button>
-                <button
-                  on:click={() => {
-                    edit(item)
-                  }}><Label label={materials.string.Edit} /></button
-                >
-                {#if mayDelete}
-                  <button disabled={needsAdministrator || (!canDeleteWithActivity && !activityLoaded) || preparingDeletion}
-                    title={needsAdministrator ? $t('有出入库记录，只有管理员可以删除') : undefined}
-                    on:click={() => prepareDeletion([item])}>{$t('删除')}</button>
-                  {#if needsAdministrator}<span class="delete-reason">{$t('有出入库记录，只有管理员可以删除')}</span>{/if}
-                {/if}
-              </div></td
-            >
+            <td class="number">
+              <span class="cell-caption"><Label label={materials.string.MinimumStock} /></span>
+              {item.minimumStock != null ? formatQuantity(item.minimumStock) : '—'}
+            </td>
+            <td><span class="cell-caption"><Label label={materials.string.Model} /></span>{item.model}</td>
+            <td><span class="cell-caption"><Label label={materials.string.Category} /></span>{item.category}</td>
+            <td><span class="cell-caption"><Label label={materials.string.Location} /></span>{[item.rack, item.level].filter((part) => part !== undefined && part !== '').join(' / ')}</td>
+            <td class="time"><span class="cell-caption"><Label label={materials.string.UpdatedOn} /></span>{formatTime(item.modifiedOn)}</td>
+            <td class="actions-col">
+              <div class="row-actions">
+                <button on:click={() => (stockTarget = { material: item, kind: 'in' })}><Label label={materials.string.StockIn} /></button>
+                <button on:click={() => (stockTarget = { material: item, kind: 'out' })}><Label label={materials.string.StockOut} /></button>
+                <WorkMenu compact label={$t('更多操作')} let:close>
+                  <button on:click={() => { close(); stockTarget = { material: item, kind: 'adjust' } }}><Label label={materials.string.Adjust} /></button>
+                  <button on:click={() => { close(); historyTarget = item }}><Label label={materials.string.History} /></button>
+                  <button on:click={() => { close(); trendTarget = item }} >{$t('采购趋势')}</button>
+                  <button on:click={() => { close(); edit(item) }}><Label label={materials.string.Edit} /></button>
+                  {#if mayDelete}
+                    <button class="danger" disabled={needsAdministrator || (!canDeleteWithActivity && !activityLoaded) || preparingDeletion}
+                      on:click={() => { close(); void prepareDeletion([item]) }}>{$t('删除')}</button>
+                    {#if needsAdministrator}<small>{$t('有出入库记录，只有管理员可以删除')}</small>{/if}
+                  {/if}
+                </WorkMenu>
+              </div>
+            </td>
           </tr>
         {:else}
           <tr><td colspan={mayDelete ? 10 : 9} class="empty"><Label label={all.length === 0 ? materials.string.EmptyDirectory : materials.string.NoResults} /></td></tr>
@@ -813,8 +814,8 @@
     min-height: 0;
     min-width: 0;
     box-sizing: border-box;
-    overflow: hidden;
-    padding: 1.5rem;
+    overflow: auto;
+    padding: var(--theme-work-gap-xl);
     color: var(--theme-content-color);
   }
   /* Dropdown options follow the dark theme instead of white on white. */
@@ -826,7 +827,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.6rem;
+    gap: var(--theme-work-gap);
   }
   header,
   .editor-head {
@@ -872,8 +873,8 @@
   }
   .filters {
     display: flex;
-    gap: 0.75rem;
-    margin: 1.2rem 0;
+    gap: var(--theme-work-gap-md);
+    margin: var(--theme-work-gap-lg) 0;
     flex-wrap: wrap;
   }
   label {
@@ -888,10 +889,10 @@
   }
   .filters label:first-child {
     flex: 1;
-    min-width: 12rem;
+    min-width: min(12rem, 100%);
   }
   .filters label:not(:first-child) {
-    min-width: 10rem;
+    min-width: min(10rem, 100%);
   }
   .table-wrap {
     /* Huly hides every scrollbar site-wide; show this one so wide tables can be scrolled sideways. */
@@ -911,9 +912,9 @@
   }
   th,
   td {
-    padding: 0.7rem;
-    border-bottom: 1px solid var(--theme-divider-color);
-    white-space: nowrap;
+    padding: var(--theme-work-gap);
+    border-bottom: 1px solid var(--theme-line);
+    overflow-wrap: anywhere;
   }
   th {
     color: var(--theme-caption-color);
@@ -933,49 +934,31 @@
   .number {
     text-align: right;
   }
-  /* Long codes and names are cut with "…" (full text on hover) so the stock columns stay in view. */
-  td.name {
-    max-width: 14rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .time {
-    color: var(--theme-caption-color);
-  }
-  .low {
-    color: var(--theme-error-color);
-    font-weight: 600;
-  }
-  .row-actions {
-    display: flex;
-    gap: 0.35rem;
-  }
-  /* The buttons stay visible on the right while the rest of the table scrolls sideways. */
-  .actions-col {
-    position: sticky;
-    right: 0;
-    background: var(--theme-page-background);
-    box-shadow: -1px 0 0 var(--theme-divider-color);
-  }
-  th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--theme-page-background);
-  }
-  th.actions-col {
-    z-index: 2;
-  }
-  .row-actions button {
-    padding: 0.3rem 0.55rem;
-    font-size: 0.82rem;
-  }
-  .delete-reason {
-    align-self: center;
-    color: var(--theme-caption-color);
-    font-size: 0.78rem;
-    max-width: 8rem;
-    white-space: normal;
+  .time, .import-time { color: var(--theme-muted); font-size: var(--theme-section-size); }
+  .import-time { align-self: flex-end; padding-block: var(--theme-work-gap); }
+  .low { color: var(--theme-overdue); font-weight: 600; }
+  .low small { display: block; font-size: var(--theme-section-size); }
+  .row-actions, .selection-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--theme-work-gap-xs); }
+  .selection-bar { padding-block: var(--theme-work-gap); gap: var(--theme-work-gap); }
+  .danger-text { color: var(--theme-danger); }
+  .row-actions button, .text-button { border: 0; background: transparent; padding: var(--theme-work-gap-xs); min-block-size: var(--theme-row-control-height); }
+  .text-button { color: var(--theme-link-color); text-align: start; overflow-wrap: anywhere; }
+  .row-actions button:hover, .text-button:hover { background: var(--theme-active-surface); }
+  .cell-caption { display: none; }
+  th { position: sticky; top: 0; z-index: 1; background: var(--theme-page-background); }
+  .directory { container-type: inline-size; }
+  @container (max-width: 53rem) {
+    .table-wrap { flex-shrink: 0; overflow: visible; }
+    table, thead, tbody { display: block; }
+    thead tr { display: flex; flex-wrap: wrap; align-items: center; background: var(--theme-column-background); }
+    thead th { display: none; position: static; border: 0; padding: var(--theme-work-gap); }
+    thead th.select-all, thead th:has(.sort) { display: block; }
+    tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--theme-work-gap); border-top: 1px solid var(--theme-line); }
+    tbody td { min-width: 0; border: 0; padding: var(--theme-work-gap-xs); }
+    td.empty, td.actions-col { grid-column: 1 / -1; }
+    .identity { grid-column: 1 / -1; }
+    .number { text-align: start; }
+    .cell-caption { display: block; color: var(--theme-muted); font-size: var(--theme-section-size); }
   }
   .bom-warnings,
   .stock-warnings,
