@@ -200,7 +200,11 @@ export async function createServer (
           res.status(403).send()
           return
         }
-        if (restricted) onHeaders(res, () => { res.setHeader('Cache-Control', 'private, no-store') })
+        if (restricted) {
+          onHeaders(res, () => {
+            res.setHeader('Cache-Control', 'private, no-store')
+          })
+        }
         next()
       })
       .catch(next)

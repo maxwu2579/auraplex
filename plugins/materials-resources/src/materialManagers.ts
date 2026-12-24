@@ -6,12 +6,20 @@ import { readable, type Readable } from 'svelte/store'
 export function materialManagers (): Readable<{ administrator: boolean, supervisor: boolean }> {
   const account = getCurrentAccount()
   const companyManager = account.role === AccountRole.Owner || account.role === AccountRole.Maintainer
-  const departmentClass = 'hr:class:Department' as Ref<Class<Doc & {
+  const departmentClass = 'hr:class:Department' as Ref<
+  Class<
+  Doc & {
     'departments:mixin:DepartmentAccess'?: { archived?: boolean, administrators?: string[], supervisors?: string[] }
-  }>>
+  }
+  >
+  >
   const query = createQuery()
   return readable({ administrator: companyManager, supervisor: companyManager }, (set) => {
-    if (!companyManager && hasAccountRole(account, AccountRole.User) && getClient().getHierarchy().hasClass(departmentClass)) {
+    if (
+      !companyManager &&
+      hasAccountRole(account, AccountRole.User) &&
+      getClient().getHierarchy().hasClass(departmentClass)
+    ) {
       query.query(departmentClass, {}, (docs) => {
         let administrator = false
         let supervisor = false
@@ -23,7 +31,9 @@ export function materialManagers (): Readable<{ administrator: boolean, supervis
         }
         set({ administrator, supervisor: administrator || supervisor })
       })
-      return () => query.unsubscribe()
+      return () => {
+        query.unsubscribe()
+      }
     }
   })
 }

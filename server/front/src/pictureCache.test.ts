@@ -1,10 +1,22 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import { connectPictureStore, createPictureCache, maxCachedPicture, pictureKey, type PictureStore } from './pictureCache'
+import {
+  connectPictureStore,
+  createPictureCache,
+  maxCachedPicture,
+  pictureKey,
+  type PictureStore
+} from './pictureCache'
 
 const picture = { contentType: 'image/webp', etag: 'fake-etag', modifiedOn: 5, data: Buffer.from([1, 10, 0, 255, 10]) }
 const memory = (): PictureStore & { rows: Map<string, Buffer> } => {
   const rows = new Map<string, Buffer>()
-  return { rows, get: async (key) => rows.get(key) ?? null, set: async (key, value) => { rows.set(key, value) } }
+  return {
+    rows,
+    get: async (key) => rows.get(key) ?? null,
+    set: async (key, value) => {
+      rows.set(key, value)
+    }
+  }
 }
 
 test('a picture comes back byte for byte', async () => {
@@ -15,8 +27,13 @@ test('a picture comes back byte for byte', async () => {
 })
 
 test('workspaces, sizes and formats do not mix', () => {
-  const keys = [pictureKey('w1', 'f', 128, 'webp'), pictureKey('w2', 'f', 128, 'webp'), pictureKey('w1', 'f', 256, 'webp'),
-    pictureKey('w1', 'f', 128, 'avif'), pictureKey('w1', 'f/128', 128, 'webp')]
+  const keys = [
+    pictureKey('w1', 'f', 128, 'webp'),
+    pictureKey('w2', 'f', 128, 'webp'),
+    pictureKey('w1', 'f', 256, 'webp'),
+    pictureKey('w1', 'f', 128, 'avif'),
+    pictureKey('w1', 'f/128', 128, 'webp')
+  ]
   expect(new Set(keys).size).toBe(keys.length)
 })
 
@@ -38,7 +55,14 @@ test('without Redis, or with a slow or broken one, pictures come from the storag
   expect(connectPictureStore('nonsense with secret-word', (it) => messages.push(it))).toBeUndefined()
   expect(messages.join()).not.toContain('secret-word')
   await expect(createPictureCache(undefined).get('a')).resolves.toBeUndefined()
-  const broken = createPictureCache({ get: async () => { throw new Error('away') }, set: async () => { throw new Error('away') } })
+  const broken = createPictureCache({
+    get: async () => {
+      throw new Error('away')
+    },
+    set: async () => {
+      throw new Error('away')
+    }
+  })
   await expect(broken.get('a')).resolves.toBeUndefined()
   broken.set('a', picture)
   const slow = createPictureCache({ get: async () => await new Promise(() => {}), set: async () => {} }, 10)

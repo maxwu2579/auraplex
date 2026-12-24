@@ -13,10 +13,7 @@
 // limitations under the License.
 //
 
-import {
-  type CreateContentRequest,
-  type CreateContentResponse
-} from '@hcengineering/collaborator-client'
+import { type CreateContentRequest, type CreateContentResponse } from '@hcengineering/collaborator-client'
 import { type Blob, type Ref, MeasureContext, generateId } from '@hcengineering/core'
 import { Context } from '../../context'
 import { RpcMethodParams } from '../rpc'

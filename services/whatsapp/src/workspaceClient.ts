@@ -39,16 +39,32 @@ export function stableId<T extends Doc> (kind: string, ...parts: string[]): Ref<
   return ('whatsapp-' + kind + '-' + createHash('sha256').update(JSON.stringify(parts)).digest('hex')) as Ref<T>
 }
 
-const auditClass = 'departments:class:AuditEvent' as Ref<Class<Doc & {
-  kind: 'view', actor: string, label: string, objectId?: string, objectClass?: string, count: number, firstOn: number, lastOn: number
-}>>
+const auditClass = 'departments:class:AuditEvent' as Ref<
+Class<
+Doc & {
+  kind: 'view'
+  actor: string
+  label: string
+  objectId?: string
+  objectClass?: string
+  count: number
+  firstOn: number
+  lastOn: number
+}
+>
+>
 
 export class WorkspaceReceiver {
   private readonly clients = new Map<WorkspaceUuid, Promise<TxOperations>>()
   constructor (
     private readonly account: AccountClient,
     private readonly store: ConnectionStore,
-    private readonly onIncoming?: (client: TxOperations, integration: Integration, incoming: IncomingMessage, id: Ref<WhatsappMessage>) => Promise<void>
+    private readonly onIncoming?: (
+      client: TxOperations,
+      integration: Integration,
+      incoming: IncomingMessage,
+      id: Ref<WhatsappMessage>
+    ) => Promise<void>
   ) {}
 
   async getClient (workspace: WorkspaceUuid): Promise<TxOperations> {
@@ -72,12 +88,12 @@ export class WorkspaceReceiver {
 
   // Auraplex: this system client is reached only after the HTTP API authorizes supervision.
   async ownsIntegration (entry: Integration, account: string): Promise<boolean> {
-    return await this.account.findPersonBySocialId(entry.socialId, true) === account
+    return (await this.account.findPersonBySocialId(entry.socialId, true)) === account
   }
 
   async lastIncoming (entry: Integration): Promise<number | undefined> {
     if (entry.workspaceUuid == null) return undefined
-    const owner = await this.account.findPersonBySocialId(entry.socialId, true) as AccountUuid | undefined
+    const owner = (await this.account.findPersonBySocialId(entry.socialId, true)) as AccountUuid | undefined
     if (owner === undefined) return undefined
     const client = await this.getClient(entry.workspaceUuid)
     const row = await client.findOne(whatsapp.class.Message, { owner, direction: 'incoming' }, { sort: { sendOn: -1 } })
@@ -103,7 +119,12 @@ export class WorkspaceReceiver {
     if (!client.getHierarchy().hasClass(auditClass)) throw new Error('Audit class unavailable')
     const time = Date.now()
     await client.createDoc(auditClass, core.space.Workspace, {
-      kind: 'view', actor, label, count: 1, firstOn: time, lastOn: time,
+      kind: 'view',
+      actor,
+      label,
+      count: 1,
+      firstOn: time,
+      lastOn: time,
       ...(customer === undefined ? {} : { objectId: customer, objectClass: contact.class.Channel })
     })
   }
@@ -111,80 +132,153 @@ export class WorkspaceReceiver {
   async supervisionEmployees (workspace: WorkspaceUuid): Promise<Array<{ id: AccountUuid, name: string }>> {
     const client = await this.getClient(workspace)
     const people = await client.findAll(contact.mixin.Employee, {})
-    return people.flatMap((employee) => employee.personUuid == null ? [] : [{ id: employee.personUuid, name: employee.name }])
+    return people.flatMap((employee) =>
+      employee.personUuid == null ? [] : [{ id: employee.personUuid, name: employee.name }]
+    )
   }
 
   async supervisionMessages (
-    workspace: WorkspaceUuid, owner: AccountUuid, channel?: Ref<Channel>, after?: number, before?: number
-  ): Promise<Array<{ id: string, channel: string, phone: string, name: string, content: string, direction: string, sendOn: number, mediaId?: string, mediaDeferred?: boolean }>> {
+    workspace: WorkspaceUuid,
+    owner: AccountUuid,
+    channel?: Ref<Channel>,
+    after?: number,
+    before?: number
+  ): Promise<
+    Array<{
+      id: string
+      channel: string
+      phone: string
+      name: string
+      content: string
+      direction: string
+      sendOn: number
+      mediaId?: string
+      mediaDeferred?: boolean
+    }>
+    > {
     const client = await this.getClient(workspace)
     const messages = await client.findAll(whatsapp.class.Message, {
-      owner, ...(channel === undefined ? {} : { attachedTo: channel }),
-      ...(after === undefined && before === undefined ? {} : {
-        sendOn: { ...(after === undefined ? {} : { $gte: after }), ...(before === undefined ? {} : { $lte: before }) }
-      })
+      owner,
+      ...(channel === undefined ? {} : { attachedTo: channel }),
+      ...(after === undefined && before === undefined
+        ? {}
+        : {
+            sendOn: {
+              ...(after === undefined ? {} : { $gte: after }),
+              ...(before === undefined ? {} : { $lte: before })
+            }
+          })
     })
-    const channels = await client.findAll(contact.class.Channel, { _id: { $in: [...new Set(messages.map((msg) => msg.attachedTo as Ref<Channel>))] } })
-    const customers = await client.findAll(contact.class.Contact, { _id: { $in: channels.map((doc) => doc.attachedTo as Ref<Contact>) } })
+    const channels = await client.findAll(contact.class.Channel, {
+      _id: { $in: [...new Set(messages.map((msg) => msg.attachedTo as Ref<Channel>))] }
+    })
+    const customers = await client.findAll(contact.class.Contact, {
+      _id: { $in: channels.map((doc) => doc.attachedTo as Ref<Contact>) }
+    })
     const names = new Map(customers.map((customer) => [customer._id, customer.name]))
     const channelNames = new Map(channels.map((doc) => [doc._id, names.get(doc.attachedTo as Ref<Contact>)]))
-    return messages.sort((a, b) => a.sendOn - b.sendOn).map((msg) => ({
-      id: msg._id, channel: msg.attachedTo, phone: msg.phone,
-      name: channelNames.get(msg.attachedTo as Ref<Channel>) ?? msg.phone, content: msg.content,
-      direction: msg.direction, sendOn: msg.sendOn, mediaId: msg.mediaAvailable === true ? msg.wamid : undefined, mediaDeferred: msg.mediaDeferred
-    }))
+    return messages
+      .sort((a, b) => a.sendOn - b.sendOn)
+      .map((msg) => ({
+        id: msg._id,
+        channel: msg.attachedTo,
+        phone: msg.phone,
+        name: channelNames.get(msg.attachedTo as Ref<Channel>) ?? msg.phone,
+        content: msg.content,
+        direction: msg.direction,
+        sendOn: msg.sendOn,
+        mediaId: msg.mediaAvailable === true ? msg.wamid : undefined,
+        mediaDeferred: msg.mediaDeferred
+      }))
   }
 
   // Auraplex: send just one inbox notification per disconnected connection, only to its owner.
   async notifyDisconnected (integration?: Integration): Promise<void> {
     if (integration?.workspaceUuid == null) return
-    const user = await this.account.findPersonBySocialId(integration.socialId, true) as AccountUuid | undefined
+    const user = (await this.account.findPersonBySocialId(integration.socialId, true)) as AccountUuid | undefined
     if (user === undefined) return
     const client = await this.getClient(integration.workspaceUuid)
     const person = await client.findOne(contact.mixin.Employee, { personUuid: user, active: true })
     if (person === undefined) return
     const space = await client.findOne(contact.class.PersonSpace, { person: person._id })
     if (space === undefined || !space.private || !space.members.includes(user)) return
-    const id = stableId<CommonInboxNotification>('waha-disconnected', user, String(integration.data?.wahaConnectedOn ?? ''))
-    if (await client.findOne(notification.class.CommonInboxNotification, { _id: id }) !== undefined) return
+    const id = stableId<CommonInboxNotification>(
+      'waha-disconnected',
+      user,
+      String(integration.data?.wahaConnectedOn ?? '')
+    )
+    if ((await client.findOne(notification.class.CommonInboxNotification, { _id: id })) !== undefined) return
     const ops = client.apply('whatsapp-disconnected')
     ops.notMatch(notification.class.CommonInboxNotification, { _id: id })
     const existing = await client.findOne(notification.class.DocNotifyContext, { user, objectId: person._id })
     const context = existing?._id ?? stableId<DocNotifyContext>('waha-context', user)
     if (existing === undefined) {
       ops.notMatch(notification.class.DocNotifyContext, { _id: context })
-      await ops.createDoc(notification.class.DocNotifyContext, space._id, {
-        user, objectId: person._id, objectClass: person._class, objectSpace: person.space,
-        hidden: false, isPinned: false, lastUpdateTimestamp: Date.now()
-      }, context)
+      await ops.createDoc(
+        notification.class.DocNotifyContext,
+        space._id,
+        {
+          user,
+          objectId: person._id,
+          objectClass: person._class,
+          objectSpace: person.space,
+          hidden: false,
+          isPinned: false,
+          lastUpdateTimestamp: Date.now()
+        },
+        context
+      )
     }
-    await ops.createDoc(notification.class.CommonInboxNotification, space._id, {
-      user, objectId: person._id, objectClass: person._class, docNotifyContext: context,
-      isViewed: false, archived: false, header: whatsapp.string.WahaDisconnected
-    }, id)
-    if (!(await ops.commit()).result &&
-      await client.findOne(notification.class.CommonInboxNotification, { _id: id }) === undefined) {
+    await ops.createDoc(
+      notification.class.CommonInboxNotification,
+      space._id,
+      {
+        user,
+        objectId: person._id,
+        objectClass: person._class,
+        docNotifyContext: context,
+        isViewed: false,
+        archived: false,
+        header: whatsapp.string.WahaDisconnected
+      },
+      id
+    )
+    if (
+      !(await ops.commit()).result &&
+      (await client.findOne(notification.class.CommonInboxNotification, { _id: id })) === undefined
+    ) {
       throw new Error('Could not record disconnect notification')
     }
   }
 
   async consume (batch: WebhookBatch): Promise<void> {
     for (const message of batch.messages) {
-      const integration = message.session === undefined
-        ? await this.store.findByPhoneNumberId(message.phoneNumberId)
-        : await this.store.findWaha(message.session)
+      const integration =
+        message.session === undefined
+          ? await this.store.findByPhoneNumberId(message.phoneNumberId)
+          : await this.store.findWaha(message.session)
       if (integration?.workspaceUuid == null) continue
       const client = await this.getClient(integration.workspaceUuid)
       await this.receive(client, integration, message)
-      if (message.outgoing !== true && message.historical !== true && !message.wamid.startsWith('call:') &&
-        !message.phone.includes('@g.us')) {
-        await this.onIncoming?.(client, integration, message, stableId<WhatsappMessage>('message', message.session ?? message.phoneNumberId, message.wamid))
+      if (
+        message.outgoing !== true &&
+        message.historical !== true &&
+        !message.wamid.startsWith('call:') &&
+        !message.phone.includes('@g.us')
+      ) {
+        await this.onIncoming?.(
+          client,
+          integration,
+          message,
+          stableId<WhatsappMessage>('message', message.session ?? message.phoneNumberId, message.wamid)
+        )
       }
     }
     for (const status of batch.statuses) {
-      const integration = status.session === undefined
-        ? await this.store.findByPhoneNumberId(status.phoneNumberId)
-        : await this.store.findWaha(status.session)
+      const integration =
+        status.session === undefined
+          ? await this.store.findByPhoneNumberId(status.phoneNumberId)
+          : await this.store.findWaha(status.session)
       if (integration?.workspaceUuid == null) continue
       await this.updateStatus(await this.getClient(integration.workspaceUuid), status)
     }
@@ -200,13 +294,19 @@ export class WorkspaceReceiver {
     }
     const existing = await client.findOne(whatsapp.class.Message, { _id: id })
     if (existing !== undefined) {
-      if ((message.mediaAvailable === true && existing.mediaAvailable !== true && existing.revoked !== true) ||
+      if (
+        (message.mediaAvailable === true && existing.mediaAvailable !== true && existing.revoked !== true) ||
         (message.automatic === true && existing.automatic !== true) ||
         (display.quote !== undefined && display.quote !== existing.quote) ||
         (display.sticker === true && existing.sticker !== true) ||
-        (display.poll === true && existing.poll !== true) || (display.revoked === true && existing.revoked !== true)) {
-        await client.update(existing, { ...(message.mediaAvailable === true ? { mediaAvailable: true } : {}),
-          ...(message.automatic === true ? { automatic: true } : {}), ...display })
+        (display.poll === true && existing.poll !== true) ||
+        (display.revoked === true && existing.revoked !== true)
+      ) {
+        await client.update(existing, {
+          ...(message.mediaAvailable === true ? { mediaAvailable: true } : {}),
+          ...(message.automatic === true ? { automatic: true } : {}),
+          ...display
+        })
       }
       return false
     }
@@ -226,7 +326,7 @@ export class WorkspaceReceiver {
         if (Object.keys(display).length > 0) await client.update(sent, display)
         return false
       }
-      if (await client.findOne(whatsapp.class.Message, { ...echo, status: 'sending' }) !== undefined) {
+      if ((await client.findOne(whatsapp.class.Message, { ...echo, status: 'sending' })) !== undefined) {
         throw new Error('Waiting for outgoing message ID')
       }
     }
@@ -309,7 +409,9 @@ export class WorkspaceReceiver {
         owner,
         content: message.content,
         ...(message.automatic === true ? { automatic: true } : {}),
-        ...(message.mediaAvailable === true ? { mediaAvailable: true, ...(message.historical === true ? { mediaDeferred: true } : {}) } : {}),
+        ...(message.mediaAvailable === true
+          ? { mediaAvailable: true, ...(message.historical === true ? { mediaDeferred: true } : {}) }
+          : {}),
         direction: message.outgoing === true ? 'outgoing' : 'incoming',
         status: message.outgoing === true ? 'sent' : 'received',
         phone: message.phone,
@@ -320,8 +422,18 @@ export class WorkspaceReceiver {
       },
       id
     )
-    if (message.outgoing !== true && message.historical !== true) await this.addNotifications(client, ops, owner, customer, channel, message, id)
-    if (message.historical !== true) await recordWhatsappExchange(client, ops, owner, message.session === undefined ? message.phone : '•••• ' + message.phone.replace(/\D/g, '').slice(-4), message.timestamp)
+    if (message.outgoing !== true && message.historical !== true) {
+      await this.addNotifications(client, ops, owner, customer, channel, message, id)
+    }
+    if (message.historical !== true) {
+      await recordWhatsappExchange(
+        client,
+        ops,
+        owner,
+        message.session === undefined ? message.phone : '•••• ' + message.phone.replace(/\D/g, '').slice(-4),
+        message.timestamp
+      )
+    }
     const result = await ops.commit()
     if (!result.result && (await client.findOne(whatsapp.class.Message, { _id: id })) === undefined) {
       throw new Error('Message transaction was not committed')

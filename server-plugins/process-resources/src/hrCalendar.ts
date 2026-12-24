@@ -62,7 +62,9 @@ export async function OnHrCalendar (txes: Tx[], control: TriggerControl): Promis
     }
     if (existing !== undefined || (execution.error?.length ?? 0) > 0) continue
     const decisions = await control.findAll(control.ctx, process.class.ApproveRequest, { execution: execution._id })
-    if (decisions.length === 0 || decisions.some((decision) => decision.approved !== true || decision.doneOn == null)) { continue }
+    if (decisions.length === 0 || decisions.some((decision) => decision.approved !== true || decision.doneOn == null)) {
+      continue
+    }
 
     const [application] = await control.findAll(control.ctx, card.class.Card, { _id: execution.card }, { limit: 1 })
     if (application?.createdBy === undefined) continue
@@ -119,12 +121,7 @@ export async function OnHrCalendar (txes: Tx[], control: TriggerControl): Promis
         staff._id,
         core.space.Workspace,
         'requests',
-        control.txFactory.createTxCreateDoc(
-          hr.class.Request,
-          core.space.Workspace,
-          data as Data<Request>,
-          requestId
-        )
+        control.txFactory.createTxCreateDoc(hr.class.Request, core.space.Workspace, data as Data<Request>, requestId)
       )
     )
     handled.add(requestId)

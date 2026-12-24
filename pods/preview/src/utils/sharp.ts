@@ -40,6 +40,7 @@ const QualityConfig = {
     effort: 5 // default + 1
   } satisfies WebpOptions,
   heif: {
+    compression: 'av1',
     quality: 80, // default + 30
     effort: 5 // default + 1
   } satisfies HeifOptions,

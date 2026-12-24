@@ -29,14 +29,20 @@
 
   // Auraplex: keep checking while WAHA waits for the scan, so the card turns "connected" by itself.
   const load = (): void => {
-    void getConnection().then((result) => {
-      state = result
-      if (!disposed && result.provider === 'waha' && (['STARTING', 'SCAN_QR_CODE'].includes(result.status ?? '') || result.connected)) {
-        timer = setTimeout(load, result.connected ? 10000 : 3000)
-      }
-    }).catch((error) => {
-      unavailable = error instanceof ConnectionError && error.label === whatsapp.string.Unavailable
-    })
+    void getConnection()
+      .then((result) => {
+        state = result
+        if (
+          !disposed &&
+          result.provider === 'waha' &&
+          (['STARTING', 'SCAN_QR_CODE'].includes(result.status ?? '') || result.connected)
+        ) {
+          timer = setTimeout(load, result.connected ? 10000 : 3000)
+        }
+      })
+      .catch((error) => {
+        unavailable = error instanceof ConnectionError && error.label === whatsapp.string.Unavailable
+      })
   }
 
   onMount(load)
@@ -50,24 +56,39 @@
   {#if unavailable}
     <p role="status"><Label label={whatsapp.string.Unavailable} /></p>
   {:else if state?.provider === 'waha'}
-    <p>WAHA · <Label label={state.connected ? whatsapp.string.Connected
-      : ['STARTING', 'SCAN_QR_CODE'].includes(state.status ?? '') ? whatsapp.string.WahaWaiting
-      : state.status === 'UNCONFIGURED' ? whatsapp.string.Unavailable : whatsapp.string.WahaDisconnected} />
+    <p>
+      WAHA · <Label
+        label={state.connected
+          ? whatsapp.string.Connected
+          : ['STARTING', 'SCAN_QR_CODE'].includes(state.status ?? '')
+              ? whatsapp.string.WahaWaiting
+              : state.status === 'UNCONFIGURED'
+                ? whatsapp.string.Unavailable
+                : whatsapp.string.WahaDisconnected}
+      />
       {state.displayPhone ?? ''}
-      {#if state.historyState === 'running'}<Label label={whatsapp.string.HistoryRunning} params={{ count: state.historyCount ?? 0 }} />{/if}
+      {#if state.historyState === 'running'}<Label
+          label={whatsapp.string.HistoryRunning}
+          params={{ count: state.historyCount ?? 0 }}
+        />{/if}
       {#if state.historyState === 'failed'}
         <Label label={whatsapp.string.HistoryFailed} />
-        <Button label={whatsapp.string.RetryHistory} on:click={() => {
-          retryError = false
-          void request('history/retry', 'POST', {}).catch(() => { retryError = true })
-        }} />
+        <Button
+          label={whatsapp.string.RetryHistory}
+          on:click={() => {
+            retryError = false
+            void request('history/retry', 'POST', {}).catch(() => {
+              retryError = true
+            })
+          }}
+        />
       {/if}
       {#if retryError}<Label label={whatsapp.string.Failed} />{/if}
     </p>
   {:else}
-  <p><Label label={whatsapp.string.PhoneNumberId} /> — {integration.data?.phoneNumberId}</p>
-  <p><Label label={whatsapp.string.WabaId} /> — {integration.data?.wabaId}</p>
-  <p><Label label={whatsapp.string.TokenStored} /></p>
+    <p><Label label={whatsapp.string.PhoneNumberId} /> — {integration.data?.phoneNumberId}</p>
+    <p><Label label={whatsapp.string.WabaId} /> — {integration.data?.wabaId}</p>
+    <p><Label label={whatsapp.string.TokenStored} /></p>
   {/if}
 </div>
 

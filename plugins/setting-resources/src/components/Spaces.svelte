@@ -103,8 +103,14 @@
       departmentSpaces = res
         .filter((doc) => hierarchy.hasMixin(doc, departmentAccess as any))
         .map((doc) => {
-          const access = hierarchy.as(doc, departmentAccess as any) as any
-          const ids = [access.projectSpace, access.documentSpace, access.driveSpace].filter((id) => id != null)
+          const access = hierarchy.as(doc, departmentAccess as any) as unknown as {
+            projectSpace?: Ref<Space>
+            documentSpace?: Ref<Space>
+            driveSpace?: Ref<Space>
+          }
+          const ids = [access.projectSpace, access.documentSpace, access.driveSpace].filter(
+            (id): id is Ref<Space> => id != null
+          )
           return { name: (doc as any).name as string, ids }
         })
         .sort((a, b) => a.name.localeCompare(b.name))
@@ -243,59 +249,59 @@
             <p class="empty"><Label label={setting.string.SpaceDirectoryEmpty} /></p>
           {:else}
             {#each [...groups.map((group) => ({ ...group, folded: false })), ...(builtIn.length > 0 ? [{ key: 'builtin', name: undefined, items: builtIn, folded: true }] : [])] as section (section.key)}
-            <details class="space-group" open={!section.folded}>
-              <summary>
-                {#if section.key === 'builtin'}
-                  <Label label={setting.string.SpaceDirectoryBuiltInGroup} params={{ count: section.items.length }} />
-                {:else if section.name !== undefined}
-                  <Label label={setting.string.SpaceDirectoryDepartmentGroup} params={{ name: section.name }} />
-                {:else}
-                  <Label label={setting.string.SpaceDirectoryOtherGroup} />
-                {/if}
-              </summary>
-              {#if section.key === 'builtin'}<p><Label label={setting.string.SpaceDirectoryBuiltInHint} /></p>{/if}
-            <div class="space-grid">
-              {#each section.items as item (item._id)}
-                {@const spaceClass = hierarchy.getClass(item._class)}
-                <Button
-                  icon={spaceClass.icon ?? setting.icon.Views}
-                  justify="left"
-                  width="100%"
-                  height="auto"
-                  padding="0.875rem"
-                  title={item.name}
-                  on:click={() => {
-                    void openDoc(hierarchy, item)
-                  }}
-                >
-                  <span slot="content" class="space-details">
-                    <span class="space-name">{item.name}</span>
-                    <span class="space-type"><Label label={classLabel(item._class)} /></span>
-                    <span class="space-metadata">
-                      <span
-                        ><Label
-                          label={setting.string.SpaceDirectoryMembers}
-                          params={{ count: item.members?.length ?? 0 }}
-                        /></span
-                      >
-                      <span
-                        ><Label
-                          label={item.private ? core.string.Private : setting.string.SpaceDirectoryPublic}
-                        /></span
-                      >
-                      <span
-                        ><Label
-                          label={item.archived
-                            ? setting.string.SpaceDirectoryArchived
-                            : setting.string.SpaceDirectoryActive}
-                        /></span
-                      >
-                    </span>
-                  </span>
-                </Button>
-              {/each}
-            </div>
-            </details>
+              <details class="space-group" open={!section.folded}>
+                <summary>
+                  {#if section.key === 'builtin'}
+                    <Label label={setting.string.SpaceDirectoryBuiltInGroup} params={{ count: section.items.length }} />
+                  {:else if section.name !== undefined}
+                    <Label label={setting.string.SpaceDirectoryDepartmentGroup} params={{ name: section.name }} />
+                  {:else}
+                    <Label label={setting.string.SpaceDirectoryOtherGroup} />
+                  {/if}
+                </summary>
+                {#if section.key === 'builtin'}<p><Label label={setting.string.SpaceDirectoryBuiltInHint} /></p>{/if}
+                <div class="space-grid">
+                  {#each section.items as item (item._id)}
+                    {@const spaceClass = hierarchy.getClass(item._class)}
+                    <Button
+                      icon={spaceClass.icon ?? setting.icon.Views}
+                      justify="left"
+                      width="100%"
+                      height="auto"
+                      padding="0.875rem"
+                      title={item.name}
+                      on:click={() => {
+                        void openDoc(hierarchy, item)
+                      }}
+                    >
+                      <span slot="content" class="space-details">
+                        <span class="space-name">{item.name}</span>
+                        <span class="space-type"><Label label={classLabel(item._class)} /></span>
+                        <span class="space-metadata">
+                          <span
+                            ><Label
+                              label={setting.string.SpaceDirectoryMembers}
+                              params={{ count: item.members?.length ?? 0 }}
+                            /></span
+                          >
+                          <span
+                            ><Label
+                              label={item.private ? core.string.Private : setting.string.SpaceDirectoryPublic}
+                            /></span
+                          >
+                          <span
+                            ><Label
+                              label={item.archived
+                                ? setting.string.SpaceDirectoryArchived
+                                : setting.string.SpaceDirectoryActive}
+                            /></span
+                          >
+                        </span>
+                      </span>
+                    </Button>
+                  {/each}
+                </div>
+              </details>
             {/each}
           {/if}
         </section>

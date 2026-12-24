@@ -120,6 +120,8 @@ pnpmfileChecksum: sha256-o9NWnyJr1q7uvZDA/GBXqzQXKe/uhkwf3RRQVbdXP+4=
 
 patchedDependencies:
   minio@8.0.7: 934e355a562620224c5a14ed720a994743c718ad450c96dc76e33ecf0d229d39
+  query-string@7.1.3: fa8a15a2563dc279b2eb85ff7ea6aa6e713f827782f27b6beea9091ee5563d11
+  test-exclude@6.0.0: 398e8a85766bbda534453c9722cc28d070f277510f3d08937aa9c10244098922
 
 importers:
 
@@ -58752,7 +58754,7 @@ snapshots:
       '@istanbuljs/load-nyc-config': 1.1.0
       '@istanbuljs/schema': 0.1.6
       istanbul-lib-instrument: 5.2.1(supports-color@8.1.1)
-      test-exclude: 6.0.0
+      test-exclude: 6.0.0(patch_hash=398e8a85766bbda534453c9722cc28d070f277510f3d08937aa9c10244098922)
     transitivePeerDependencies:
       - supports-color
 
@@ -63269,7 +63271,7 @@ snapshots:
       ipaddr.js: 2.5.0
       lodash: 4.18.1
       mime-types: 2.1.35
-      query-string: 7.1.3
+      query-string: 7.1.3(patch_hash=fa8a15a2563dc279b2eb85ff7ea6aa6e713f827782f27b6beea9091ee5563d11)
       stream-json: 3.9.0
       through2: 4.0.2
       xml2js: 0.6.2
@@ -64322,7 +64324,7 @@ snapshots:
       es-define-property: 1.0.1
       side-channel: 1.1.1
 
-  query-string@7.1.3:
+  query-string@7.1.3(patch_hash=fa8a15a2563dc279b2eb85ff7ea6aa6e713f827782f27b6beea9091ee5563d11):
     dependencies:
       decode-uri-component: 0.5.1
       filter-obj: 1.1.0
@@ -65513,7 +65515,7 @@ snapshots:
       commander: 2.20.3
       source-map-support: 0.5.21
 
-  test-exclude@6.0.0:
+  test-exclude@6.0.0(patch_hash=398e8a85766bbda534453c9722cc28d070f277510f3d08937aa9c10244098922):
     dependencies:
       '@istanbuljs/schema': 0.1.6
       glob: 14.0.9

@@ -249,8 +249,12 @@
     }
   }
   @media (max-width: 680px) {
-    .room-container.sharing { flex-direction: column; }
-    .room-container.sharing .screenContainer { flex: 1; }
+    .room-container.sharing {
+      flex-direction: column;
+    }
+    .room-container.sharing .screenContainer {
+      flex: 1;
+    }
     .room-container.sharing .videoGrid {
       flex: 0 0 auto;
       flex-direction: row;

@@ -18,10 +18,18 @@ export const defaultDigest: DigestSettings = { enabled: true, time: '08:00', day
 export function parseDigestSettings (value: unknown): DigestSettings | undefined {
   if (value === null || typeof value !== 'object') return undefined
   const { enabled, time, days } = value as Partial<DigestSettings>
-  if (typeof enabled !== 'boolean' || typeof time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ||
-    !Array.isArray(days) || days.length > 7 || days.some((day) => !Number.isInteger(day) || day < 0 || day > 6) ||
-    (enabled && days.length === 0)) return undefined
-  return { enabled, time, days: [...new Set(days)].sort() }
+  if (
+    typeof enabled !== 'boolean' ||
+    typeof time !== 'string' ||
+    !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ||
+    !Array.isArray(days) ||
+    days.length > 7 ||
+    days.some((day) => !Number.isInteger(day) || day < 0 || day > 6) ||
+    (enabled && days.length === 0)
+  ) {
+    return undefined
+  }
+  return { enabled, time, days: [...new Set(days)].sort((a, b) => a - b) }
 }
 
 export function digestIsDue (settings: DigestSettings, day: ReturnType<typeof singaporeClock>): boolean {
@@ -35,7 +43,11 @@ const sections = [
   [taskMailLabel('TaskMailPendingApproval'), '#1f2937']
 ] as const
 
-export interface DigestRow { title: string, href: string, section: 0 | 1 | 2 | 3 }
+export interface DigestRow {
+  title: string
+  href: string
+  section: 0 | 1 | 2 | 3
+}
 
 export function digestRows (tasks: ScheduledTask[], employee: AccountUuid, now: number, endOfDay: number): DigestRow[] {
   const rows: DigestRow[] = []
@@ -47,7 +59,10 @@ export function digestRows (tasks: ScheduledTask[], employee: AccountUuid, now: 
 }
 
 function escapeHtml (value: string): string {
-  return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
+  return value.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c
+  )
 }
 
 export function formatDigest (rows: DigestRow[]): { text: string, html: string } {
@@ -68,15 +83,21 @@ export function formatDigest (rows: DigestRow[]): { text: string, html: string }
 }
 
 export async function sendDailyDigest (
-  records: ScheduledRecords, send: SendTaskMail, tasks: ScheduledTask[], employees: AccountUuid[],
-  date: string, now: number, endOfDay: number, onFailure: (channel: string) => void
+  records: ScheduledRecords,
+  send: SendTaskMail,
+  tasks: ScheduledTask[],
+  employees: AccountUuid[],
+  date: string,
+  now: number,
+  endOfDay: number,
+  onFailure: (channel: string) => void
 ): Promise<boolean> {
   let claimsReady = true
   for (const employee of new Set(employees)) {
     const rows = digestRows(tasks, employee, now, endOfDay)
     if (rows.length === 0) continue
     try {
-      if (!await records.claim('daily', date, employee)) continue
+      if (!(await records.claim('daily', date, employee))) continue
     } catch {
       claimsReady = false
       onFailure('digest-claim')

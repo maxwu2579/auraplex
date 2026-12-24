@@ -11,7 +11,8 @@ jest.mock('@hcengineering/account-client', () => ({
 }))
 jest.mock('@hcengineering/server-token', () => ({ generateToken: () => 'fake-test-token' }))
 jest.mock('@hcengineering/server-contact', () => ({
-  getPersonSpaces: async () => ['fixture-owner', 'fixture-cc'].map((id) => ({ _id: id + '-space', person: id + '-person' })),
+  getPersonSpaces: async () =>
+    ['fixture-owner', 'fixture-cc'].map((id) => ({ _id: id + '-space', person: id + '-person' })),
   getAccountBySocialId: jest.fn(),
   getEmployeesBySocialIds: jest.fn()
 }))
@@ -21,34 +22,68 @@ test('writes one private inbox notice per recipient and labels the supervisor FY
   const people = ['fixture-owner', 'fixture-cc']
   const control = {
     workspace: { uuid: 'fixture-workspace' },
-    ctx: {}, txes: [], cache: new Map(), contextCache: new Map(), removedMap: new Map(),
+    ctx: {},
+    txes: [],
+    cache: new Map(),
+    contextCache: new Map(),
+    removedMap: new Map(),
     findAll: async (_ctx: unknown, cls: string, query: { personUuid?: { $in?: string[] } }) => {
       if (cls === contact.class.Person) return [{ name: 'Reporter,Fixture' }]
-      if (cls === contact.mixin.Employee) return (query.personUuid?.$in ?? []).map((user) => ({
-        _id: user + '-person', active: true, personUuid: user, role: AccountRole.User
-      }))
-      if (cls === notification.class.DocNotifyContext) return people.map((user) => ({
-        _id: user + '-context', user, objectId: problemId
-      }))
+      if (cls === contact.mixin.Employee) {
+        return (query.personUuid?.$in ?? []).map((user) => ({
+          _id: user + '-person',
+          active: true,
+          personUuid: user,
+          role: AccountRole.User
+        }))
+      }
+      if (cls === notification.class.DocNotifyContext) {
+        return people.map((user) => ({
+          _id: user + '-context',
+          user,
+          objectId: problemId
+        }))
+      }
       return []
     },
     txFactory: {
-      createTxCreateDoc: (objectClass: string, objectSpace: string, attributes: unknown) => ({ objectClass, objectSpace, attributes }),
+      createTxCreateDoc: (objectClass: string, objectSpace: string, attributes: unknown) => ({
+        objectClass,
+        objectSpace,
+        attributes
+      }),
       createTxUpdateDoc: () => ({})
     }
   } as unknown as TriggerControl
   const action = {
-    _class: core.class.TxCreateDoc, objectClass: departments.class.Problem, objectId: problemId, objectSpace: core.space.Workspace,
-    modifiedBy: 'fixture-reporter', modifiedOn: 1, attributes: {
-      number: 'PRB-0001', reporter: 'fixture-reporter', description: 'Fixture: wrong drawing', source: { title: 'Fixture job' },
-      history: [{ kind: 'report', departmentName: 'FIXTURE DESIGN', recipients: [], informed: people, notifyOwners: true }]
+    _class: core.class.TxCreateDoc,
+    objectClass: departments.class.Problem,
+    objectId: problemId,
+    objectSpace: core.space.Workspace,
+    modifiedBy: 'fixture-reporter',
+    modifiedOn: 1,
+    attributes: {
+      number: 'PRB-0001',
+      reporter: 'fixture-reporter',
+      description: 'Fixture: wrong drawing',
+      source: { title: 'Fixture job' },
+      history: [
+        { kind: 'report', departmentName: 'FIXTURE DESIGN', recipients: [], informed: people, notifyOwners: true }
+      ]
     }
   } as unknown as TxCreateDoc<Problem>
-  const notices = (await OnProblem([action], control) as Array<TxCreateDoc<CommonInboxNotification>>)
-    .filter((tx) => tx.objectClass === notification.class.CommonInboxNotification)
+  const notices = ((await OnProblem([action], control)) as Array<TxCreateDoc<CommonInboxNotification>>).filter(
+    (tx) => tx.objectClass === notification.class.CommonInboxNotification
+  )
   expect(notices).toMatchObject([
-    { objectSpace: 'fixture-owner-space', attributes: { user: 'fixture-owner', header: departments.string.ProblemNotice, objectId: problemId } },
-    { objectSpace: 'fixture-cc-space', attributes: { user: 'fixture-cc', header: departments.string.ProblemInformed, objectId: problemId } }
+    {
+      objectSpace: 'fixture-owner-space',
+      attributes: { user: 'fixture-owner', header: departments.string.ProblemNotice, objectId: problemId }
+    },
+    {
+      objectSpace: 'fixture-cc-space',
+      attributes: { user: 'fixture-cc', header: departments.string.ProblemInformed, objectId: problemId }
+    }
   ])
   expect(notices[0].attributes.messageHtml).toContain('Fixture: wrong drawing')
 })

@@ -14,5 +14,5 @@ export async function mailAutomationRequest<T> (body?: object): Promise<T> {
     cache: 'no-store'
   })
   if (!response.ok) throw new Error('Mail automation request failed')
-  return await response.json() as T
+  return (await response.json()) as T
 }

@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+/* eslint-disable @typescript-eslint/consistent-type-assertions */
 import type { Prospect } from '@hcengineering/prospects'
 import { matchesProspectFilter, readProspectFilter } from '../filter'
 

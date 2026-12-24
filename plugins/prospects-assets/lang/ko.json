@@ -1,5 +1,10 @@
 {
   "string": {
+    "PageConverted": "Converted to lead",
+    "PageConvertToLead": "Convert to lead",
+    "PageOpenLead": "Open lead",
+    "PageLeadFailed": "Action failed. Check permissions or reload and try again.",
+    "PageLeadTimeout": "Conversion timed out. Reload to check the result before trying again.",
     "ReviewPage": "To review",
     "AutoMail": "Mail automation",
     "AutoMailSettings": "Automatic business card mail",

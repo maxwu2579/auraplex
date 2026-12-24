@@ -23,13 +23,7 @@ export interface StockImportRow {
   invalidMinimumCell?: boolean
 }
 export type StockImportIssue =
-  | 'invalidCode'
-  | 'missingCode'
-  | 'missingName'
-  | 'duplicateCode'
-  | 'blankStock'
-  | 'invalidStock'
-  | 'invalidMinimum'
+  'invalidCode' | 'missingCode' | 'missingName' | 'duplicateCode' | 'blankStock' | 'invalidStock' | 'invalidMinimum'
 
 /** Problem rows are excluded until the user resolves them. No duplicate quantities are combined. */
 export function previewStockRows (

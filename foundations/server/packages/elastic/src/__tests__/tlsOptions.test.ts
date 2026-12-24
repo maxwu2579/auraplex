@@ -13,7 +13,7 @@
 // limitations under the License.
 //
 
-import { getElasticTlsOptions } from '../tls'
+import { getElasticTlsOptions } from '../tlsOptions'
 
 describe('getElasticTlsOptions', () => {
   const readFile = jest.fn((path: string) => `pem:${path}`)

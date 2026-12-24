@@ -119,7 +119,14 @@ export async function print (ctx: MeasureContext, url: string, options?: PrintOp
 export async function printHtml (html: string): Promise<Buffer> {
   const browser = await puppeteer.launch({
     headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-extensions', '--disable-setuid-sandbox', ...config.PuppeteerArgs]
+    args: [
+      '--no-sandbox',
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
+      '--disable-extensions',
+      '--disable-setuid-sandbox',
+      ...config.PuppeteerArgs
+    ]
   })
   try {
     const page = await browser.newPage()
@@ -130,7 +137,14 @@ export async function printHtml (html: string): Promise<Buffer> {
       void (allowed ? request.continue() : request.abort()).catch(() => {})
     })
     await page.setContent(html, { waitUntil: 'load', timeout: 20000 })
-    return Buffer.from(await page.pdf({ format: 'A4', printBackground: true, timeout: 20000, margin: { top: '1.2cm', right: '1cm', bottom: '1.2cm', left: '1cm' } }))
+    return Buffer.from(
+      await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        timeout: 20000,
+        margin: { top: '1.2cm', right: '1cm', bottom: '1.2cm', left: '1cm' }
+      })
+    )
   } finally {
     await browser.close()
   }

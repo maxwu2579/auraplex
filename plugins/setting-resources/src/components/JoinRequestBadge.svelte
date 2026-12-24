@@ -18,8 +18,35 @@
 {/if}
 
 <style>
-  button { position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; cursor: pointer; border: 0; border-radius: .5rem; background: transparent; color: var(--theme-content-color); }
-  button:hover { background: var(--theme-button-hovered); }
-  .name { position: absolute; clip-path: inset(50%); }
-  .count { position: absolute; top: 0; right: 0; border-radius: 1rem; padding: .1rem .35rem; color: var(--theme-on-accent); background: var(--theme-accent); font-size: .75rem; font-weight: 700; }
+  button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-shrink: 0;
+    cursor: pointer;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--theme-content-color);
+  }
+  button:hover {
+    background: var(--theme-button-hovered);
+  }
+  .name {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .count {
+    position: absolute;
+    top: 0;
+    right: 0;
+    border-radius: 1rem;
+    padding: 0.1rem 0.35rem;
+    color: var(--theme-on-accent);
+    background: var(--theme-accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
 </style>

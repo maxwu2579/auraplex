@@ -5,6 +5,7 @@
   import { createEventDispatcher } from 'svelte'
   const dispatch = createEventDispatcher()
 </script>
+
 <Dialog on:close={() => dispatch('close')}>
   <svelte:fragment slot="title"><Label label={whatsapp.string.WeCom} /></svelte:fragment>
   <p><Label label={whatsapp.string.WeComNotice} /></p>

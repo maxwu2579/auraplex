@@ -292,7 +292,7 @@ export async function backupFind (
 
               const chunks: Buffer[] = []
               stream.on('data', (chunk) => {
-                chunks.push(chunk)
+                chunks.push(chunk as Buffer)
               })
               stream.on('end', () => {
                 const bf = Buffer.concat(chunks as any)
@@ -656,7 +656,7 @@ export async function compactBackup (
                   if (requiredDocs.has(name as Ref<Doc>)) {
                     const chunks: Buffer[] = []
                     stream.on('data', (chunk) => {
-                      chunks.push(chunk)
+                      chunks.push(chunk as Buffer)
                     })
                     stream.on('end', () => {
                       const bf = Buffer.concat(chunks as any)
@@ -690,7 +690,7 @@ export async function compactBackup (
                     const chunks: Buffer[] = []
                     const bname = name.substring(0, name.length - 5)
                     stream.on('data', (chunk) => {
-                      chunks.push(chunk)
+                      chunks.push(chunk as Buffer)
                     })
                     stream.on('end', () => {
                       const bf = Buffer.concat(chunks as any)
@@ -1090,7 +1090,7 @@ export async function verifyDigest (
             const chunks: Buffer[] = []
             const bname = name.substring(0, name.length - 5)
             stream.on('data', (chunk) => {
-              chunks.push(chunk)
+              chunks.push(chunk as Buffer)
             })
             stream.on('end', () => {
               try {
@@ -1331,7 +1331,7 @@ export async function verifyDocsFromSnapshot (
               const chunks: Buffer[] = []
               const bname = name.substring(0, name.length - 5)
               stream.on('data', (chunk) => {
-                chunks.push(chunk)
+                chunks.push(chunk as Buffer)
               })
               stream.on('end', () => {
                 const bf = Buffer.concat(chunks as any)

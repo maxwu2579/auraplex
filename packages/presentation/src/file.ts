@@ -127,7 +127,7 @@ export async function uploadFile (
     }
   }
 
-  const metadata = options?.omitMetadata === true ? {} : (await getFileMetadata(file, uuid)) ?? {}
+  const metadata = options?.omitMetadata === true ? {} : ((await getFileMetadata(file, uuid)) ?? {})
 
   return { uuid, metadata }
 }

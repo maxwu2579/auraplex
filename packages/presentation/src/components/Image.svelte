@@ -30,7 +30,6 @@
 
   const dispatch = createEventDispatcher()
 
-
   let loaded = false
 
   function handleLoad (): void {
@@ -38,7 +37,10 @@
     dispatch('load')
   }
 
-  $: if (blob) { loaded = false; dispatch('loadstart') }
+  $: if (blob) {
+    loaded = false
+    dispatch('loadstart')
+  }
 </script>
 
 <div class="container relative w-full h-full">

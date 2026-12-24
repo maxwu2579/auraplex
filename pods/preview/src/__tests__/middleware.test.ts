@@ -157,7 +157,11 @@ describe('withBlob', () => {
     it('allows a member of the workspace', async () => {
       getUserWorkspacesMock.mockResolvedValue([{ uuid: workspaceB }])
       const next = jest.fn()
-      withBlob(makeRequest(workspaceB, 'blob', makeToken({ workspace: undefined, account: 'member-1' as AccountUuid })), {} as unknown as Response, next)
+      withBlob(
+        makeRequest(workspaceB, 'blob', makeToken({ workspace: undefined, account: 'member-1' as AccountUuid })),
+        {} as unknown as Response,
+        next
+      )
       await flush()
       expect(next).toHaveBeenCalledWith(undefined)
     })
@@ -165,7 +169,11 @@ describe('withBlob', () => {
     it('rejects an account that is not a member', async () => {
       getUserWorkspacesMock.mockResolvedValue([{ uuid: workspaceA }])
       const next = jest.fn()
-      withBlob(makeRequest(workspaceB, 'blob', makeToken({ workspace: undefined, account: 'member-2' as AccountUuid })), {} as unknown as Response, next)
+      withBlob(
+        makeRequest(workspaceB, 'blob', makeToken({ workspace: undefined, account: 'member-2' as AccountUuid })),
+        {} as unknown as Response,
+        next
+      )
       await flush()
       expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 401 }))
     })

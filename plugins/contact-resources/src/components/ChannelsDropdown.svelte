@@ -152,7 +152,9 @@
     updateMenu(displayItems, channelProviders)
   }
 
-  $: visibleProviders = $channelProviders.filter((provider) => provider._id !== contact.channelProvider.Whatsapp || $departmentModuleLevel('whatsapp') !== 'none')
+  $: visibleProviders = $channelProviders.filter(
+    (provider) => provider._id !== contact.channelProvider.Whatsapp || $departmentModuleLevel('whatsapp') !== 'none'
+  )
   $: if (value) update(value, $contextByDocStore, $inboxNotificationsByContextStore, visibleProviders)
 
   let displayItems: Item[] = []

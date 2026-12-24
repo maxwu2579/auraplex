@@ -13,7 +13,10 @@ import { keyMatches } from './tv'
 import { visitorPage } from './visitorPage'
 
 export type VisitPhoto = Pick<OrderPhoto, '_id' | 'stage' | 'createdOn' | 'thumb'>
-export interface VisitData { order: Order, photos: VisitPhoto[] }
+export interface VisitData {
+  order: Order
+  photos: VisitPhoto[]
+}
 export interface VisitSource {
   /** The keys of all visitor links that are on in a workspace. */
   shares: (workspace: WorkspaceUuid) => Promise<Array<Pick<OrderShare, 'order' | 'key'>>>
@@ -30,16 +33,28 @@ export function buildVisit ({ order, photos }: VisitData, now: number): Record<s
     current: done ? order.stages.length : order.current,
     stages: order.stages.map((it, index) => ({
       name: it.name,
-      state: done || index < order.current ? 'done' : index === order.current && order.state === 'active' && it.status !== 'waiting' ? 'active' : 'waiting'
+      state:
+        done || index < order.current
+          ? 'done'
+          : index === order.current && order.state === 'active' && it.status !== 'waiting'
+            ? 'active'
+            : 'waiting'
     })),
     expected: orderExpectedEnd(order, now),
-    photos: photos.map((it) => ({ id: it._id, stage: order.stages.find((stage) => stage.id === it.stage)?.name, at: it.createdOn }))
+    photos: photos.map((it) => ({
+      id: it._id,
+      stage: order.stages.find((stage) => stage.id === it.stage)?.name,
+      at: it.createdOn
+    }))
   }
 }
 
 const maxPhotos = 24
 function database (accountsUrl: string): VisitSource {
-  const read = async <T>(workspace: WorkspaceUuid, use: (client: Awaited<ReturnType<typeof createClient>>) => Promise<T>): Promise<T> => {
+  const read = async <T>(
+    workspace: WorkspaceUuid,
+    use: (client: Awaited<ReturnType<typeof createClient>>) => Promise<T>
+  ): Promise<T> => {
     const token = generateToken(systemAccountUuid, workspace, { service: 'visitor' })
     const login = await getAccountClient(accountsUrl, token, 5000).selectWorkspace('', 'internal')
     if (login === undefined) throw new Error('workspace not found')
@@ -51,15 +66,21 @@ function database (accountsUrl: string): VisitSource {
     }
   }
   return {
-    shares: async (workspace) => await read(workspace, async (client) =>
-      (await client.findAll(departments.class.OrderShare, {})).filter((it) => it.key !== '')),
-    order: async (workspace, id) => await read(workspace, async (client) => {
-      const order = (await client.findAll(departments.class.Order, { _id: id }))[0]
-      if (order === undefined) return undefined
-      const photos = await client.findAll(departments.class.OrderPhoto, { order: id, hidden: { $ne: true } },
-        { sort: { createdOn: SortingOrder.Descending }, limit: maxPhotos })
-      return { order, photos }
-    })
+    shares: async (workspace) =>
+      await read(workspace, async (client) =>
+        (await client.findAll(departments.class.OrderShare, {})).filter((it) => it.key !== '')
+      ),
+    order: async (workspace, id) =>
+      await read(workspace, async (client) => {
+        const order = (await client.findAll(departments.class.Order, { _id: id }))[0]
+        if (order === undefined) return undefined
+        const photos = await client.findAll(
+          departments.class.OrderPhoto,
+          { order: id, hidden: { $ne: true } },
+          { sort: { createdOn: SortingOrder.Descending }, limit: maxPhotos }
+        )
+        return { order, photos }
+      })
   }
 }
 
@@ -82,7 +103,10 @@ function cached<T> (limit: number, load: (key: string) => Promise<T>): (key: str
 }
 
 export function registerVisitor (
-  app: Express, accountsUrl: string, source: VisitSource = database(accountsUrl), onError: (err: any) => void = () => {}
+  app: Express,
+  accountsUrl: string,
+  source: VisitSource = database(accountsUrl),
+  onError: (err: any) => void = () => {}
 ): void {
   const shares = cached(200, async (workspace) => await source.shares(workspace as WorkspaceUuid))
   const orders = cached(50, async (id) => {
@@ -93,7 +117,9 @@ export function registerVisitor (
   const visit = async (req: Request): Promise<VisitData | undefined> => {
     const workspace = req.headers['x-visit-workspace']
     const key = req.headers['x-visit-key']
-    if (typeof workspace !== 'string' || !uuid.test(workspace) || typeof key !== 'string' || !keyPattern.test(key)) return undefined
+    if (typeof workspace !== 'string' || !uuid.test(workspace) || typeof key !== 'string' || !keyPattern.test(key)) {
+      return undefined
+    }
     const share = (await shares(workspace)).find((it) => keyMatches(it.key, key))
     if (share === undefined) return undefined
     const data = await orders(workspace + '/' + share.order)
@@ -102,8 +128,10 @@ export function registerVisitor (
 
   app.get('/visit', (_req: Request, res: Response) => {
     const nonce = randomBytes(16).toString('base64')
-    res.setHeader('Content-Security-Policy',
-      `default-src 'none'; img-src 'self' data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`)
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'none'; img-src 'self' data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+    )
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     res.setHeader('Cache-Control', 'no-store')
@@ -124,7 +152,9 @@ export function registerVisitor (
       })
     })
   }
-  answer('/visit-api/order', (data, _req, res) => { res.json(buildVisit(data, Date.now())) })
+  answer('/visit-api/order', (data, _req, res) => {
+    res.json(buildVisit(data, Date.now()))
+  })
   answer('/visit-api/photo', (data, req, res) => {
     const photo = data.photos.find((it) => it._id === req.headers['x-visit-photo'])
     if (photo === undefined) res.sendStatus(404)

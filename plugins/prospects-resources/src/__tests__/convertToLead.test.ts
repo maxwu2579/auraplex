@@ -1,5 +1,6 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 // SPDX-License-Identifier: EPL-2.0
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import contact from '@hcengineering/contact'
 import core, { type AccountUuid, type Ref, type TxOperations } from '@hcengineering/core'
 import lead from '@hcengineering/lead'
@@ -46,8 +47,12 @@ function fixture (company: string, options: { organization?: boolean, converted?
   const findOne = jest.fn(async (cls: string) => {
     if (cls === prospects.class.Prospect) return prospect
     if (cls === contact.mixin.Employee) return { _id: 'employee-owner' }
-    if (cls === lead.class.Funnel && options.funnel !== false) { return { _id: 'active-funnel', type: lead.template.DefaultFunnel } }
-    if (cls === task.class.ProjectType) { return { _id: lead.template.DefaultFunnel, tasks: ['kind'], targetClass: 'funnel-type-mixin' } }
+    if (cls === lead.class.Funnel && options.funnel !== false) {
+      return { _id: 'active-funnel', type: lead.template.DefaultFunnel }
+    }
+    if (cls === task.class.ProjectType) {
+      return { _id: lead.template.DefaultFunnel, tasks: ['kind'], targetClass: 'funnel-type-mixin' }
+    }
     if (cls === task.class.TaskType) return { _id: 'kind', statuses: ['new-status'] }
     if (cls === core.class.Sequence) return { _id: 'counter', sequence: 41 }
   })
@@ -137,8 +142,11 @@ test('uses the person as customer when the card has no company', async () => {
   const { client, ops, rawClient } = fixture('')
   await convertToLead(client, id, actor)
   expect(ops.createDoc.mock.calls.some(([cls]) => cls === lead.class.Funnel)).toBe(false)
-  expect(rawClient.findOne).toHaveBeenCalledWith(lead.class.Lead, { space: 'active-funnel', status: 'new-status' },
-    { sort: { rank: -1 } })
+  expect(rawClient.findOne).toHaveBeenCalledWith(
+    lead.class.Lead,
+    { space: 'active-funnel', status: 'new-status' },
+    { sort: { rank: -1 } }
+  )
   const personId = ops.createDoc.mock.calls.find(([cls]) => cls === contact.class.Person)?.[3]
   expect(ops.createDoc).not.toHaveBeenCalledWith(
     contact.class.Organization,
@@ -213,7 +221,12 @@ test('a stalled read times out and cannot start writes after it returns', async 
   try {
     const { client, rawClient, ops, prospect } = fixture('')
     let finishRead!: (value: typeof prospect) => void
-    rawClient.findOne.mockImplementationOnce(async () => await new Promise<typeof prospect>((resolve) => { finishRead = resolve }))
+    rawClient.findOne.mockImplementationOnce(
+      async () =>
+        await new Promise<typeof prospect>((resolve) => {
+          finishRead = resolve
+        })
+    )
     const result = expect(convertToLead(client, id, actor)).rejects.toBeInstanceOf(LeadConversionTimeout)
     await jest.advanceTimersByTimeAsync(20_000)
     await result

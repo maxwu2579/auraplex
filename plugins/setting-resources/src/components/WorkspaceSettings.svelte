@@ -52,13 +52,23 @@
     })
   }
 
-  $: categories = availableCategories.filter((item) =>
-    (hasAccountRole(account, item.role) || (item.name === 'owners' && departmentAdmin)) &&
-    !isDisabled(item.feature ?? '') && (admin || !(item.adminOnly ?? false)))
+  $: categories = availableCategories.filter(
+    (item) =>
+      (hasAccountRole(account, item.role) || (item.name === 'owners' && departmentAdmin)) &&
+      !isDisabled(item.feature ?? '') &&
+      (admin || !(item.adminOnly ?? false))
+  )
   // Auraplex: group the visible workspace settings without changing model metadata.
   const companyCategories = new Set(['owners', 'departments', 'guestPermissions', 'allSpaces', 'invites'])
   const systemCategories = new Set([
-    'general', 'configuration', 'integrations', 'mailboxes', 'office', 'message-templates', 'export', 'backup'
+    'general',
+    'configuration',
+    'integrations',
+    'mailboxes',
+    'office',
+    'message-templates',
+    'export',
+    'backup'
   ])
 
   function navigationGroup (name: string): 'company' | 'system' | 'advanced' {
@@ -129,7 +139,10 @@
             }}
           />
           {#if category.name === categoryId && category.extraComponents?.navigation}
-            <Component is={category.extraComponents?.navigation} props={{ kind: 'navigation', categoryName: categoryId }} />
+            <Component
+              is={category.extraComponents?.navigation}
+              props={{ kind: 'navigation', categoryName: categoryId }}
+            />
           {/if}
         {/each}
       </div>
@@ -143,5 +156,9 @@
 
 <style>
   /* Auraplex: line the group title up with the item icons below it. */
-  .workspace-settings-group h2 { padding-block: var(--theme-work-gap, 0.5rem); padding-inline: 1.375rem 0.75rem; margin: 0; }
+  .workspace-settings-group h2 {
+    padding-block: var(--theme-work-gap, 0.5rem);
+    padding-inline: 1.375rem 0.75rem;
+    margin: 0;
+  }
 </style>

@@ -9,7 +9,7 @@ const MERGE_MS = 30 * 60 * 1000
 function titleOf (doc: Doc): string {
   const it = doc as unknown as Record<string, unknown>
   for (const key of ['identifier', 'title', 'name', 'number', 'code']) {
-    if (typeof it[key] === 'string' && it[key] !== '') return it[key] as string
+    if (typeof it[key] === 'string' && it[key] !== '') return it[key]
   }
   return ''
 }

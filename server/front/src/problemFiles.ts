@@ -33,7 +33,10 @@ function associatedData (workspace: string, file: string): Buffer {
 }
 
 export function encryptProblemFile (
-  input: AsyncIterable<Buffer> | Buffer, workspace: string, file: string, serverSecret = secret()
+  input: AsyncIterable<Buffer> | Buffer,
+  workspace: string,
+  file: string,
+  serverSecret = secret()
 ): Readable {
   const nonce = randomBytes(nonceSize)
   const cipher = createCipheriv('aes-256-gcm', key(serverSecret), nonce)
@@ -61,13 +64,20 @@ async function header (stream: AsyncIterable<Buffer>, length: number): Promise<B
 }
 
 export async function decryptProblemFile (
-  storage: StorageAdapter, ctx: MeasureContext, workspace: WorkspaceIds, file: Blob, output: string, serverSecret = secret()
+  storage: StorageAdapter,
+  ctx: MeasureContext,
+  workspace: WorkspaceIds,
+  file: Blob,
+  output: string,
+  serverSecret = secret()
 ): Promise<void> {
   const size = file.size - problemFileOverhead
   if (file.contentType !== problemFileType || size < 0) throw new Error('Invalid protected problem file')
   const [nonce, tag] = await Promise.all([
     storage.partial(ctx, workspace, file._id, 0, nonceSize).then(async (stream) => await header(stream, nonceSize)),
-    storage.partial(ctx, workspace, file._id, file.size - tagSize, tagSize).then(async (stream) => await header(stream, tagSize))
+    storage
+      .partial(ctx, workspace, file._id, file.size - tagSize, tagSize)
+      .then(async (stream) => await header(stream, tagSize))
   ])
   const decipher = createDecipheriv('aes-256-gcm', key(serverSecret), nonce)
   decipher.setAAD(associatedData(workspace.uuid, file._id))
@@ -77,7 +87,12 @@ export async function decryptProblemFile (
 }
 
 export async function downloadProblemFile (
-  storage: StorageAdapter, ctx: MeasureContext, workspace: WorkspaceIds, file: Blob, req: Request, res: Response
+  storage: StorageAdapter,
+  ctx: MeasureContext,
+  workspace: WorkspaceIds,
+  file: Blob,
+  req: Request,
+  res: Response
 ): Promise<void> {
   if (file.contentType !== problemFileType || file.size < problemFileOverhead) {
     res.status(404).end()

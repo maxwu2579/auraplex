@@ -3,5 +3,6 @@ module.exports = {
   testEnvironment: 'node',
   testMatch: ['**/?(*.)+(spec|test).[jt]s?(x)'],
   roots: ['./src'],
-  coverageReporters: ['text-summary', 'html', 'lcov']
+  coverageReporters: ['text-summary', 'html', 'lcov'],
+  ...require('@hcengineering/platform-rig/profiles/node/jest-esm.js')
 }

@@ -14,7 +14,10 @@ export interface PrivateRecording extends MeetingRecording {
 export class RecordingStore {
   private readonly s3: S3Service
 
-  constructor (readonly config: S3Config, readonly bucket: string) {
+  constructor (
+    readonly config: S3Config,
+    readonly bucket: string
+  ) {
     this.s3 = new S3Service({ ...config, forcePathStyle: true, allowPresign: 'false' })
   }
 
@@ -22,7 +25,10 @@ export class RecordingStore {
     try {
       const response = await this.s3.client.getObject({ Bucket: this.bucket, Key: key })
       if (response.Body === undefined) return undefined
-      return { stream: Readable.fromWeb(response.Body.transformToWebStream() as ReadableStream<Uint8Array>), size: response.ContentLength }
+      return {
+        stream: Readable.fromWeb(response.Body.transformToWebStream() as ReadableStream<Uint8Array>),
+        size: response.ContentLength
+      }
     } catch (err: any) {
       if (err?.$metadata?.httpStatusCode === 404) return undefined
       throw err
@@ -32,11 +38,18 @@ export class RecordingStore {
   async save (workspace: WorkspaceUuid, meeting: Ref<MeetingMinutes>, recording: PrivateRecording): Promise<void> {
     const key = recordingKey(workspace, meeting, recording.id)
     await this.s3.client.putObject({
-      Bucket: this.bucket, Key: key + '.json', Body: JSON.stringify(recording), ContentType: 'application/json'
+      Bucket: this.bucket,
+      Key: key + '.json',
+      Body: JSON.stringify(recording),
+      ContentType: 'application/json'
     })
   }
 
-  async details (workspace: WorkspaceUuid, meeting: Ref<MeetingMinutes>, id: string): Promise<PrivateRecording | undefined> {
+  async details (
+    workspace: WorkspaceUuid,
+    meeting: Ref<MeetingMinutes>,
+    id: string
+  ): Promise<PrivateRecording | undefined> {
     const stored = await this.get(recordingKey(workspace, meeting, id) + '.json')
     if (stored === undefined) return undefined
     let body = ''
@@ -53,12 +66,18 @@ export class RecordingStore {
     const rows: MeetingRecording[] = []
     let cursor: string | undefined
     do {
-      const page = await this.s3.client.listObjectsV2({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: cursor })
+      const page = await this.s3.client.listObjectsV2({
+        Bucket: this.bucket,
+        Prefix: prefix,
+        ContinuationToken: cursor
+      })
       for (const item of page.Contents ?? []) {
         const id = item.Key?.slice(prefix.length)
         if (id === undefined || !/^[0-9a-f-]{36}\.json$/.test(id)) continue
         const recording = await this.details(workspace, meeting, id.slice(0, -5))
-        if (recording?.complete === true) rows.push({ id: recording.id, name: recording.name, startedOn: recording.startedOn })
+        if (recording?.complete === true) {
+          rows.push({ id: recording.id, name: recording.name, startedOn: recording.startedOn })
+        }
       }
       cursor = page.NextContinuationToken
     } while (cursor !== undefined)
@@ -67,14 +86,17 @@ export class RecordingStore {
 
   async markAttendance (workspace: WorkspaceUuid, meeting: Ref<MeetingMinutes>, account: string): Promise<void> {
     await this.s3.client.putObject({
-      Bucket: this.bucket, Key: recordingKey(workspace, meeting, 'attendee-' + account), Body: '1'
+      Bucket: this.bucket,
+      Key: recordingKey(workspace, meeting, 'attendee-' + account),
+      Body: '1'
     })
   }
 
   async wasPresent (workspace: WorkspaceUuid, meeting: Ref<MeetingMinutes>, account: string): Promise<boolean> {
     try {
       await this.s3.client.headObject({
-        Bucket: this.bucket, Key: recordingKey(workspace, meeting, 'attendee-' + account)
+        Bucket: this.bucket,
+        Key: recordingKey(workspace, meeting, 'attendee-' + account)
       })
       return true
     } catch (err: any) {
@@ -83,7 +105,11 @@ export class RecordingStore {
     }
   }
 
-  async open (workspace: WorkspaceUuid, meeting: Ref<MeetingMinutes>, id: string): Promise<{ stream: Readable, size?: number } | undefined> {
+  async open (
+    workspace: WorkspaceUuid,
+    meeting: Ref<MeetingMinutes>,
+    id: string
+  ): Promise<{ stream: Readable, size?: number } | undefined> {
     return await this.get(recordingKey(workspace, meeting, id) + '.mp4')
   }
 }

@@ -143,8 +143,9 @@ test('an existing application card requires a successful read with the user toke
   })
   const context: any = { wsIds: { uuid: 'workspace' }, clientFactory: async () => client }
   const token: any = { account: 'employee', workspace: 'workspace', extra: {} }
-  await expect(checkCollaborationAccess(token, 'fake', context, 'workspace|class|doc|body', 'http://account.test'))
-    .resolves.toEqual({ read: false, write: false })
+  await expect(
+    checkCollaborationAccess(token, 'fake', context, 'workspace|class|doc|body', 'http://account.test')
+  ).resolves.toEqual({ read: false, write: false })
   expect(connect).toHaveBeenCalledWith('fake')
   expect(caller.close).toHaveBeenCalledTimes(1)
 })

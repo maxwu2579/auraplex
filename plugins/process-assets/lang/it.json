@@ -1,5 +1,17 @@
 {
   "string": {
+    "DepartmentApplications": "Department applications",
+    "DepartmentApplicationsStatus": "Status",
+    "DepartmentApplicationsAll": "All statuses",
+    "DepartmentApplicationsActive": "In progress",
+    "DepartmentApplicationsDone": "Completed",
+    "DepartmentApplicationsCancelled": "Withdrawn or cancelled",
+    "DepartmentApplicationsEmpty": "No applications match this filter.",
+    "DepartmentApplicationsWizard": "Which department approves (optional)",
+    "DepartmentApplicationsWizardHint": "The chosen department's admin approves (whoever applies), and its admins and supervisors see all such requests. If none is chosen, the applicant's own department admin approves.",
+    "Applications": "Applications",
+    "InitiatorDepartmentSupervisor": "Initiator's department supervisor",
+    "InitiatorDepartmentAdmin": "Initiator's department admin",
     "OwnerApprovalOverride": "Handle as workspace owner",
     "Method": "Metodo",
     "Execution": "Esecuzione",

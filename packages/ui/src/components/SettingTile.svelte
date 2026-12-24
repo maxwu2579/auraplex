@@ -62,7 +62,12 @@
     border-radius: 0.75rem;
     overflow: hidden;
   }
-  .head { display: flex; align-items: center; gap: 1rem; padding: 1rem; }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+  }
   .glyph {
     display: grid;
     place-items: center;
@@ -73,8 +78,17 @@
     color: #fff;
     font-size: 1.15rem;
   }
-  .title { color: var(--theme-caption-color); font-size: 1rem; font-weight: 600; }
-  .text { flex-grow: 1; margin: 0 1.5rem 0.75rem; color: var(--theme-content-color); line-height: 1.5; }
+  .title {
+    color: var(--theme-caption-color);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .text {
+    flex-grow: 1;
+    margin: 0 1.5rem 0.75rem;
+    color: var(--theme-content-color);
+    line-height: 1.5;
+  }
   .foot {
     display: flex;
     justify-content: flex-end;
@@ -92,7 +106,9 @@
     font-weight: 500;
     cursor: pointer;
   }
-  .configure:hover { background: var(--theme-accent-hover, var(--theme-accent)); }
+  .configure:hover {
+    background: var(--theme-accent-hover, var(--theme-accent));
+  }
   /* Below the platform popups (z-index 10000+) so their dropdowns still open over it. */
   .backdrop {
     position: fixed;
@@ -129,5 +145,8 @@
     line-height: 1;
     cursor: pointer;
   }
-  .window-body { overflow: auto; padding: 0.5rem 0.75rem 1rem; }
+  .window-body {
+    overflow: auto;
+    padding: 0.5rem 0.75rem 1rem;
+  }
 </style>

@@ -105,7 +105,11 @@
       const snapshot: CalculationProduct[] = chosen.map((p) => {
         const raw = (counts[p._id] ?? '1').trim()
         if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
-          throw new Error(($chinese ? `产品 ${p.name} 的台数必须是大于 0 的整数。` : `Units for ${p.name} must be a whole number above 0.`))
+          throw new Error(
+            $chinese
+              ? `产品 ${p.name} 的台数必须是大于 0 的整数。`
+              : `Units for ${p.name} must be a whole number above 0.`
+          )
         }
         return {
           id: p._id,
@@ -157,7 +161,9 @@
 <div class="page">
   <h1><Label label={materials.string.PageShortages} /></h1>
   <p><Label label={materials.string.PageSearchProductsHint} /></p>
-  {#if !ready}<p><Label label={materials.string.PageLoadingProducts} /></p>{:else if products.length === 0}<p><Label label={materials.string.PageNoBomProducts} /></p>{/if}
+  {#if !ready}<p><Label label={materials.string.PageLoadingProducts} /></p>{:else if products.length === 0}<p>
+      <Label label={materials.string.PageNoBomProducts} />
+    </p>{/if}
   <div class="picker">
     <input
       class="search"
@@ -192,7 +198,7 @@
         <div class="chosen-row">
           <span class="chosen-name" title={p.name}>{p.name}</span>
           <span><Label label={materials.string.PageQuantity} /></span><input
-            aria-label={($chinese ? `${p.name} 台数` : `${p.name} units`)}
+            aria-label={$chinese ? `${p.name} 台数` : `${p.name} units`}
             inputmode="numeric"
             value={counts[p._id] ?? '1'}
             on:input={(e) => {
@@ -213,16 +219,24 @@
     <button disabled={!ready || selected.length === 0} on:click={calculate}
       >{results === undefined ? $t('计算') : $t('重新计算')}</button
     >
-    <button disabled={results === undefined || stale} on:click={() => (issuing = true)}><Label label={materials.string.PageIssue} /></button>
+    <button disabled={results === undefined || stale} on:click={() => (issuing = true)}
+      ><Label label={materials.string.PageIssue} /></button
+    >
     <button disabled={results === undefined || stale || exportProducts.length === 0} on:click={download}
       >{calculatedProducts.length > 1 && results !== undefined && !stale
-        ? ($chinese ? `导出选中的 ${exportProducts.length} 个产品` : `Export ${exportProducts.length} selected products`)
+        ? $chinese
+          ? `导出选中的 ${exportProducts.length} 个产品`
+          : `Export ${exportProducts.length} selected products`
         : $t('导出 Excel')}</button
     >
     <label
-      >{$t('状态筛选')} <select bind:value={filter}
-        ><option value="all"><Label label={materials.string.PageAll} /></option><option value="shortage"><Label label={materials.string.PageShortage} /></option><option value="problem"><Label label={materials.string.PageProblem} /></option
-        ><option value="enough"><Label label={materials.string.PageEnough} /></option></select
+      >{$t('状态筛选')}
+      <select bind:value={filter}
+        ><option value="all"><Label label={materials.string.PageAll} /></option><option value="shortage"
+          ><Label label={materials.string.PageShortage} /></option
+        ><option value="problem"><Label label={materials.string.PageProblem} /></option><option value="enough"
+          ><Label label={materials.string.PageEnough} /></option
+        ></select
       ></label
     >
   </div>
@@ -243,7 +257,9 @@
     </div>
   {/if}
   {#if error !== ''}<p role="alert" class="error">{error}</p>{/if}
-  {#if stale}<p role="status" class="error">{$t('产品、BOM、库存或选择已改变，请点击“重新计算”后查看和导出最新结果。')}</p>{/if}
+  {#if stale}<p role="status" class="error">
+      {$t('产品、BOM、库存或选择已改变，请点击“重新计算”后查看和导出最新结果。')}
+    </p>{/if}
   {#if results !== undefined && !stale}
     <p>
       缺料 {results.filter((r) => r.status === 'shortage').length} 项 · 有问题 {results.filter(
@@ -254,8 +270,14 @@
       <table>
         <thead
           ><tr
-            ><th><Label label={materials.string.PageStatus} /></th><th><Label label={materials.string.PageCode} /></th><th><Label label={materials.string.PageName} /></th><th><Label label={materials.string.PageRequired} /></th><th><Label label={materials.string.PageStock} /></th><th><Label label={materials.string.PageMissing} /></th><th><Label label={materials.string.PageLocation} /></th
-            ><th><Label label={materials.string.PageUsedBy} /></th><th><Label label={materials.string.PageIssueColumn} /></th><th><Label label={materials.string.PagePhotos} /></th></tr
+            ><th><Label label={materials.string.PageStatus} /></th><th><Label label={materials.string.PageCode} /></th
+            ><th><Label label={materials.string.PageName} /></th><th><Label label={materials.string.PageRequired} /></th
+            ><th><Label label={materials.string.PageStock} /></th><th><Label label={materials.string.PageMissing} /></th
+            ><th><Label label={materials.string.PageLocation} /></th><th
+              ><Label label={materials.string.PageUsedBy} /></th
+            ><th><Label label={materials.string.PageIssueColumn} /></th><th
+              ><Label label={materials.string.PagePhotos} /></th
+            ></tr
           ></thead
         ><tbody>
           {#each visible as row, index (`${row.code}-${index}`)}<tr
@@ -265,7 +287,8 @@
             >
               <td>{label[row.status]}</td><td>{row.code !== '' ? row.code : '—'}</td><td
                 >{row.name !== '' ? row.name : '—'}</td
-              ><td>{row.required ?? $t('未知')}</td><td>{row.assumedZero ? $t('未知（按 0 估算）') : (row.stock ?? $t('未知'))}</td
+              ><td>{row.required ?? $t('未知')}</td><td
+                >{row.assumedZero ? $t('未知（按 0 估算）') : (row.stock ?? $t('未知'))}</td
               ><td>{row.shortage ?? $t('未知')}</td>
               <td
                 >{[row.rack, row.level].filter(Boolean).join(' / ') !== ''
@@ -273,14 +296,16 @@
                   : '—'}</td
               ><td
                 >{#each row.uses as use}<div>
-                    {use.product} × {use.count} / {use.section !== '' ? use.section : $t('未指定装配段')}：{use.required ??
-                      $t('未知')}
+                    {use.product} × {use.count} / {use.section !== ''
+                      ? use.section
+                      : $t('未指定装配段')}：{use.required ?? $t('未知')}
                   </div>{/each}</td
               ><td>{row.issues.join('；')}</td>
               <td
                 >{#if byCode.get(normalizeCode(row.code)) !== undefined}<button
                     class="view"
-                    on:click={() => (photoTarget = byCode.get(normalizeCode(row.code)))}><Label label={materials.string.PageView} /></button
+                    on:click={() => (photoTarget = byCode.get(normalizeCode(row.code)))}
+                    ><Label label={materials.string.PageView} /></button
                   >{:else}—{/if}</td
               >
             </tr>{:else}<tr><td colspan="10"><Label label={materials.string.PageNoResults} /></td></tr>{/each}

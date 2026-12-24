@@ -13,14 +13,7 @@ import type { Issue } from '@hcengineering/tracker'
  *   "title rendered inside the bar" look.
  */
 export type BarLabelSlot =
-  | 'none'
-  | 'title'
-  | 'identifier'
-  | 'assignee'
-  | 'priority'
-  | 'status'
-  | 'estimation'
-  | 'progress'
+  'none' | 'title' | 'identifier' | 'assignee' | 'priority' | 'status' | 'estimation' | 'progress'
 
 /**
  * Pure resolver: returns the string to render in a given bar label slot

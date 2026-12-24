@@ -1,5 +1,15 @@
 // Copyright © 2026 Auraplex. Licensed under EPL-2.0.
-import core, { AccountRole, SocialIdType, TxOperations, systemAccountUuid, type Client, type Ref, type WorkspaceUuid, type IntegrationKind, type PersonId } from '@hcengineering/core'
+import core, {
+  AccountRole,
+  SocialIdType,
+  TxOperations,
+  systemAccountUuid,
+  type Client,
+  type Ref,
+  type WorkspaceUuid,
+  type IntegrationKind,
+  type PersonId
+} from '@hcengineering/core'
 import contact from '@hcengineering/contact'
 import { setMetadata } from '@hcengineering/platform'
 import prospects, { type ProspectMailCursor } from '@hcengineering/prospects'
@@ -56,8 +66,10 @@ async function workspaceClient (workspace: WorkspaceUuid): Promise<TxOperations>
 async function workspaceSettings (workspace: WorkspaceUuid): Promise<typeof config> {
   const token = generateToken(systemAccountUuid, workspace, { service: 'prospect-mail' })
   const value = await getClient(config.accountsUrl, token).getIntegrationSecret({
-    workspaceUuid: workspace, socialId: '0' as PersonId,
-    kind: 'auraplex-service-settings' as IntegrationKind, key: 'mail-settings'
+    workspaceUuid: workspace,
+    socialId: '0' as PersonId,
+    kind: 'auraplex-service-settings' as IntegrationKind,
+    key: 'mail-settings'
   })
   if (value == null) return config
   const settings = JSON.parse(value.secret)
@@ -65,14 +77,25 @@ async function workspaceSettings (workspace: WorkspaceUuid): Promise<typeof conf
     ...config,
     address: settings.mailAddress ?? config.address,
     password: settings.mailPassword ?? config.password,
-    smtp: { ...config.smtp, host: settings.mailSmtpHost ?? config.smtp.host, port: settings.mailSmtpPort ?? config.smtp.port },
-    imap: { ...config.imap, host: settings.mailImapHost ?? config.imap.host, port: settings.mailImapPort ?? config.imap.port }
+    smtp: {
+      ...config.smtp,
+      host: settings.mailSmtpHost ?? config.smtp.host,
+      port: settings.mailSmtpPort ?? config.smtp.port
+    },
+    imap: {
+      ...config.imap,
+      host: settings.mailImapHost ?? config.imap.host,
+      port: settings.mailImapPort ?? config.imap.port
+    }
   }
 }
 
 function smtp (value: typeof config): ReturnType<typeof nodemailer.createTransport> {
   return nodemailer.createTransport({
-    host: value.smtp.host, port: value.smtp.port, secure: value.smtp.secure, ignoreTLS: !value.smtp.secure,
+    host: value.smtp.host,
+    port: value.smtp.port,
+    secure: value.smtp.secure,
+    ignoreTLS: !value.smtp.secure,
     auth: value.address === undefined ? undefined : { user: value.address, pass: value.password ?? '' }
   })
 }
@@ -81,24 +104,33 @@ function taskAccount (workspace: WorkspaceUuid): ReturnType<typeof getClient> {
   return getClient(config.accountsUrl, generateToken(systemAccountUuid, workspace, { service: 'prospect-mail' }))
 }
 
-const mailConfigured = (value: typeof config): boolean => Boolean(value.address && value.password)
+const mailConfigured = (value: typeof config): boolean => (value.address ?? '') !== '' && (value.password ?? '') !== ''
 
 function taskSender (client: TxOperations, active: typeof config): SendTaskMail | undefined {
   const address = active.address
-  if (!address || !active.password) return undefined
+  if (address === undefined || address === '' || (active.password ?? '') === '') return undefined
   const transport = nodemailer.createTransport({
-    host: active.smtp.host, port: active.smtp.port, secure: active.smtp.secure,
+    host: active.smtp.host,
+    port: active.smtp.port,
+    secure: active.smtp.secure,
     auth: { user: address, pass: active.password },
-    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 25_000
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 25_000
   })
   return async (user, subject, text, html) => {
     const person = await client.findOne(contact.class.Person, { personUuid: user })
     if (person === undefined) throw new Error('No recipient person')
     const ids = await client.findAll(contact.class.SocialIdentity, {
-      attachedTo: person._id, type: SocialIdType.EMAIL, verifiedOn: { $gt: 0 }, isDeleted: { $ne: true }
+      attachedTo: person._id,
+      type: SocialIdType.EMAIL,
+      verifiedOn: { $gt: 0 },
+      isDeleted: { $ne: true }
     })
     const email = ids[0]?.value
-    if (email === undefined || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(email)) throw new Error('No verified recipient email')
+    if (email === undefined || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(email)) {
+      throw new Error('No verified recipient email')
+    }
     await transport.sendMail({ from: address, to: email, subject, text, html })
   }
 }
@@ -110,7 +142,12 @@ function workbenchLink (workspaceUrl: string): string {
 let lastDigestRun: string | undefined
 
 /** Automation rules: overdue-stage rules on working days, and emails rules asked for at any time. */
-async function ruleJobs (workspace: WorkspaceUuid, records: ScheduledRecords, now: number, workday: boolean): Promise<void> {
+async function ruleJobs (
+  workspace: WorkspaceUuid,
+  records: ScheduledRecords,
+  now: number,
+  workday: boolean
+): Promise<void> {
   const client = await workspaceClient(workspace)
   if (workday) await runOverdueRules(client, records, now)
   await runApplicationRules(client, records, now)
@@ -125,9 +162,19 @@ async function problemMailJobs (workspace: WorkspaceUuid, records: ScheduledReco
   const [client, info] = await Promise.all([workspaceClient(workspace), account.getWorkspaceInfo()])
   const send = taskSender(client, active)
   if (send === undefined) return
-  await sendProblemMail(client, records, send, async () =>
-    (await account.getWorkspaceMembers()).filter((member) => member.role === AccountRole.Owner).map((member) => member.person),
-  info.url, config.taskFrontUrl, now, recordTaskFailure)
+  await sendProblemMail(
+    client,
+    records,
+    send,
+    async () =>
+      (await account.getWorkspaceMembers())
+        .filter((member) => member.role === AccountRole.Owner)
+        .map((member) => member.person),
+    info.url,
+    config.taskFrontUrl,
+    now,
+    recordTaskFailure
+  )
 }
 
 async function checkScheduledTasks (now: number): Promise<void> {
@@ -144,8 +191,12 @@ async function checkScheduledTasks (now: number): Promise<void> {
   const shouldDigest = settings !== undefined && lastDigestRun !== runKey && digestIsDue(settings, day)
   const shouldRemind = workdays.includes(day.weekday)
   await Promise.all([
-    ruleJobs(workspace, records, now, shouldRemind).catch(() => { recordTaskFailure('rules') }),
-    problemMailJobs(workspace, records, now).catch(() => { recordTaskFailure('problem-mail-scan') })
+    ruleJobs(workspace, records, now, shouldRemind).catch(() => {
+      recordTaskFailure('rules')
+    }),
+    problemMailJobs(workspace, records, now).catch(() => {
+      recordTaskFailure('problem-mail-scan')
+    })
   ])
   if (!shouldRemind && !shouldDigest) return
   const [client, info, active] = await Promise.all([
@@ -161,11 +212,14 @@ async function checkScheduledTasks (now: number): Promise<void> {
   if (!shouldRemind && !includeDigest) return
   const snapshot = await taskSnapshot(client, workbenchLink(info.url), includeDigest ? day.end : now, includeDigest)
   const overdue = shouldRemind
-    ? sendOverdueReminders(client, records, snapshot, send, now, day.date, recordTaskFailure)
-        .catch(() => { recordTaskFailure('overdue-scan') })
+    ? sendOverdueReminders(client, records, snapshot, send, now, day.date, recordTaskFailure).catch(() => {
+      recordTaskFailure('overdue-scan')
+    })
     : undefined
   if (includeDigest) {
-    const users = snapshot.employees.flatMap((employee) => employee.personUuid === undefined ? [] : [employee.personUuid])
+    const users = snapshot.employees.flatMap((employee) =>
+      employee.personUuid === undefined ? [] : [employee.personUuid]
+    )
     if (await sendDailyDigest(records, send, snapshot.tasks, users, day.date, now, day.end, recordTaskFailure)) {
       lastDigestRun = runKey
     }
@@ -187,11 +241,15 @@ const taskMail: TaskMailBackend = {
   test: async (workspace, actor) => {
     try {
       const [client, active, info] = await Promise.all([
-        workspaceClient(workspace), workspaceSettings(workspace), taskAccount(workspace).getWorkspaceInfo()
+        workspaceClient(workspace),
+        workspaceSettings(workspace),
+        taskAccount(workspace).getWorkspaceInfo()
       ])
       const send = taskSender(client, active)
       if (send === undefined || config.taskFrontUrl === undefined) throw new Error('Task mail not configured')
-      const { text, html } = formatDigest([{ title: taskMailLabel('TaskMailExampleTask'), href: workbenchLink(info.url), section: 0 }])
+      const { text, html } = formatDigest([
+        { title: taskMailLabel('TaskMailExampleTask'), href: workbenchLink(info.url), section: 0 }
+      ])
       await send(actor, `Auraplex · ${taskMailLabel('TaskMailTestSubject')}`, text, html)
     } catch (err) {
       recordTaskFailure('test-mail')
@@ -207,7 +265,9 @@ async function automationFor (workspace: WorkspaceUuid): Promise<AutomatedMail> 
 const automation: AutomationBackend = {
   access: async (workspace, actor, role) => await canManageAutomation(await workspaceClient(workspace), actor, role),
   get: async (workspace) => await (await automationFor(workspace)).dashboard(),
-  action: async (workspace, actor, input) => { await (await automationFor(workspace)).action(actor, input) }
+  action: async (workspace, actor, input) => {
+    await (await automationFor(workspace)).action(actor, input)
+  }
 }
 
 async function checkAutomatedMail (now: number): Promise<void> {
@@ -216,13 +276,19 @@ async function checkAutomatedMail (now: number): Promise<void> {
   if (!workdays.includes(day.weekday) || day.time < '09:00' || day.time >= '17:00') return
   const workspace = config.workspace as WorkspaceUuid
   const active = await workspaceSettings(workspace)
-  if (!active.address || !active.password) return
+  if (active.address === undefined || active.address === '' || (active.password ?? '') === '') return
   const client = await workspaceClient(workspace)
   const account = taskAccount(workspace)
   const records = new ScheduledRecords(workspace, account)
   await new AutomatedMail(client, records).check(
-    now, new Sender(client, smtp(active), active.address), () => { recordTaskFailure('prospect-auto-smtp') },
-    async (campaign, count) => { await campaignCompletion(client, account, records, taskSender(client, active), campaign, count) }
+    now,
+    new Sender(client, smtp(active), active.address),
+    () => {
+      recordTaskFailure('prospect-auto-smtp')
+    },
+    async (campaign, count) => {
+      await campaignCompletion(client, account, records, taskSender(client, active), campaign, count)
+    }
   )
 }
 
@@ -242,7 +308,10 @@ async function pollOnce (): Promise<void> {
     const teams = await prospectDepartments(client)
     if (teams.some((team) => !team.archived && team.modules?.includes('prospects'))) return prospectLeads(teams)
     const members = await account.getWorkspaceMembers()
-    return prospectLeads(teams, members.filter((member) => member.role === AccountRole.Owner).map((member) => member.person))
+    return prospectLeads(
+      teams,
+      members.filter((member) => member.role === AccountRole.Owner).map((member) => member.person)
+    )
   })
   const imap = new ImapFlow({
     host: active.imap.host,
@@ -285,7 +354,15 @@ function schedule (delay = Math.min(config.pollMs, 60_000)): void {
         // Never log the error object itself: some libraries include credentials in it.
         const authFailed = (err as { authenticationFailed?: boolean })?.authenticationFailed === true
         lastPoll = { at: Date.now(), ok: false, error: authFailed ? '邮箱登录失败' : '收信失败' }
-        console.error(JSON.stringify({ event: 'poll-failed', authFailed, stage: pollStage, kind: (err as Error)?.name, code: (err as { code?: string })?.code }))
+        console.error(
+          JSON.stringify({
+            event: 'poll-failed',
+            authFailed,
+            stage: pollStage,
+            kind: (err as Error)?.name,
+            code: (err as { code?: string })?.code
+          })
+        )
       })
       .finally(() => {
         schedule()
@@ -316,7 +393,10 @@ createApp(
     const pdf = async (html: string): Promise<Buffer> => {
       const response = await fetch(config.printUrl + '/html', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + generateToken(systemAccountUuid, workspace, { service: 'prospect-mail' }), 'Content-Type': 'text/html' },
+        headers: {
+          Authorization: 'Bearer ' + generateToken(systemAccountUuid, workspace, { service: 'prospect-mail' }),
+          'Content-Type': 'text/html'
+        },
         body: html,
         signal: AbortSignal.timeout(60_000)
       })
@@ -327,6 +407,10 @@ createApp(
   }
 ).listen(config.port)
 schedule(5000)
-startScheduledChecks(checkAutomatedMail, () => { recordTaskFailure('prospect-auto-scan') })
-startScheduledChecks(checkScheduledTasks, () => { recordTaskFailure('scan') })
+startScheduledChecks(checkAutomatedMail, () => {
+  recordTaskFailure('prospect-auto-scan')
+})
+startScheduledChecks(checkScheduledTasks, () => {
+  recordTaskFailure('scan')
+})
 console.info(JSON.stringify({ event: 'started', configured: config.address !== undefined }))

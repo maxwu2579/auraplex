@@ -15,11 +15,16 @@
 -->
 <script lang="ts">
   import { Component as CustomerComponent, type AnyComponent } from '@hcengineering/ui'
-  import { hasResource as hasCustomerActions } from '@hcengineering/presentation'
+  import {
+    hasResource as hasCustomerActions,
+    AttributeEditor,
+    createQuery,
+    getClient,
+    hasResource
+  } from '@hcengineering/presentation'
   const customerActions = 'departments:component:CustomerActions' as AnyComponent
   import { Channel, Person, combineName, getFirstName, getLastName } from '@hcengineering/contact'
   import { Ref, getCurrentAccount, type AccountUuid } from '@hcengineering/core'
-  import { AttributeEditor, createQuery, getClient, hasResource } from '@hcengineering/presentation'
   import type { PersonRating } from '@hcengineering/rating'
   import ratingPlugin from '@hcengineering/rating'
   import setting, { IntegrationType } from '@hcengineering/setting'
@@ -191,11 +196,20 @@
   {/if}
 {/if}
 
-
 {#if hasCustomerActions(customerActions)}
-  <CustomerComponent is={customerActions} props={{ customer: object._id,
-    phone: channels?.find((item) => item.provider === contact.channelProvider.Whatsapp || item.provider === contact.channelProvider.Phone)?.value ?? '' }} />
+  <CustomerComponent
+    is={customerActions}
+    props={{
+      customer: object._id,
+      phone:
+        channels?.find(
+          (item) =>
+            item.provider === contact.channelProvider.Whatsapp || item.provider === contact.channelProvider.Phone
+        )?.value ?? ''
+    }}
+  />
 {/if}
+
 <style lang="scss">
   .name {
     font-weight: 500;

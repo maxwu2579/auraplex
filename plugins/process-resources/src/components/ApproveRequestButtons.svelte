@@ -39,7 +39,9 @@
 
       if (ownerOverride) {
         await client.domainRequest('application-owner-approval' as OperationDomain, {
-          id: todo._id, approve: !isRejection, reason: rejectionNote
+          id: todo._id,
+          approve: !isRejection,
+          reason: rejectionNote
         })
         return
       }

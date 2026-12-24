@@ -196,7 +196,7 @@
             {/if}
           {:else}
             <div class="flex-presenter not-selected" class:cursor-default={readonly}>
-              {#if icon}
+              {#if icon !== undefined}
                 <div class="icon w-4 flex-no-shrink" class:small-gap={size === 'inline' || size === 'small'}>
                   <Icon {icon} size={'small'} />
                 </div>

@@ -14,7 +14,7 @@
 //
 import type { AccountRole, Blob, Permission, Ref, Timestamp, TypedSpace } from '@hcengineering/core'
 import type { Asset, IntlString, Resource } from '@hcengineering/platform'
-import { type ComponentType } from 'svelte'
+import { type ComponentType, type SvelteComponent } from 'svelte'
 
 /**
  * Describe a browser URI location parsed to path, query and fragment.
@@ -54,7 +54,8 @@ export function areLocationsEqual (loc1: Location, loc2: Location): boolean {
   return keys1.findIndex((k) => loc1.query?.[k] !== loc2.query?.[k]) < 0
 }
 
-export type AnySvelteComponent = ComponentType
+// any: a component with required props must fit, too (Svelte 5 checks the props)
+export type AnySvelteComponent = ComponentType<SvelteComponent<any, any, any>>
 export type Component<C extends AnySvelteComponent> = Resource<C>
 export type AnyComponent = Resource<AnySvelteComponent>
 

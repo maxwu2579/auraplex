@@ -5,26 +5,44 @@ import { join } from 'path'
 import { WahaKeyRejected } from './waha'
 import type { Config } from './config'
 
+// eslint-disable-next-line no-control-regex
+const unsafeName = /[\x00-\x1f\x7f/\\]/g
+
 export class WahaMediaTooLarge extends Error {}
 
 /** Media stays on the service volume and is served only after owner authentication. */
 export class WahaMedia {
-  constructor (private readonly config: Config, private readonly request: typeof fetch = fetch) {}
+  constructor (
+    private readonly config: Config,
+    private readonly request: typeof fetch = fetch
+  ) {}
 
   private file (session: string, id: string): string {
-    const key = createHash('sha256').update(JSON.stringify([session, id])).digest('hex')
+    const key = createHash('sha256')
+      .update(JSON.stringify([session, id]))
+      .digest('hex')
     return join(this.config.inboxDirectory ?? '/var/lib/whatsapp/inbox', 'media', key)
   }
 
-  async write (session: string, id: string, bytes: Buffer, media: { mimetype?: unknown, filename?: unknown }): Promise<void> {
+  async write (
+    session: string,
+    id: string,
+    bytes: Buffer,
+    media: { mimetype?: unknown, filename?: unknown }
+  ): Promise<void> {
     const file = this.file(session, id)
     const temporary = file + '.' + randomUUID()
     const value = {
-      mime: typeof media.mimetype === 'string' && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(media.mimetype)
-        ? media.mimetype : 'application/octet-stream',
-      name: typeof media.filename === 'string' ? media.filename.replace(/[\x00-\x1f\x7f/\\]/g, '_').slice(0, 160) : 'attachment'
+      mime:
+        typeof media.mimetype === 'string' && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(media.mimetype)
+          ? media.mimetype
+          : 'application/octet-stream',
+      name: typeof media.filename === 'string' ? media.filename.replace(unsafeName, '_').slice(0, 160) : 'attachment'
     }
-    await mkdir(join(this.config.inboxDirectory ?? '/var/lib/whatsapp/inbox', 'media'), { recursive: true, mode: 0o700 })
+    await mkdir(join(this.config.inboxDirectory ?? '/var/lib/whatsapp/inbox', 'media'), {
+      recursive: true,
+      mode: 0o700
+    })
     try {
       await writeFile(temporary, bytes, { mode: 0o600 })
       await rename(temporary, file)
@@ -43,18 +61,35 @@ export class WahaMedia {
   }
 
   async save (session: string, id: string, media: unknown): Promise<boolean> {
-    if (!this.config.wahaUrl || !this.config.wahaApiKey || media == null || typeof media !== 'object') return false
+    const { wahaUrl, wahaApiKey } = this.config
+    if (wahaUrl === undefined || wahaUrl === '' || wahaApiKey === undefined || wahaApiKey === '') return false
+    if (media == null || typeof media !== 'object') return false
     const url = (media as { url?: unknown }).url
     if (typeof url !== 'string') return false
     const maxBytes = (this.config.mediaLimitMb ?? 20) * 1024 * 1024
     const file = this.file(session, id)
     try {
-      if (await stat(file).then(() => true).catch(() => false)) return true
-      const base = new URL(this.config.wahaUrl)
+      if (
+        await stat(file)
+          .then(() => true)
+          .catch(() => false)
+      ) {
+        return true
+      }
+      const base = new URL(wahaUrl)
       const target = new URL(url, base)
-      if (target.origin !== base.origin || !target.pathname.startsWith('/api/files/') || target.username || target.password) return false
+      if (
+        target.origin !== base.origin ||
+        !target.pathname.startsWith('/api/files/') ||
+        target.username !== '' ||
+        target.password !== ''
+      ) {
+        return false
+      }
       const response = await this.request(target, {
-        redirect: 'error', signal: AbortSignal.timeout(10000), headers: { 'X-Api-Key': this.config.wahaApiKey }
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000),
+        headers: { 'X-Api-Key': wahaApiKey }
       })
       if ([401, 403].includes(response.status)) throw new WahaKeyRejected()
       if (!response.ok || response.body === null) return false

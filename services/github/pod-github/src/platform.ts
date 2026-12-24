@@ -44,11 +44,7 @@ import { type StorageAdapter } from '@hcengineering/server-core'
 import { join } from 'path'
 import { createPlatformClient } from './client'
 import config from './config'
-import {
-  createGithubCredentialSafeError,
-  githubLogErrorCategory,
-  reportGithubCredentialError
-} from './logContext'
+import { createGithubCredentialSafeError, githubLogErrorCategory, reportGithubCredentialError } from './logContext'
 import { GithubWorkerWorkspaceState, getGithubWorkerState } from './workspaceUtils'
 import { registerLoaders } from './loaders'
 import { createNotification } from './notifications'
@@ -517,11 +513,7 @@ export class PlatformWorker {
         )
       }
     } catch {
-      reportGithubCredentialError(
-        ctx,
-        'failed to exchange github oauth token',
-        githubLogErrorCategory.oauthExchange
-      )
+      reportGithubCredentialError(ctx, 'failed to exchange github oauth token', githubLogErrorCategory.oauthExchange)
       await this.updateAccountAuthRecord(
         ctx,
         payload,

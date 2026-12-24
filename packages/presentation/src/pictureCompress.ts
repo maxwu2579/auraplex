@@ -17,7 +17,8 @@ const qualities = [0.8, 0.65, 0.5]
 
 /** The best version within the limit, or the smallest one when none fits. */
 export async function fitPicture (
-  limits: PictureLimits, encode: (side: number, quality: number) => Promise<Blob | null>
+  limits: PictureLimits,
+  encode: (side: number, quality: number) => Promise<Blob | null>
 ): Promise<Blob | undefined> {
   let smallest: Blob | undefined
   for (const side of limits.sides) {
@@ -48,7 +49,11 @@ function draw (source: ImageBitmap, side: number, background: boolean): HTMLCanv
 }
 
 /** Draws the picture again within the limits. JPEG has no transparency, so it gets a white background. */
-export async function shrinkBitmap (source: ImageBitmap, limits: PictureLimits, type: 'image/webp' | 'image/jpeg'): Promise<Blob | undefined> {
+export async function shrinkBitmap (
+  source: ImageBitmap,
+  limits: PictureLimits,
+  type: 'image/webp' | 'image/jpeg'
+): Promise<Blob | undefined> {
   let side = 0
   let canvas: HTMLCanvasElement | undefined
   return await fitPicture(limits, async (nextSide, quality) => {
@@ -57,7 +62,9 @@ export async function shrinkBitmap (source: ImageBitmap, limits: PictureLimits, 
       side = nextSide
     }
     const current = canvas
-    const blob = await new Promise<Blob | null>((resolve) => { current.toBlob(resolve, type, quality) })
+    const blob = await new Promise<Blob | null>((resolve) => {
+      current.toBlob(resolve, type, quality)
+    })
     // Browsers that cannot write a format silently answer with a PNG.
     return blob?.type === type ? blob : null
   })
@@ -66,11 +73,18 @@ export async function shrinkBitmap (source: ImageBitmap, limits: PictureLimits, 
 /** A smaller copy of the picture. The same file comes back when it is small already or cannot be read here. */
 export async function compressPicture (file: File, limits: PictureLimits): Promise<File> {
   // A GIF may move and an SVG has no pixels: both stay as they are.
-  if (!file.type.startsWith('image/') || ['image/gif', 'image/svg+xml'].includes(file.type) || file.size <= limits.bytes) return file
+  if (
+    !file.type.startsWith('image/') ||
+    ['image/gif', 'image/svg+xml'].includes(file.type) ||
+    file.size <= limits.bytes
+  ) {
+    return file
+  }
   try {
     const bitmap = await createImageBitmap(file)
     try {
-      const blob = (await shrinkBitmap(bitmap, limits, 'image/webp')) ?? (await shrinkBitmap(bitmap, limits, 'image/jpeg'))
+      const blob =
+        (await shrinkBitmap(bitmap, limits, 'image/webp')) ?? (await shrinkBitmap(bitmap, limits, 'image/jpeg'))
       if (blob === undefined || blob.size >= file.size) return file
       const name = file.name.replace(/\.[^.]*$/, '') + (blob.type === 'image/webp' ? '.webp' : '.jpg')
       return new File([blob], name, { type: blob.type, lastModified: file.lastModified })

@@ -1,7 +1,14 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import { randomUUID } from 'crypto'
-import { AccountRole, type AccountUuid, type MeasureContext, type PersonId, type WorkspaceUuid,
-  readOnlyGuestAccountUuid, SocialIdType } from '@hcengineering/core'
+import {
+  AccountRole,
+  type AccountUuid,
+  type MeasureContext,
+  type PersonId,
+  type WorkspaceUuid,
+  readOnlyGuestAccountUuid,
+  SocialIdType
+} from '@hcengineering/core'
 import platform, { getMetadata } from '@hcengineering/platform'
 import { decodeTokenVerbose } from '@hcengineering/server-token'
 import { accountPlugin } from '../plugin'
@@ -10,10 +17,14 @@ import { createWorkspace, getMethods, signUp } from '../operations'
 import * as utils from '../utils'
 
 jest.mock('@hcengineering/platform', () => ({
-  __esModule: true, ...jest.requireActual('@hcengineering/platform'), getMetadata: jest.fn()
+  __esModule: true,
+  ...jest.requireActual('@hcengineering/platform'),
+  getMetadata: jest.fn()
 }))
 jest.mock('@hcengineering/server-token', () => ({
-  ...jest.requireActual('@hcengineering/server-token'), decodeTokenVerbose: jest.fn(), generateToken: jest.fn(() => 'session')
+  ...jest.requireActual('@hcengineering/server-token'),
+  decodeTokenVerbose: jest.fn(),
+  generateToken: jest.fn(() => 'session')
 }))
 
 const ctx = { info: jest.fn(), error: jest.fn(), warn: jest.fn() } as unknown as MeasureContext
@@ -33,11 +44,15 @@ function session (account = applicant, workspace?: WorkspaceUuid, extra?: Record
   ;(decodeTokenVerbose as jest.Mock).mockReturnValue({ account, workspace, extra })
 }
 
-async function call (method: keyof typeof methods, params: Record<string, unknown> = {}, token = 'session'): Promise<any> {
+async function call (
+  method: keyof typeof methods,
+  params: Record<string, unknown> = {},
+  token = 'session'
+): Promise<any> {
   const handler = methods[method]
-  if (!handler) throw new Error('Missing RPC')
+  if (handler == null) throw new Error('Missing RPC')
   const response = await handler(ctx, db, null, { params }, token)
-  if (response.error) throw response.error
+  if (response.error != null) throw response.error
   return response.result
 }
 
@@ -56,23 +71,29 @@ beforeEach(() => {
   })
   db = {
     workspace: {
-      findOne: jest.fn(async ({ uuid }) => uuid === target ? { uuid, name: 'Company', url: 'private-url' } : null),
+      findOne: jest.fn(async ({ uuid }) => (uuid === target ? { uuid, name: 'Company', url: 'private-url' } : null)),
       find: jest.fn(async () => [])
     },
     account: { findOne: jest.fn(async ({ uuid }) => ({ uuid })) },
     socialId: { find: jest.fn(async () => [email]) },
     person: { findOne: jest.fn(async ({ uuid }) => ({ uuid, firstName: 'Sample', lastName: 'Person' })) },
-    getWorkspaceRole: jest.fn(async (uuid, workspace) => workspace === target ? roles.get(uuid) ?? null : null),
-    assignWorkspace: jest.fn(async (id, workspace, role) => { roles.set(id, role) }),
+    getWorkspaceRole: jest.fn(async (uuid, workspace) => (workspace === target ? (roles.get(uuid) ?? null) : null)),
+    assignWorkspace: jest.fn(async (id, workspace, role) => {
+      roles.set(id, role)
+    }),
     joinRequest: {
       findOne: jest.fn(async () => row),
-      find: jest.fn(async () => row?.status === 'pending' ? [row] : [])
+      find: jest.fn(async () => (row?.status === 'pending' ? [row] : []))
     },
-    submitJoinRequest: jest.fn(async (request) => { row = request }),
+    submitJoinRequest: jest.fn(async (request) => {
+      row = request
+    }),
     decideJoinRequest: jest.fn(async (id, workspace, actor, status, role) => {
-      if (!row || row.accountUuid !== id || row.workspaceUuid !== workspace || row.status !== 'pending') return false
+      if (row == null || row.accountUuid !== id || row.workspaceUuid !== workspace || row.status !== 'pending') {
+        return false
+      }
       row = { ...row, decidedBy: actor, decidedOn: Date.now(), status }
-      if (role && !roles.has(id)) await db.assignWorkspace(id, workspace, role)
+      if (role != null && !roles.has(id)) await db.assignWorkspace(id, workspace, role)
       return true
     })
   } as unknown as AccountDB
@@ -85,8 +106,7 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-const create = async (): Promise<unknown> =>
-  await createWorkspace(ctx, db, null, 'session', { workspaceName: 'Test' })
+const create = async (): Promise<unknown> => await createWorkspace(ctx, db, null, 'session', { workspaceName: 'Test' })
 
 test('off leaves registration and creation intact, missing workspace is also off', async () => {
   enabled = false
@@ -94,9 +114,13 @@ test('off leaves registration and creation intact, missing workspace is also off
   jest.spyOn(utils, 'confirmEmail').mockResolvedValue('id' as PersonId)
   jest.spyOn(utils, 'confirmHulyIds').mockResolvedValue(undefined)
   jest.spyOn(utils, 'setTimezone').mockResolvedValue(undefined)
-  await expect(signUp(ctx, db, null, '', {
-    firstName: 'Sample', email: email.value, password: randomUUID()
-  })).resolves.toMatchObject({ account: applicant })
+  await expect(
+    signUp(ctx, db, null, '', {
+      firstName: 'Sample',
+      email: email.value,
+      password: randomUUID()
+    })
+  ).resolves.toMatchObject({ account: applicant })
   await expect(call('getJoinRequestStatus')).resolves.toEqual({ enabled: false })
   session(applicant, undefined, { linkId: 'link', guest: 'true' })
   await expect(call('getJoinRequestStatus')).resolves.toEqual({ enabled: false })
@@ -114,53 +138,75 @@ test('only server target, idempotent submissions and no identifiers or URL in st
   await call('requestJoin')
   expect(row).toMatchObject({ workspaceUuid: target, accountUuid: applicant })
   expect(db.submitJoinRequest).toHaveBeenCalledTimes(1)
-  await expect(call('getJoinRequestStatus', { accountUuid: owner })).resolves.toEqual({ enabled: true, status: 'pending' })
+  await expect(call('getJoinRequestStatus', { accountUuid: owner })).resolves.toEqual({
+    enabled: true,
+    status: 'pending'
+  })
   session(owner, target)
-  expect(await call('listJoinRequests')).toEqual([{
-    accountUuid: applicant, name: 'Sample Person', email: email.value, createdOn: row?.createdOn, verified: false
-  }])
+  expect(await call('listJoinRequests')).toEqual([
+    {
+      accountUuid: applicant,
+      name: 'Sample Person',
+      email: email.value,
+      createdOn: row?.createdOn,
+      verified: false
+    }
+  ])
   mail = true
   expect((await call('listJoinRequests'))[0].verified).toBe(true)
 })
 
 const approval = { accountUuid: applicant, role: AccountRole.User }
-test.each(['listJoinRequests', 'approveJoinRequest', 'rejectJoinRequest'] as const)('%s checks current role, token and workspace', async (method) => {
-  await call('requestJoin')
-  session(owner, target)
-  await expect(call(method, approval, '')).rejects.toMatchObject({ code: platform.status.Forbidden })
-  session(owner, other)
-  await expect(call(method, approval)).rejects.toMatchObject({ code: platform.status.Forbidden })
-  for (const role of [AccountRole.Maintainer, AccountRole.User, AccountRole.Guest]) {
-    roles.set(owner, role)
-    session(owner, target, { admin: 'true' })
+test.each(['listJoinRequests', 'approveJoinRequest', 'rejectJoinRequest'] as const)(
+  '%s checks current role, token and workspace',
+  async (method) => {
+    await call('requestJoin')
+    session(owner, target)
+    await expect(call(method, approval, '')).rejects.toMatchObject({ code: platform.status.Forbidden })
+    session(owner, other)
+    await expect(call(method, approval)).rejects.toMatchObject({ code: platform.status.Forbidden })
+    for (const role of [AccountRole.Maintainer, AccountRole.User, AccountRole.Guest]) {
+      roles.set(owner, role)
+      session(owner, target, { admin: 'true' })
+      await expect(call(method, approval)).rejects.toMatchObject({ code: platform.status.Forbidden })
+    }
+    expect(row?.status).toBe('pending')
+  }
+)
+
+test.each([
+  'getJoinRequestStatus',
+  'requestJoin',
+  'listJoinRequests',
+  'approveJoinRequest',
+  'rejectJoinRequest'
+] as const)('%s rejects restricted credentials', async (method) => {
+  for (const key of ['apiTokenId', 'readonly', 'guest', 'restoreEmail', 'service', 'tfaAccount']) {
+    session(owner, target, { [key]: 'true' })
     await expect(call(method, approval)).rejects.toMatchObject({ code: platform.status.Forbidden })
   }
-  expect(row?.status).toBe('pending')
+  for (const id of [readOnlyGuestAccountUuid, utils.GUEST_ACCOUNT as AccountUuid]) {
+    session(id, target)
+    await expect(call(method, approval)).rejects.toMatchObject({ code: platform.status.Forbidden })
+  }
 })
-
-test.each(['getJoinRequestStatus', 'requestJoin', 'listJoinRequests', 'approveJoinRequest', 'rejectJoinRequest'] as const)(
-  '%s rejects restricted credentials', async (method) => {
-    for (const key of ['apiTokenId', 'readonly', 'guest', 'restoreEmail', 'service', 'tfaAccount']) {
-      session(owner, target, { [key]: 'true' })
-      await expect(call(method, approval)).rejects.toMatchObject({ code: platform.status.Forbidden })
-    }
-    for (const id of [readOnlyGuestAccountUuid, utils.GUEST_ACCOUNT as AccountUuid]) {
-      session(id, target)
-      await expect(call(method, approval)).rejects.toMatchObject({ code: platform.status.Forbidden })
-    }
-  })
 
 test('cannot grant owner, two concurrent approvals produce one membership', async () => {
   await call('requestJoin')
   session(owner, target)
-  await expect(call('approveJoinRequest', { ...approval, role: AccountRole.Owner })).rejects.toMatchObject({ code: platform.status.Forbidden })
+  await expect(call('approveJoinRequest', { ...approval, role: AccountRole.Owner })).rejects.toMatchObject({
+    code: platform.status.Forbidden
+  })
   const results = await Promise.allSettled([call('approveJoinRequest', approval), call('approveJoinRequest', approval)])
   expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
   expect(db.assignWorkspace).toHaveBeenCalledTimes(1)
   expect(roles.get(applicant)).toBe(AccountRole.User)
   session()
   await expect(call('getJoinRequestStatus')).resolves.toEqual({
-    enabled: true, status: 'approved', workspaceName: 'Company', canCreate: false
+    enabled: true,
+    status: 'approved',
+    workspaceName: 'Company',
+    canCreate: false
   })
 })
 

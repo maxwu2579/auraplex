@@ -13,10 +13,9 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { departmentModuleLevel } from '@hcengineering/presentation'
+  import { departmentModuleLevel, getClient, ComponentExtensions } from '@hcengineering/presentation'
   import { Class, Doc, DocumentQuery, FindOptions, Ref, Space, WithLookup, mergeQueries } from '@hcengineering/core'
   import { Asset, getResource, IntlString, Resource } from '@hcengineering/platform'
-  import { getClient, ComponentExtensions } from '@hcengineering/presentation'
   import {
     AnyComponent,
     AnySvelteComponent,

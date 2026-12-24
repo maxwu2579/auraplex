@@ -1,5 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import type { Domain } from '@hcengineering/core'
+import type { Class, Domain, Mixin as MixinOf, Obj, Ref } from '@hcengineering/core'
 import {
   ArrOf,
   Hidden,
@@ -325,13 +325,13 @@ export function createModel (builder: Builder): void {
   }
   // Inbox: show orders by number and title, and open them on the orders page.
   // Mixin ids are written out so this model does not need the view model package.
-  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectTitle' as any, {
+  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectTitle' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>, {
     titleProvider: departments.function.OrderTitle
   })
-  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectIdentifier' as any, {
+  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectIdentifier' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>, {
     provider: departments.function.OrderTitle
   })
-  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectPanel' as any, {
+  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectPanel' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>, {
     component: departments.component.OrderPanel
   })
   builder.createDoc(workbench.class.Application, core.space.Model, {

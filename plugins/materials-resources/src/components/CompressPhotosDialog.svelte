@@ -34,15 +34,26 @@
     stop = false
     totals = undefined
     try {
-      totals = await compressAll(files, async (photos) => await compressStoredPhoto(client, photos), (it) => { totals = it }, () => stop)
+      totals = await compressAll(
+        files,
+        async (photos) => await compressStoredPhoto(client, photos),
+        (it) => {
+          totals = it
+        },
+        () => stop
+      )
     } finally {
       running = false
       await look()
     }
   }
 
-  onMount(() => { void look() })
-  onDestroy(() => { stop = true })
+  onMount(() => {
+    void look()
+  })
+  onDestroy(() => {
+    stop = true
+  })
 </script>
 
 <MaterialsDialog title={$t('压缩旧图片')} busy={running} on:close={() => dispatch('close')}>
@@ -56,16 +67,35 @@
   {:else if files.length === 0}
     <p>{$t('没有需要压缩的图片')}</p>
   {:else}
-    <p>{words($t('还有 {count} 张大图，共 {size}'), { count: files.length, size: megabytes(files.reduce((sum, it) => sum + it[0].size, 0)) })}</p>
+    <p>
+      {words($t('还有 {count} 张大图，共 {size}'), {
+        count: files.length,
+        size: megabytes(files.reduce((sum, it) => sum + it[0].size, 0))
+      })}
+    </p>
   {/if}
   {#if totals !== undefined && !running}
-    <p class="result" role="status">{words($t('缩小了 {count} 张：{before} 变成 {after}'), { count: totals.smaller, before: megabytes(totals.before), after: megabytes(totals.after) })}</p>
+    <p class="result" role="status">
+      {words($t('缩小了 {count} 张：{before} 变成 {after}'), {
+        count: totals.smaller,
+        before: megabytes(totals.before),
+        after: megabytes(totals.after)
+      })}
+    </p>
     {#if totals.kept > 0}<p>{words($t('{count} 张不能再缩小，保持原样'), { count: totals.kept })}</p>{/if}
-    {#if totals.failed > 0}<p class="error">{words($t('{count} 张没有成功，可以再按一次'), { count: totals.failed })}</p>{/if}
+    {#if totals.failed > 0}<p class="error">
+        {words($t('{count} 张没有成功，可以再按一次'), { count: totals.failed })}
+      </p>{/if}
   {/if}
   <div class="actions">
     {#if running}
-      <button class="material-button" disabled={stop} on:click={() => { stop = true }}>{$t(stop ? '正在停止' : '停止')}</button>
+      <button
+        class="material-button"
+        disabled={stop}
+        on:click={() => {
+          stop = true
+        }}>{$t(stop ? '正在停止' : '停止')}</button
+      >
     {:else}
       <button class="material-button" on:click={() => dispatch('close')}>{$t('关闭')}</button>
       {#if files !== undefined && files.length > 0}
@@ -76,7 +106,16 @@
 </MaterialsDialog>
 
 <style>
-  progress { width: 100%; }
-  .actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
-  .error { color: var(--theme-error-color); }
+  progress {
+    width: 100%;
+  }
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .error {
+    color: var(--theme-error-color);
+  }
 </style>

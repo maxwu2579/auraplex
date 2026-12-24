@@ -1658,7 +1658,13 @@ abstract class PostgresAdapterBase implements DbAdapter {
     })
   }
 
-  upload (ctx: MeasureContext, domain: Domain, docs: Doc[], handleConflicts: boolean = true, transaction?: DBClient): Promise<void> {
+  upload (
+    ctx: MeasureContext,
+    domain: Domain,
+    docs: Doc[],
+    handleConflicts: boolean = true,
+    transaction?: DBClient
+  ): Promise<void> {
     return ctx.with('upload', { domain }, async (ctx) => {
       const schemaFields = getSchemaAndFields(domain)
       const filedsWithData = [...schemaFields.fields, 'data']
@@ -1695,7 +1701,9 @@ abstract class PostgresAdapterBase implements DbAdapter {
             handleConflicts ? `ON CONFLICT ("workspaceId", _id) DO UPDATE SET ${onConflictStr}` : ''
           };`
           if (transaction !== undefined) await transaction.execute(query, values.getValues())
-          else await this.mgr.retry(ctx.id, this.mgrId, async (client) => await client.execute(query, values.getValues()))
+          else {
+            await this.mgr.retry(ctx.id, this.mgrId, async (client) => await client.execute(query, values.getValues()))
+          }
         }
       } catch (err: any) {
         ctx.error('failed to upload', { err })
@@ -1864,12 +1872,17 @@ export class PostgresAdapter extends PostgresAdapterBase {
 
   async tx (ctx: MeasureContext, ...txes: Tx[]): Promise<TxResult[]> {
     // Keep material changes with their ledger, attachments and audit writes.
-    if (txes.length > 1 && txes.some((tx) => {
-      const { objectClass, objectId } = tx as TxCUD<Doc>
-      return objectClass === 'materials:class:PurchaseOrder' ||
-        (objectClass === 'departments:class:AuditEvent' && objectId.startsWith('materials-price-import:')) ||
-        (tx._class === core.class.TxRemoveDoc && objectClass === 'materials:class:Material')
-    })) {
+    if (
+      txes.length > 1 &&
+      txes.some((tx) => {
+        const { objectClass, objectId } = tx as TxCUD<Doc>
+        return (
+          objectClass === 'materials:class:PurchaseOrder' ||
+          (objectClass === 'departments:class:AuditEvent' && objectId.startsWith('materials-price-import:')) ||
+          (tx._class === core.class.TxRemoveDoc && objectClass === 'materials:class:Material')
+        )
+      })
+    ) {
       let result: TxResult[] = []
       await this.mgr.write(ctx.id, this.mgrId, async (client: DBClient) => {
         result = await this.writeTransactions(ctx, txes, client)

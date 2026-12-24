@@ -19,9 +19,12 @@
 
   const s = setting.string
   const weekdays = [
-    { day: 1, label: s.TaskMailMonday }, { day: 2, label: s.TaskMailTuesday },
-    { day: 3, label: s.TaskMailWednesday }, { day: 4, label: s.TaskMailThursday },
-    { day: 5, label: s.TaskMailFriday }, { day: 6, label: s.TaskMailSaturday },
+    { day: 1, label: s.TaskMailMonday },
+    { day: 2, label: s.TaskMailTuesday },
+    { day: 3, label: s.TaskMailWednesday },
+    { day: 4, label: s.TaskMailThursday },
+    { day: 5, label: s.TaskMailFriday },
+    { day: 6, label: s.TaskMailSaturday },
     { day: 0, label: s.TaskMailSunday }
   ]
   let state: State | undefined
@@ -41,7 +44,7 @@
       cache: 'no-store'
     })
     if (!response.ok) throw new Error('Task mail request failed')
-    return await response.json() as T
+    return (await response.json()) as T
   }
 
   async function run (action: 'load' | 'save' | 'test'): Promise<void> {
@@ -74,7 +77,9 @@
     state.settings.days = [...selection]
   }
 
-  onMount(() => { void run('load') })
+  onMount(() => {
+    void run('load')
+  })
 </script>
 
 <section>
@@ -86,20 +91,36 @@
     {/if}
     <form on:submit|preventDefault={() => run('save')}>
       <fieldset disabled={busy}>
-        <label><input type="checkbox" bind:checked={state.settings.enabled} /> <Label label={s.TaskMailEnabled} /></label>
+        <label
+          ><input type="checkbox" bind:checked={state.settings.enabled} /> <Label label={s.TaskMailEnabled} /></label
+        >
         <label><Label label={s.TaskMailTime} /> <input type="time" bind:value={state.settings.time} required /></label>
         <fieldset class="week">
           <legend><Label label={s.TaskMailDays} /></legend>
           {#each weekdays as { day, label } (day)}
-            <label><input type="checkbox" checked={state.settings.days.includes(day)}
-              on:change={(event) => toggleDay(day, event.currentTarget.checked)} /> <Label {label} /></label>
+            <label
+              ><input
+                type="checkbox"
+                checked={state.settings.days.includes(day)}
+                on:change={(event) => {
+                  toggleDay(day, event.currentTarget.checked)
+                }}
+              />
+              <Label {label} /></label
+            >
           {/each}
         </fieldset>
         <div class="actions">
-          <Button kind="primary" label={s.TaskMailSave}
-            disabled={busy || (state.settings.enabled && state.settings.days.length === 0)} />
-          <Button label={s.TaskMailTest} disabled={busy || !state.smtpConfigured || !state.linkConfigured}
-            on:click={() => run('test')} />
+          <Button
+            kind="primary"
+            label={s.TaskMailSave}
+            disabled={busy || (state.settings.enabled && state.settings.days.length === 0)}
+          />
+          <Button
+            label={s.TaskMailTest}
+            disabled={busy || !state.smtpConfigured || !state.linkConfigured}
+            on:click={() => run('test')}
+          />
         </div>
       </fieldset>
     </form>
@@ -124,7 +145,8 @@
     display: grid;
     gap: 0.75rem;
   }
-  .week, .actions {
+  .week,
+  .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
@@ -139,6 +161,10 @@
     border-radius: 0.25rem;
     padding: 0.25rem;
   }
-  .hint { color: var(--theme-content-color); }
-  .error { color: var(--theme-error-color); }
+  .hint {
+    color: var(--theme-content-color);
+  }
+  .error {
+    color: var(--theme-error-color);
+  }
 </style>

@@ -2,16 +2,20 @@
 <script lang="ts">
   import { chinese, t } from '../trStore'
   import { translate, translateCB, type IntlString } from '@hcengineering/platform'
-  import { languageStore } from '@hcengineering/ui'
-  import { Label } from '@hcengineering/ui'
+  import { languageStore, Label } from '@hcengineering/ui'
 
-  import { departmentModuleLevel } from '@hcengineering/presentation'
+  import presentation, { departmentModuleLevel, createQuery, getClient } from '@hcengineering/presentation'
   $: moduleCanEdit = $departmentModuleLevel('prospects') === 'edit'
   import contact, { formatName, type Employee } from '@hcengineering/contact'
   import { SortingOrder, type AccountUuid } from '@hcengineering/core'
   import { getMetadata } from '@hcengineering/platform'
-  import presentation, { createQuery, getClient } from '@hcengineering/presentation'
-  import prospects, { prospectMailStatus, prospectWriteScope, updateProspectMailStatus, type Prospect, type ProspectMail } from '@hcengineering/prospects'
+  import prospects, {
+    prospectMailStatus,
+    prospectWriteScope,
+    updateProspectMailStatus,
+    type Prospect,
+    type ProspectMail
+  } from '@hcengineering/prospects'
   import { onMount } from 'svelte'
   import { mailAutomationRequest } from '../mailAutomation'
 
@@ -26,17 +30,24 @@
   let queueState: QueueState | undefined
   let cancelBusy = false
   $: introQueued = queueState?.intro.some((item) => item.id === value._id) === true
-  $: campaignQueued = (queueState?.campaign?.status === 'active' || queueState?.campaign?.status === 'paused') &&
-    queueState?.campaign?.pending.some((item) => item.id === value._id) === true
+  $: campaignQueued =
+    (queueState?.campaign?.status === 'active' || queueState?.campaign?.status === 'paused') &&
+    queueState?.campaign?.pending.some((item) => item.id === value._id)
   async function loadQueue (): Promise<void> {
     if (!moduleCanEdit) return
-    try { queueState = await mailAutomationRequest<QueueState>() } catch {}
+    try {
+      queueState = await mailAutomationRequest<QueueState>()
+    } catch {}
   }
   async function cancelQueued (kind: 'intro' | 'campaign'): Promise<void> {
     if (cancelBusy) return
     cancelBusy = true
     try {
-      await mailAutomationRequest({ op: kind === 'intro' ? 'remove-intro' : 'remove-campaign', id: value._id, campaign: queueState?.campaign?.id })
+      await mailAutomationRequest({
+        op: kind === 'intro' ? 'remove-intro' : 'remove-campaign',
+        id: value._id,
+        campaign: queueState?.campaign?.id
+      })
       await loadQueue()
     } catch {
       error = await translate(prospects.string.AutoMailFailed, {}, $languageStore)
@@ -44,7 +55,9 @@
       cancelBusy = false
     }
   }
-  onMount(() => { void loadQueue() })
+  onMount(() => {
+    void loadQueue()
+  })
   let configured = false
   let address = ''
   let lastPoll: { at: number, ok: boolean, error?: string } | undefined
@@ -193,7 +206,9 @@
   function localizer (language: string): (id: IntlString) => string {
     return (id) => {
       let value = ''
-      translateCB(id, {}, language, (text) => { value = text })
+      translateCB(id, {}, language, (text) => {
+        value = text
+      })
       return value
     }
   }
@@ -224,17 +239,31 @@
   </p>
   <label class="owner"
     ><Label label={prospects.string.PageOwner} /><select bind:value={owner} on:change={saveOwner}
-      ><option value="">{local(prospects.string.PageNoneSelected)}</option>{#each employees as employee (employee._id)}<option
-          value={employee.personUuid}>{formatName(employee.name)}</option
+      ><option value="">{local(prospects.string.PageNoneSelected)}</option
+      >{#each employees as employee (employee._id)}<option value={employee.personUuid}
+          >{formatName(employee.name)}</option
         >{/each}</select
     ></label
   >
   {#if canSend}
-    <label><Label label={prospects.string.PageSubject} /><input disabled={busy} maxlength="200" bind:value={subject} /></label>
-    <label><Label label={prospects.string.PageBody} /><textarea disabled={busy} rows="5" maxlength="30000" bind:value={body} /></label>
+    <label
+      ><Label label={prospects.string.PageSubject} /><input
+        disabled={busy}
+        maxlength="200"
+        bind:value={subject}
+      /></label
+    >
+    <label
+      ><Label label={prospects.string.PageBody} /><textarea
+        disabled={busy}
+        rows="5"
+        maxlength="30000"
+        bind:value={body}
+      /></label
+    >
     <div class="row">
       <button disabled={!moduleCanEdit || busy || subject.trim() === '' || body.trim() === ''} on:click={send}
-        >{busy ? $t('处理中…') : ($chinese ? `发送给 ${value.email}` : `Send to ${value.email}`)}</button
+        >{busy ? $t('处理中…') : $chinese ? `发送给 ${value.email}` : `Send to ${value.email}`}</button
       >
     </div>
   {:else if configured}

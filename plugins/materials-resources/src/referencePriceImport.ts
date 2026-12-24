@@ -22,9 +22,13 @@ export interface PriceImportRow {
 }
 
 export const priceImportStatuses = ['new', 'change', 'same', 'conflict', 'unmatched'] as const
-export type PriceImportStatus = typeof priceImportStatuses[number]
+export type PriceImportStatus = (typeof priceImportStatuses)[number]
 
-interface TextBlock { x: number, y: number, text: string }
+interface TextBlock {
+  x: number
+  y: number
+  text: string
+}
 
 export function pdfPriceLines (blocks: TextBlock[]): string[] {
   const rows: Array<{ y: number, blocks: TextBlock[] }> = []
@@ -33,10 +37,18 @@ export function pdfPriceLines (blocks: TextBlock[]): string[] {
     if (row === undefined || row.y - block.y > 2) rows.push({ y: block.y, blocks: [block] })
     else row.blocks.push(block)
   }
-  return rows.map(({ blocks }) => blocks.sort((a, b) => a.x - b.x).map(({ text }) => text).join(' '))
+  return rows.map(({ blocks }) =>
+    blocks
+      .sort((a, b) => a.x - b.x)
+      .map(({ text }) => text)
+      .join(' ')
+  )
 }
 
-interface CodeNode { children: Map<string, CodeNode>, materials: Material[] }
+interface CodeNode {
+  children: Map<string, CodeNode>
+  materials: Material[]
+}
 const codeCharacter = /[\p{L}\p{N}_-]/u
 const separator = /[\s_-]/
 // PDFs usually turn a typed ' into a curly quote, so codes like 200's must still match.
@@ -91,7 +103,8 @@ function findCode (line: string, root: CodeNode): { materials: Material[], start
 
 function lastAmount (afterCode: string): number | undefined {
   // Ignore embedded quantities such as X12 or 12PCS and consume grouped numbers as one token.
-  const amounts = /(?<![\p{L}\p{N}_.,+-])(?:FOC|(?:RM\s*)?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?)(?![\p{L}\p{N}_.,%])/gu
+  const amounts =
+    /(?<![\p{L}\p{N}_.,+-])(?:FOC|(?:RM\s*)?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?)(?![\p{L}\p{N}_.,%])/gu
   let last: number | undefined
   for (const match of afterCode.matchAll(amounts)) {
     const whole = match[1]
@@ -107,10 +120,15 @@ export function parseReferencePrices (lines: PriceSource[], materials: Material[
     const line = normalizeCode(straightQuotes(source.text))
     const match = findCode(line, index)
     if (match === undefined || match.materials.length !== 1) {
-      const code = match === undefined
-        ? line.match(/[\p{L}\p{N}_-]+/gu)
-          ?.find((word) => !/^RM\d+$/.test(word) && canonicalCode(word).length >= 4 && /\p{L}/u.test(word) && /\d/.test(word))
-        : line.slice(match.start, match.end)
+      const code =
+        match === undefined
+          ? line
+            .match(/[\p{L}\p{N}_-]+/gu)
+            ?.find(
+              (word) =>
+                !/^RM\d+$/.test(word) && canonicalCode(word).length >= 4 && /\p{L}/u.test(word) && /\d/.test(word)
+            )
+          : line.slice(match.start, match.end)
       if (code !== undefined) {
         const key = 'unmatched:' + canonicalCode(code)
         rows.set(key, { key, code, options: [], ambiguous: match !== undefined })
@@ -134,14 +152,21 @@ export function parseReferencePrices (lines: PriceSource[], materials: Material[
 }
 
 export function referencePriceStatus (
-  row: PriceImportRow, amount: number | undefined, currency: string, year: number, month: number
+  row: PriceImportRow,
+  amount: number | undefined,
+  currency: string,
+  year: number,
+  month: number
 ): PriceImportStatus {
   const item = row.material
   if (item === undefined) return 'unmatched'
   if (row.options.length > 1) return 'conflict'
   if (item.referencePrice === undefined) return 'new'
-  const unchanged = item.referencePrice === amount && (item.referenceCurrency ?? defaultPriceCurrency) === currency &&
-    (item.referenceYear ?? year) === year && item.referenceMonth === month
+  const unchanged =
+    item.referencePrice === amount &&
+    (item.referenceCurrency ?? defaultPriceCurrency) === currency &&
+    (item.referenceYear ?? year) === year &&
+    item.referenceMonth === month
   return unchanged ? 'same' : 'change'
 }
 
@@ -149,7 +174,10 @@ export function csvPriceRows (input: string): string[][] {
   const sample = input.match(/^(?:"(?:[^"]|"")*"|[^"\r\n])*/)?.[0] ?? ''
   const separators = sample.replace(/"(?:[^"]|"")*"/g, '').match(/[,;\t]/g) ?? []
   const delimiter = [',', ';', '\t'].reduce((best, candidate) =>
-    separators.filter((char) => char === candidate).length > separators.filter((char) => char === best).length ? candidate : best)
+    separators.filter((char) => char === candidate).length > separators.filter((char) => char === best).length
+      ? candidate
+      : best
+  )
   const rows: string[][] = []
   let row: string[] = []
   let cell = ''

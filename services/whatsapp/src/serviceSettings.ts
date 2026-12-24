@@ -27,23 +27,32 @@ export interface ServiceSettings {
 }
 
 export function publicSettings (value: ServiceSettings): Record<string, unknown> {
-  const mask = (secret?: string): string | undefined => secret
-    ? '••••' + (secret.length > 4 ? secret.slice(-4) : '')
-    : undefined
+  const mask = (secret?: string): string | undefined =>
+    secret !== undefined && secret !== '' ? '••••' + (secret.length > 4 ? secret.slice(-4) : '') : undefined
   return {
-    wahaAddressConfigured: Boolean(value.wahaUrl), wahaKeyConfigured: Boolean(value.wahaApiKey), webhookConfigured: Boolean(value.webhookSecret),
+    wahaAddressConfigured: Boolean(value.wahaUrl),
+    wahaKeyConfigured: Boolean(value.wahaApiKey),
+    webhookConfigured: Boolean(value.webhookSecret),
     blockPolicy: value.blockPolicy ?? 'owner',
-    mediaLimitMb: value.mediaLimitMb ?? 20, historyDays: value.historyDays ?? 0,
+    mediaLimitMb: value.mediaLimitMb ?? 20,
+    historyDays: value.historyDays ?? 0,
     supervisors: value.supervisors ?? [],
-    aiUrl: value.aiUrl, aiModel: value.aiModel, aiKey: mask(value.aiKey),
-    mailAddress: value.mailAddress, mailPassword: mask(value.mailPassword),
-    mailSmtpHost: value.mailSmtpHost, mailSmtpPort: value.mailSmtpPort,
-    mailImapHost: value.mailImapHost, mailImapPort: value.mailImapPort
+    aiUrl: value.aiUrl,
+    aiModel: value.aiModel,
+    aiKey: mask(value.aiKey),
+    mailAddress: value.mailAddress,
+    mailPassword: mask(value.mailPassword),
+    mailSmtpHost: value.mailSmtpHost,
+    mailSmtpPort: value.mailSmtpPort,
+    mailImapHost: value.mailImapHost,
+    mailImapPort: value.mailImapPort
   }
 }
 
 export function changeSettings (
-  previous: ServiceSettings, patch: unknown, allowedMembers: Set<string>
+  previous: ServiceSettings,
+  patch: unknown,
+  allowedMembers: Set<string>
 ): { value: ServiceSettings, fields: string[] } {
   if (patch == null || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Invalid settings')
   const value = { ...previous }
@@ -54,7 +63,13 @@ export function changeSettings (
       else {
         if (typeof data !== 'string' || data.length > 2048) throw new Error('Invalid URL')
         const url = new URL(data)
-        if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+        if (
+          !['https:', 'http:'].includes(url.protocol) ||
+          url.username !== '' ||
+          url.password !== '' ||
+          url.search !== '' ||
+          url.hash !== ''
+        ) {
           throw new Error('Invalid URL')
         }
         value.wahaUrl = url.toString()
@@ -65,24 +80,43 @@ export function changeSettings (
         if (typeof data !== 'string' || !/^[\x21-\x7e]{1,1024}$/.test(data)) throw new Error('Invalid key')
         value.wahaApiKey = data
       }
-    } else if (key === 'aiUrl' || key === 'aiModel' || key === 'aiKey' || key === 'mailAddress' || key === 'mailPassword' ||
-      key === 'mailSmtpHost' || key === 'mailImapHost') {
+    } else if (
+      key === 'aiUrl' ||
+      key === 'aiModel' ||
+      key === 'aiKey' ||
+      key === 'mailAddress' ||
+      key === 'mailPassword' ||
+      key === 'mailSmtpHost' ||
+      key === 'mailImapHost'
+    ) {
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
       if (data === null) delete value[key]
       else {
-        if (typeof data !== 'string' || data.length > 2048 || /[\r\n\0]/.test(data)) throw new Error('Invalid parameter')
+        if (typeof data !== 'string' || data.length > 2048 || /[\r\n\0]/.test(data)) {
+          throw new Error('Invalid parameter')
+        }
         value[key] = data
       }
     } else if (key === 'mailSmtpPort' || key === 'mailImapPort') {
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
       if (data === null) delete value[key]
       else {
-        if (typeof data !== 'number' || !Number.isInteger(data) || data < 1 || data > 65535) throw new Error('Invalid port')
+        if (typeof data !== 'number' || !Number.isInteger(data) || data < 1 || data > 65535) {
+          throw new Error('Invalid port')
+        }
         value[key] = data
       }
     } else if (key === 'regenerateWebhook' && data === true) {
       value.webhookSecret = randomBytes(32).toString('hex')
     } else if (key === 'mediaLimitMb' || key === 'historyDays') {
-      if (typeof data !== 'number' || !Number.isInteger(data) ||
-        data < (key === 'mediaLimitMb' ? 1 : 0) || data > (key === 'mediaLimitMb' ? 100 : 90)) throw new Error('Invalid number')
+      if (
+        typeof data !== 'number' ||
+        !Number.isInteger(data) ||
+        data < (key === 'mediaLimitMb' ? 1 : 0) ||
+        data > (key === 'mediaLimitMb' ? 100 : 90)
+      ) {
+        throw new Error('Invalid number')
+      }
       value[key] = data
     } else if (key === 'companyProfile') {
       value.companyProfile = profileTemplate(data)

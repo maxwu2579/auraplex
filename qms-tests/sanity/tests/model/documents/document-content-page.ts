@@ -203,7 +203,7 @@ export class DocumentContentPage extends DocumentCommonPage {
     this.documentsSpace = page.locator('[id="app-document\\:string\\:DocumentApplication"]')
     this.contacts = page.locator('[id="app-contact\\:string\\:Contacts"]')
     this.createTeamspace = page.getByRole('button', { name: 'Create teamspace' })
-    this.employee = page.getByRole('button', { name: 'Employee' })
+    this.employee = page.locator('.hulyNavItem-container', { hasText: 'Employee' })
     this.employeeDropdown = page.locator('div:nth-child(4) > button').first()
     this.kickEmployee = page.getByRole('button', { name: 'Kick employee' })
     this.confirmKickEmployee = page.getByRole('button', { name: 'Ok' })
@@ -506,9 +506,11 @@ export class DocumentContentPage extends DocumentCommonPage {
   }
 
   async fillDocumentAndSetMemberPrivate (spaceName: string): Promise<void> {
+    // The page behind the dialog shows the same names
+    const popup = this.page.locator('.popup')
     await this.inputTeamspaceName.fill(spaceName)
     await this.privateToggle.click()
-    await this.page.getByRole('button', { name: 'DK Dirak Kainin' }).nth(1).click()
+    await popup.getByRole('button', { name: 'DK Dirak Kainin' }).nth(1).click()
     await this.page.getByRole('button', { name: 'AJ Appleseed John' }).click()
     await this.page.keyboard.press('Escape')
     await this.page.getByRole('button', { name: 'Create', exact: true }).click()
@@ -556,16 +558,18 @@ export class DocumentContentPage extends DocumentCommonPage {
   }
 
   async changeTeamspaceMembers (spaceName: string): Promise<void> {
+    // The page behind the dialog shows the same names
+    const popup = this.page.locator('.popup')
     await this.page.getByRole('button', { name: spaceName }).hover()
     await this.page.getByRole('button', { name: spaceName }).getByRole('button').nth(1).click()
     await this.page.getByRole('button', { name: 'Edit teamspace' }).click()
-    await this.page.getByRole('button', { name: 'DK Dirak Kainin' }).first().click()
-    await this.page.getByRole('button', { name: 'DK Dirak Kainin' }).nth(2).click()
+    await popup.getByRole('button', { name: 'DK Dirak Kainin' }).first().click()
+    await popup.getByRole('button', { name: 'DK Dirak Kainin' }).nth(2).click()
     await this.page.getByRole('button', { name: 'AJ Appleseed John' }).click()
     await this.page.keyboard.press('Escape')
     await this.page.waitForTimeout(1000)
     await this.page.getByRole('button', { name: 'AJ DK 2 members' }).click()
-    await this.page.getByRole('button', { name: 'DK Dirak Kainin' }).click()
+    await popup.getByRole('button', { name: 'DK Dirak Kainin' }).click()
     await this.page.keyboard.press('Escape')
     await this.page.waitForTimeout(1000)
     await this.page.getByRole('button', { name: 'Save' }).click()

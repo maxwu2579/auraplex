@@ -270,8 +270,14 @@ export async function PushNotificationsHandler (
         const push = control.modelDb.findAllSync(notification.class.NotificationProvider, {
           _id: notification.providers.PushNotificationProvider
         })[0]
-        if (isOwnMessage(n) && receiver !== undefined && push !== undefined &&
-          isProviderEnabled(receiver.socialIds, push, notificationControl)) pushEnabled.push(n)
+        if (
+          isOwnMessage(n) &&
+          receiver !== undefined &&
+          push !== undefined &&
+          isProviderEnabled(receiver.socialIds, push, notificationControl)
+        ) {
+          pushEnabled.push(n)
+        }
         continue
       }
 

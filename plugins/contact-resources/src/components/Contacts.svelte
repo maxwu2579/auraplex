@@ -39,12 +39,17 @@
   $: labelOptions = [...new Set(tags.flatMap((row) => row.labels))].sort()
   $: searchQuery = {
     ...(search === '' ? {} : { $search: search }),
-    ...(label === '' ? {} : { _id: { $in: tags.filter((row) => row.labels.includes(label)).map((row) => row.customer) } })
+    ...(label === ''
+      ? {}
+      : { _id: { $in: tags.filter((row) => row.labels.includes(label)).map((row) => row.customer) } })
   }
   onMount(() => {
-    void getClient().domainRequest<typeof tags>('customer-work' as OperationDomain, { op: 'tagList' }).then(({ value }) => {
-      tags = value
-    }).catch(() => {})
+    void getClient()
+      .domainRequest<typeof tags>('customer-work' as OperationDomain, { op: 'tagList' })
+      .then(({ value }) => {
+        tags = value
+      })
+      .catch(() => {})
   })
 
   let viewlet: Viewlet | undefined
@@ -80,15 +85,13 @@
   </div>
   <div class="ac-header full divide search-start work-controls">
     <div class="ac-header-full small-gap">
-      <SearchEdit
-        bind:value={search}
-
-      />
+      <SearchEdit bind:value={search} />
       <!-- <ActionIcon icon={IconMoreH} size={'small'} /> -->
       <div class="buttons-divider" />
       <FilterButton _class={contact.class.Contact} />
       {#if labelOptions.length > 0}
-        <label><Label label={contact.string.CustomerLabelFilter} />
+        <label
+          ><Label label={contact.string.CustomerLabelFilter} />
           <select bind:value={label}>
             <option value=""><Label label={contact.string.AllCustomerLabels} /></option>
             {#each labelOptions as option (option)}<option value={option}>{option}</option>{/each}

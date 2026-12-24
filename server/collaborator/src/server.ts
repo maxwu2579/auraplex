@@ -191,7 +191,10 @@ export async function start (ctx: MeasureContext, config: Config, storageAdapter
         const access = await checkCollaborationAccess(token, rawToken, context, documentId, config.AccountsUrl)
         const isolatedDraft = request.method === 'createContent' && access.allowDraft === true
         const service = token.extra?.service !== undefined && token.extra.service !== ''
-        const sourceAllowed = request.method !== 'getContent' || service || canReadCollaborationSource((request.payload as any)?.source, access.storedSource)
+        const sourceAllowed =
+          request.method !== 'getContent' ||
+          service ||
+          canReadCollaborationSource((request.payload as any)?.source, access.storedSource)
         if ((!isolatedDraft && !canInvokeCollaborationRpc(request.method, access)) || !sourceAllowed) {
           res.status(403).send({ error: 'Forbidden' })
           return

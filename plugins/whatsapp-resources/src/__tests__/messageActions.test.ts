@@ -14,10 +14,15 @@ it('compacts reply previews and does not split emoji surrogate pairs', () => {
 })
 
 it('chooses the newest unexpired pin and ignores revoked messages', () => {
-  expect(newestPin([
-    { pinnedUntil: 350, pinnedOn: 90, revoked: true },
-    { pinnedUntil: 400, pinnedOn: 20 },
-    { pinnedUntil: 100, pinnedOn: 30 },
-    { pinnedUntil: 300, pinnedOn: 25 }
-  ], 100)?.pinnedOn).toBe(25)
+  expect(
+    newestPin(
+      [
+        { pinnedUntil: 350, pinnedOn: 90, revoked: true },
+        { pinnedUntil: 400, pinnedOn: 20 },
+        { pinnedUntil: 100, pinnedOn: 30 },
+        { pinnedUntil: 300, pinnedOn: 25 }
+      ],
+      100
+    )?.pinnedOn
+  ).toBe(25)
 })

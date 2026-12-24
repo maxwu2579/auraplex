@@ -1,18 +1,22 @@
 <!-- Copyright © 2026 Auraplex. Licensed under EPL-2.0. -->
 <script lang="ts">
   import { Component, type AnyComponent } from '@hcengineering/ui'
-  import { hasResource as hasCustomerActions } from '@hcengineering/presentation'
+  import {
+    hasResource as hasCustomerActions,
+    departmentModuleLevel,
+    authenticatedImage,
+    createQuery,
+    getClient,
+    uploadFile
+  } from '@hcengineering/presentation'
   const customerActions = 'departments:component:CustomerActions' as AnyComponent
   import { t } from '../trStore'
   import { translate, translateCB, type IntlString } from '@hcengineering/platform'
-  import { languageStore } from '@hcengineering/ui'
-  import { Label } from '@hcengineering/ui'
+  import { languageStore, Label } from '@hcengineering/ui'
 
-  import { departmentModuleLevel } from '@hcengineering/presentation'
   $: moduleCanEdit = $departmentModuleLevel('prospects') === 'edit'
   import attachment, { type Photo } from '@hcengineering/attachment'
   import core, { generateId, getCurrentAccount } from '@hcengineering/core'
-  import { authenticatedImage, createQuery, getClient, uploadFile } from '@hcengineering/presentation'
   import prospects, {
     findDuplicates,
     normalizeEmail,
@@ -27,7 +31,14 @@
     type ProspectFieldDef
   } from '@hcengineering/prospects'
   import { createEventDispatcher, onMount, onDestroy } from 'svelte'
-  import { cardDraft, cardFields, compressed, recognize as recognizeCard, recognizerConfigured, type CardDraft } from '../cardSave'
+  import {
+    cardDraft,
+    cardFields,
+    compressed,
+    recognize as recognizeCard,
+    recognizerConfigured,
+    type CardDraft
+  } from '../cardSave'
   import { prospectFieldLabel } from '../templateFields'
   import ProspectLeadAction from './ProspectLeadAction.svelte'
   import MailPanel from './MailPanel.svelte'
@@ -68,7 +79,10 @@
   let photoChanged = false
   let preview: string | undefined
   let savedPhoto: string | undefined
-  function closePreview (): void { preview = undefined; savedPhoto = undefined }
+  function closePreview (): void {
+    preview = undefined
+    savedPhoto = undefined
+  }
   let frontPreview = initialFront === undefined ? '' : URL.createObjectURL(initialFront)
   let backPreview = initialBack === undefined ? '' : URL.createObjectURL(initialBack)
   function choose (side: 'front' | 'back', file?: File): void {
@@ -94,7 +108,9 @@
   function localizer (language: string): (id: IntlString) => string {
     return (id) => {
       let value = ''
-      translateCB(id, {}, language, (text) => { value = text })
+      translateCB(id, {}, language, (text) => {
+        value = text
+      })
       return value
     }
   }
@@ -237,7 +253,16 @@
         await ops.createDoc(
           prospects.class.Prospect,
           core.space.Workspace,
-          { ...stored, ...data, normalizedEmail, status, owner: getCurrentAccount().uuid, emailCount: 0, recognitionConfirmed: recognized, photos: 0 },
+          {
+            ...stored,
+            ...data,
+            normalizedEmail,
+            status,
+            owner: getCurrentAccount().uuid,
+            emailCount: 0,
+            recognitionConfirmed: recognized,
+            photos: 0
+          },
           id
         )
       } else {
@@ -338,10 +363,13 @@
           ><img class="thumb" src={backPreview} alt={$t('待核对的背面')} /></button
         >{/if}
       {#each photos as photo (photo._id)}<button
-            on:click={() => { savedPhoto = photo.file }}>{photo.name === 'front.jpg' ? $t('查看正面') : $t('查看背面')}</button
-          >{/each}
+          on:click={() => {
+            savedPhoto = photo.file
+          }}>{photo.name === 'front.jpg' ? $t('查看正面') : $t('查看背面')}</button
+        >{/each}
     </div>
-    <button disabled={busy || !configured || front === undefined} on:click={recognize}><Label label={prospects.string.PageRecognize} /></button
+    <button disabled={busy || !configured || front === undefined} on:click={recognize}
+      ><Label label={prospects.string.PageRecognize} /></button
     >{#if statusMessage !== ''}<span>{statusMessage}</span>{/if}
     <p><Label label={prospects.string.PageReviewHelp} /></p>
     <div class="fields">
@@ -353,24 +381,53 @@
           {#if isBuiltinProspectField(field.key)}
             <input disabled={busy} bind:value={draft[field.key]} on:change={checkDuplicatesSafe} />
           {:else if field.type === 'select'}
-            <select disabled={busy} value={custom} on:change={(event) => updateCustom(field.key, event.currentTarget.value)}>
+            <select
+              disabled={busy}
+              value={custom}
+              on:change={(event) => {
+                updateCustom(field.key, event.currentTarget.value)
+              }}
+            >
               <option value=""></option>
               {#if custom !== '' && !field.options?.includes(custom)}<option value={custom}>{custom}</option>{/if}
               {#each field.options ?? [] as option (option)}<option value={option}>{option}</option>{/each}
             </select>
           {:else if field.type === 'date'}
-            <input type="date" disabled={busy} value={custom} on:input={(event) => updateCustom(field.key, event.currentTarget.value)} />
+            <input
+              type="date"
+              disabled={busy}
+              value={custom}
+              on:input={(event) => {
+                updateCustom(field.key, event.currentTarget.value)
+              }}
+            />
           {:else}
-            <input disabled={busy} value={custom} on:input={(event) => updateCustom(field.key, event.currentTarget.value)} />
+            <input
+              disabled={busy}
+              value={custom}
+              on:input={(event) => {
+                updateCustom(field.key, event.currentTarget.value)
+              }}
+            />
           {/if}
         </label>
       {/each}
-      <label><Label label={prospects.string.PageSourceDate} /><input disabled={busy} type="date" bind:value={sourceDate} /></label>
       <label
-        ><Label label={prospects.string.PageStatus} /><select disabled={busy || status === 'converted'} bind:value={status}
-          ><option value="new">{local(prospects.string.PageNew)}</option><option value="sent">{local(prospects.string.PageSent)}</option><option value="replied"
-            >{local(prospects.string.PageReplied)}</option
-          ><option value="do-not-send">{local(prospects.string.PageOptOut)}</option><option value="bounced">{local(prospects.string.PageBounced)}</option>{#if status === 'converted'}
+        ><Label label={prospects.string.PageSourceDate} /><input
+          disabled={busy}
+          type="date"
+          bind:value={sourceDate}
+        /></label
+      >
+      <label
+        ><Label label={prospects.string.PageStatus} /><select
+          disabled={busy || status === 'converted'}
+          bind:value={status}
+          ><option value="new">{local(prospects.string.PageNew)}</option><option value="sent"
+            >{local(prospects.string.PageSent)}</option
+          ><option value="replied">{local(prospects.string.PageReplied)}</option><option value="do-not-send"
+            >{local(prospects.string.PageOptOut)}</option
+          ><option value="bounced">{local(prospects.string.PageBounced)}</option>{#if status === 'converted'}
             <option value="converted">{local(prospects.string.PageConverted)}</option>
           {/if}</select
         ></label
@@ -394,12 +451,24 @@
         on:click={() => dispatch('openDuplicate', duplicate)}
         >查看已有记录：{duplicate.name} · {duplicate.company}</button
       >{/if}
-    <footer><button disabled={busy || !moduleCanEdit} on:click={save}>{busy ? $t('处理中…') : $t('确认保存')}</button></footer>
+    <footer>
+      <button disabled={busy || !moduleCanEdit} on:click={save}>{busy ? $t('处理中…') : $t('确认保存')}</button>
+    </footer>
     {#if value !== undefined}
-      <ProspectLeadAction {value} {templateFields} canEdit={moduleCanEdit} disabled={busy}
-        on:converted={() => { status = 'converted' }}
-        on:opened={() => dispatch('close')} />
-{#if hasCustomerActions(customerActions)}<Component is={customerActions} props={{ customer: value._id, phone: value.mobile || value.phone, prospect: true }} />{/if}
+      <ProspectLeadAction
+        {value}
+        {templateFields}
+        canEdit={moduleCanEdit}
+        disabled={busy}
+        on:converted={() => {
+          status = 'converted'
+        }}
+        on:opened={() => dispatch('close')}
+      />
+      {#if hasCustomerActions(customerActions)}<Component
+          is={customerActions}
+          props={{ customer: value._id, phone: value.mobile || value.phone, prospect: true }}
+        />{/if}
       <MailPanel {value} />
     {/if}
   </section>

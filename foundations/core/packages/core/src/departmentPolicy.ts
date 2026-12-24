@@ -13,18 +13,34 @@ export const departmentModuleSettingsClass = 'departments:class:ModuleSettings'
 export const departmentModuleGrantClass = 'departments:class:ModuleGrant'
 export const departmentModuleSettingsId = 'departments:ids:ModuleSettings'
 
-const alwaysAvailable = ['dashboard', 'today-tasks', 'inbox', 'whatsapp-inbox', 'chunter', 'departments', 'time', 'calendar', 'setting', 'applications']
+const alwaysAvailable = [
+  'dashboard',
+  'today-tasks',
+  'inbox',
+  'whatsapp-inbox',
+  'chunter',
+  'departments',
+  'time',
+  'calendar',
+  'setting',
+  'applications'
+]
 export const moduleRoles = ['admin', 'supervisor', 'employee', 'reader'] as const
-export type ModuleRole = typeof moduleRoles[number]
+export type ModuleRole = (typeof moduleRoles)[number]
 export type ModuleLevel = 'none' | 'view' | 'edit'
 export type ModuleAccess = Record<string, Record<ModuleRole, ModuleLevel>>
-export type CompanyModuleDefaults = Partial<Record<'employee' | 'supervisor' | 'maintainer', Record<string, ModuleLevel>>>
+export type CompanyModuleDefaults = Partial<
+Record<'employee' | 'supervisor' | 'maintainer', Record<string, ModuleLevel>>
+>
 
 export function companyModuleRole (role: string): keyof CompanyModuleDefaults | undefined {
   return role === 'USER' ? 'employee' : role === 'MAINTAINER' ? 'maintainer' : undefined
 }
 
-export function companyModuleDefault (defaults: CompanyModuleDefaults | undefined, role: string): Record<string, ModuleLevel> | undefined {
+export function companyModuleDefault (
+  defaults: CompanyModuleDefaults | undefined,
+  role: string
+): Record<string, ModuleLevel> | undefined {
   const key = companyModuleRole(role)
   return key === undefined ? undefined : defaults?.[key]
 }
@@ -45,7 +61,7 @@ export interface DepartmentModuleException {
 }
 
 export function normalizeModuleExtra (extra: DepartmentModuleException['extra']): ModuleExtra {
-  return Array.isArray(extra) ? Object.fromEntries(extra.map((alias) => [alias, 'edit'])) : extra as ModuleExtra
+  return Array.isArray(extra) ? Object.fromEntries(extra.map((alias) => [alias, 'edit'])) : (extra as ModuleExtra)
 }
 
 export function defaultModuleLevel (alias: string, role: ModuleRole, modules?: readonly string[]): ModuleLevel {
@@ -64,8 +80,11 @@ export function effectiveDepartmentModules (
   companyDefault?: Record<string, ModuleLevel>
 ): (alias: string) => ModuleLevel {
   if (owner || !enabled) return () => 'edit'
-  const membership = departments.flatMap((dept) => dept.archived ? [] :
-    moduleRoles.filter((role) => dept.members[role].includes(person)).map((role) => ({ dept, role })))
+  const membership = departments.flatMap((dept) =>
+    dept.archived
+      ? []
+      : moduleRoles.filter((role) => dept.members[role].includes(person)).map((role) => ({ dept, role }))
+  )
   const extra = normalizeModuleExtra(grant?.extra ?? {})
   const blocked = new Set(grant?.blocked)
   return (alias) => {
@@ -75,14 +94,19 @@ export function effectiveDepartmentModules (
     if (membership.length === 0) {
       if (alias === 'whatsapp') {
         if (level === 'none') return 'edit'
-      } else if (!Object.prototype.hasOwnProperty.call(extra, alias) &&
-        companyDefault !== undefined && Object.prototype.hasOwnProperty.call(companyDefault, alias)) {
+      } else if (
+        !Object.prototype.hasOwnProperty.call(extra, alias) &&
+        companyDefault !== undefined &&
+        Object.prototype.hasOwnProperty.call(companyDefault, alias)
+      ) {
         level = companyDefault[alias]
       }
     }
     for (const { dept, role } of membership) {
-      const candidate = dept.moduleAccess === undefined ? defaultModuleLevel(alias, role, dept.modules) :
-        dept.moduleAccess[alias]?.[role] ?? (alias === 'whatsapp' ? 'edit' : 'none')
+      const candidate =
+        dept.moduleAccess === undefined
+          ? defaultModuleLevel(alias, role, dept.modules)
+          : (dept.moduleAccess[alias]?.[role] ?? (alias === 'whatsapp' ? 'edit' : 'none'))
       if (moduleLevelRank[candidate] > moduleLevelRank[level]) level = candidate
     }
     return alias === 'whatsapp' && level !== 'none' ? 'edit' : level
@@ -97,20 +121,28 @@ export function canChangeDepartmentModuleException (
   before: DepartmentModuleException,
   after: DepartmentModuleException
 ): boolean {
-  const scope = departments.filter((dept) => !dept.archived && dept.members.admin.includes(actor) &&
-    moduleRoles.some((role) => dept.members[role].includes(person)))
+  const scope = departments.filter(
+    (dept) =>
+      !dept.archived &&
+      dept.members.admin.includes(actor) &&
+      moduleRoles.some((role) => dept.members[role].includes(person))
+  )
   if (scope.length === 0) return false
   const previous = normalizeModuleExtra(before.extra)
   const next = normalizeModuleExtra(after.extra)
   for (const alias of new Set([...Object.keys(previous), ...Object.keys(next)])) {
     if (previous[alias] === next[alias]) continue
-    const rank = (level: ModuleLevel): number => moduleLevelRank[alias === 'whatsapp' && level !== 'none' ? 'edit' : level]
-    if (Math.max(rank(previous[alias] ?? 'none'), rank(next[alias] ?? 'none')) >
-      moduleLevelRank[allowed(alias)]) return false
+    const rank = (level: ModuleLevel): number =>
+      moduleLevelRank[alias === 'whatsapp' && level !== 'none' ? 'edit' : level]
+    if (Math.max(rank(previous[alias] ?? 'none'), rank(next[alias] ?? 'none')) > moduleLevelRank[allowed(alias)]) {
+      return false
+    }
   }
-  return [...before.blocked, ...after.blocked].every((alias) =>
-    before.blocked.includes(alias) === after.blocked.includes(alias) ||
-    effectiveDepartmentModules(person, false, true, scope)(alias) !== 'none')
+  return [...before.blocked, ...after.blocked].every(
+    (alias) =>
+      before.blocked.includes(alias) === after.blocked.includes(alias) ||
+      effectiveDepartmentModules(person, false, true, scope)(alias) !== 'none'
+  )
 }
 
 // Auraplex: the server and both settings pages classify application forms identically.
@@ -124,7 +156,9 @@ export interface ApplicationProcess extends Doc {
 export function applicationFormTypes (hierarchy: Hierarchy, processes: ApplicationProcess[]): Ref<Class<Doc>>[] {
   const card = 'card:class:Card' as Ref<Class<Doc>>
   const userMixin = 'setting:mixin:UserMixin' as Ref<Mixin<Class<Doc>>>
-  return [...new Set(processes.filter((process) => process.automationOnly !== true).map((process) => process.masterTag))]
+  return [
+    ...new Set(processes.filter((process) => process.automationOnly !== true).map((process) => process.masterTag))
+  ]
     .filter((type) => hierarchy.hasClass(type) && !hierarchy.isMixin(type) && hierarchy.isDerived(type, card))
     .filter((type) => {
       const tag = hierarchy.getClass(type) as Class<Doc> & { removed?: boolean }

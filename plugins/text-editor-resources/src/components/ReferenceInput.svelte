@@ -237,7 +237,7 @@
             showTooltip={{
               label: labelCancel ?? view.string.Cancel
             }}
-            on:click={onCancel}
+            on:click={() => onCancel?.()}
           />
           <Button
             {loading}

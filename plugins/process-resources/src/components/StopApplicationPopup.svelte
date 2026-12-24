@@ -55,14 +55,22 @@
     <div class="what">「{title}」</div>
     <div>
       {approved
-        ? L('这张单已经批准过。取消后审批过的人会收到通知，单子保留，状态变成"已取消"。', 'It was already approved. Approvers are told, the form is kept as "Cancelled".')
-        : L('还没人审批。撤回后审批人的待办会消失，单子保留，状态变成"已撤回"。', 'Nobody approved it yet. Their to-dos go away, the form is kept as "Withdrawn".')}
+        ? L(
+          '这张单已经批准过。取消后审批过的人会收到通知，单子保留，状态变成"已取消"。',
+          'It was already approved. Approvers are told, the form is kept as "Cancelled".'
+        )
+        : L(
+          '还没人审批。撤回后审批人的待办会消失，单子保留，状态变成"已撤回"。',
+          'Nobody approved it yet. Their to-dos go away, the form is kept as "Withdrawn".'
+        )}
     </div>
     <textarea
       class="reason"
       rows="3"
       bind:value={reason}
-      placeholder={approved ? L('原因（必填），比如：不用请假了', 'Reason (required)') : L('原因（可以不填）', 'Reason (optional)')}
+      placeholder={approved
+        ? L('原因（必填），比如：不用请假了', 'Reason (required)')
+        : L('原因（可以不填）', 'Reason (optional)')}
     />
     {#if error !== ''}<div class="error">{error}</div>{/if}
   </div>

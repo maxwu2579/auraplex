@@ -71,15 +71,21 @@ function workbookRows (worksheet: Document, shared: string[]): WorkbookRow[] {
   })
 }
 
-function openWorkbook (data: Uint8Array): { sheets: Map<string, string | undefined>, shared: string[], date1904: boolean } {
+function openWorkbook (data: Uint8Array): {
+  sheets: Map<string, string | undefined>
+  shared: string[]
+  date1904: boolean
+} {
   const fixed = new Set(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/sharedStrings.xml'])
   const parts = unzipSync(data, { filter: (file) => fixed.has(file.name) })
   const workbook = xml(parts['xl/workbook.xml'])
   const links = relationships(xml(parts['xl/_rels/workbook.xml.rels']))
-  const sheets = new Map(elements(workbook, 'sheet').map((item) => [
-    item.getAttribute('name') ?? '',
-    links.get(item.getAttributeNS(rel, 'id') ?? '')
-  ]))
+  const sheets = new Map(
+    elements(workbook, 'sheet').map((item) => [
+      item.getAttribute('name') ?? '',
+      links.get(item.getAttributeNS(rel, 'id') ?? '')
+    ])
+  )
   const shared =
     parts['xl/sharedStrings.xml'] === undefined
       ? []
@@ -93,8 +99,11 @@ function openWorkbook (data: Uint8Array): { sheets: Map<string, string | undefin
 }
 
 /** Reads only the target worksheet and shared strings; media are never decompressed. */
-export function readWorkbookSheet (data: Uint8Array, name: string, missingSheet: string):
-{ rows: WorkbookRow[], date1904: boolean } {
+export function readWorkbookSheet (
+  data: Uint8Array,
+  name: string,
+  missingSheet: string
+): { rows: WorkbookRow[], date1904: boolean } {
   const { sheets, shared, date1904 } = openWorkbook(data)
   if (!sheets.has(name)) throw new Error(tt(missingSheet))
   const target = sheets.get(name)

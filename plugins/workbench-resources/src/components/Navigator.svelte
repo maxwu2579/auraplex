@@ -80,8 +80,12 @@
   })
 
   let requestIndex = 0
-  async function update (model: NavigatorModel, spaces: Space[], preferences: Map<Ref<Doc>, SpacePreference>,
-    moduleLevel: (alias: string) => string) {
+  async function update (
+    model: NavigatorModel,
+    spaces: Space[],
+    preferences: Map<Ref<Doc>, SpacePreference>,
+    moduleLevel: (alias: string) => string
+  ) {
     shownSpaces = spaces.filter((sp) => !sp.archived && (model.hideStarred || !preferences.has(sp._id)))
     starred = model.hideStarred ? [] : spaces.filter((sp) => preferences.has(sp._id))
     if (model.specials !== undefined) {

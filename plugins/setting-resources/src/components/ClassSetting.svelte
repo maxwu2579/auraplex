@@ -108,9 +108,14 @@
     'materials:class:Material'
   ] as Array<Ref<Class<Doc>>>
   let search: string | undefined
-  $: commonClasses = ofClass === undefined
-    ? commonIds.filter(id => rawClasses.some(candidate => candidate._id === id && candidate.hidden !== true && candidate.label !== undefined))
-    : []
+  $: commonClasses =
+    ofClass === undefined
+      ? commonIds.filter((id) =>
+        rawClasses.some(
+          (candidate) => candidate._id === id && candidate.hidden !== true && candidate.label !== undefined
+        )
+      )
+      : []
   $: commonMatches = commonClasses.filter((id) => matches === undefined || matches.has(id))
   $: term = search?.trim().toLocaleLowerCase() ?? ''
   // Auraplex: keep the previous result on screen until the new search finishes, so the list doesn't flash empty.
@@ -124,19 +129,17 @@
     if (run === searchRun) matches = result
   }
 
-  async function matchClasses (
-    candidates: Class<Doc>[],
-    term: string,
-    language: string
-  ): Promise<Set<Ref<Class<Doc>>>> {
+  async function matchClasses (candidates: Class<Doc>[], term: string, language: string): Promise<Set<Ref<Class<Doc>>>> {
     const languages = [...new Set([language, 'en', 'zh'])]
-    const matches = await Promise.all(candidates.map(async (candidate) => {
-      if (candidate.hidden === true || candidate.label === undefined) return undefined
-      const names = await Promise.allSettled(languages.map(language => translate(candidate.label, {}, language)))
-      return names.some(name => name.status === 'fulfilled' && name.value.toLocaleLowerCase().includes(term))
-        ? candidate._id
-        : undefined
-    }))
+    const matches = await Promise.all(
+      candidates.map(async (candidate) => {
+        if (candidate.hidden === true || candidate.label === undefined) return undefined
+        const names = await Promise.allSettled(languages.map((language) => translate(candidate.label, {}, language)))
+        return names.some((name) => name.status === 'fulfilled' && name.value.toLocaleLowerCase().includes(term))
+          ? candidate._id
+          : undefined
+      })
+    )
     return new Set(matches.filter((id): id is Ref<Class<Doc>> => id !== undefined))
   }
 
@@ -172,17 +175,32 @@
       <Scroller>
         {#if commonMatches.length > 0}
           <NavGroup label={setting.string.ClassDirectoryCommon} categoryName="common-classes" noDivider isFold>
-            <ClassHierarchy classes={commonMatches} {_class} flat on:select={(event) => { selectClass(event.detail) }} />
+            <ClassHierarchy
+              classes={commonMatches}
+              {_class}
+              flat
+              on:select={(event) => {
+                selectClass(event.detail)
+              }}
+            />
           </NavGroup>
         {/if}
         <!-- Auraplex: common types also stay in the full tree, so their sub-types keep their parent -->
-        <NavGroup label={setting.string.Classes} highlighted={_class !== undefined} categoryName="classes" noDivider isFold>
+        <NavGroup
+          label={setting.string.Classes}
+          highlighted={_class !== undefined}
+          categoryName="classes"
+          noDivider
+          isFold
+        >
           <ClassHierarchy
             {classes}
             {_class}
             {ofClass}
             {matches}
-            on:select={(event) => { selectClass(event.detail) }}
+            on:select={(event) => {
+              selectClass(event.detail)
+            }}
           />
         </NavGroup>
       </Scroller>

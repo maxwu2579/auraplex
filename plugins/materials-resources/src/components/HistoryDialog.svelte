@@ -106,7 +106,9 @@
               <td class="number">{formatQuantity(movement.balance)}</td>
               <td class="text">
                 {#if movement.purchaseOrder !== undefined}
-                  <button on:click={() => (purchaseId = movement.purchaseOrder)}>{movement.purpose ?? movement.purchaseOrder}</button>
+                  <button on:click={() => (purchaseId = movement.purchaseOrder)}
+                    >{movement.purpose ?? movement.purchaseOrder}</button
+                  >
                 {:else}{movement.reason ?? movement.purpose ?? ''}{/if}
               </td>
               <td>{people[movement.createdBy ?? movement.modifiedBy] ?? ''}</td>

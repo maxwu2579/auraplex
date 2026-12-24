@@ -4,9 +4,11 @@ export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 let activeAccount: string | undefined
 export const getThemeAccount = (): string | undefined => activeAccount
-export const setThemeAccount = (account: string | undefined): void => { activeAccount = account }
+export const setThemeAccount = (account: string | undefined): void => {
+  activeAccount = account
+}
 
-const themeKey = (account?: string): string => account === undefined ? 'theme' : 'theme:' + account
+const themeKey = (account?: string): string => (account === undefined ? 'theme' : 'theme:' + account)
 
 export function readTheme (storage: ThemeStorage, account?: string): string {
   try {

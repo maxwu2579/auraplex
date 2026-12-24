@@ -2,12 +2,15 @@
 import { normalizeEmail } from './rules'
 import type { Prospect, ProspectMail, ProspectStatus } from './index'
 
-export function prospectMailStatus (prospect: Pick<Prospect, 'status' | 'mailStatus'>): Exclude<ProspectStatus, 'converted'> {
-  return prospect.status === 'converted' ? prospect.mailStatus ?? 'new' : prospect.status
+export function prospectMailStatus (
+  prospect: Pick<Prospect, 'status' | 'mailStatus'>
+): Exclude<ProspectStatus, 'converted'> {
+  return prospect.status === 'converted' ? (prospect.mailStatus ?? 'new') : prospect.status
 }
 
 export function updateProspectMailStatus (
-  prospect: Pick<Prospect, 'status'>, status: 'sent' | 'replied'
+  prospect: Pick<Prospect, 'status'>,
+  status: 'sent' | 'replied'
 ): Partial<Pick<Prospect, 'status' | 'mailStatus'>> {
   return prospect.status === 'converted' ? { mailStatus: status } : { status }
 }
@@ -20,7 +23,9 @@ export function canSendMail (
   const status = prospectMailStatus(prospect)
   if (status === 'do-not-send' || status === 'bounced') return '该客户不能发送邮件'
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(prospect.email.trim())) return '客户邮箱无效'
-  if (prospect.lastEmailAt !== undefined && now - prospect.lastEmailAt < SEND_COOLDOWN_MS) { return '发送过于频繁，请稍后再试' }
+  if (prospect.lastEmailAt !== undefined && now - prospect.lastEmailAt < SEND_COOLDOWN_MS) {
+    return '发送过于频繁，请稍后再试'
+  }
   return undefined
 }
 /** The headers contain opaque message IDs, not email addresses; preserve case. */
@@ -28,8 +33,7 @@ export function messageIds (header: string): string[] {
   return [...header.matchAll(/<[^<>\s]{1,998}>/g)].map((match) => match[0])
 }
 export type MatchResult =
-  | { kind: 'matched', prospect: Prospect, outgoing: ProspectMail }
-  | { kind: 'unmatched' | 'ambiguous' }
+  { kind: 'matched', prospect: Prospect, outgoing: ProspectMail } | { kind: 'unmatched' | 'ambiguous' }
 /** Match only a previously sent message. Never guess if the references or sender identify multiple customers. */
 export function matchReply (
   sender: string,

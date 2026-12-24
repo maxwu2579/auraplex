@@ -296,7 +296,7 @@
           kind={'primary'}
           loading={isLoading}
           disabled={state.buttons.primary.disabled}
-          on:click={state.buttons.primary.handler}
+          on:click={() => state.buttons?.primary?.handler?.()}
         />
       {/if}
 

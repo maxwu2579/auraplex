@@ -126,7 +126,10 @@
 
     &.selected {
       background-color: var(--theme-active-surface);
-      .icon-container, .app-label { color: var(--theme-accent); }
+      .icon-container,
+      .app-label {
+        color: var(--theme-accent);
+      }
     }
     &.navigator {
       border-color: var(--theme-button-border);

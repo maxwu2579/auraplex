@@ -26,7 +26,9 @@ describe('pickDepartmentApprovers', () => {
   })
 
   it('admin step: an admin gets it back to pass it or hand it on', () => {
-    expect(pickDepartmentApprovers(a('admin1'), [{ ...sales, administrators: [a('admin1'), a('admin2')] }], 'admin')).toEqual(['admin1'])
+    expect(
+      pickDepartmentApprovers(a('admin1'), [{ ...sales, administrators: [a('admin1'), a('admin2')] }], 'admin')
+    ).toEqual(['admin1'])
   })
 
   it('supervisor step: first supervisor that is not the applicant, for admins too', () => {
@@ -38,13 +40,21 @@ describe('pickDepartmentApprovers', () => {
 
   it('one per department, skips archived ones, outsiders get it back', () => {
     const prod = { administrators: [a('admin2')], supervisors: [a('sup3')], employees: [a('emp1')] }
-    expect(pickDepartmentApprovers(a('emp1'), [sales, prod, { ...prod, archived: true }], 'admin')).toEqual(['admin1', 'admin2'])
+    expect(pickDepartmentApprovers(a('emp1'), [sales, prod, { ...prod, archived: true }], 'admin')).toEqual([
+      'admin1',
+      'admin2'
+    ])
     expect(pickDepartmentApprovers(a('nobody'), [sales, prod], 'admin')).toEqual(['nobody'])
   })
 })
 
 describe('pickResponsibleApprovers', () => {
-  const hr = { administrators: [a('hrAdmin')], supervisors: [a('hrSup')], employees: [a('hrEmp')], applicationTypes: ['leave'] }
+  const hr = {
+    administrators: [a('hrAdmin')],
+    supervisors: [a('hrSup')],
+    employees: [a('hrEmp')],
+    applicationTypes: ['leave']
+  }
 
   it('a form with a responsible department goes to its admin, whoever applies', () => {
     expect(pickResponsibleApprovers(a('emp1'), [sales, hr], ['leave'], 'admin')).toEqual(['hrAdmin'])

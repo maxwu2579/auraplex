@@ -47,41 +47,74 @@ export function recordingRoutes (
     })
   }
 
-  const active = async (roomName: string): Promise<boolean> => (await egress.listEgress({ active: true, roomName })).length > 0
+  const active = async (roomName: string): Promise<boolean> =>
+    (await egress.listEgress({ active: true, roomName })).length > 0
 
-  async function roomRequest (req: Request, res: Response): Promise<{
-    roomName: string
-    meeting: MeetingMinutes
-    workspace: WorkspaceUuid
-  } | undefined> {
-    if (store === undefined) { res.sendStatus(503); return }
+  async function roomRequest (
+    req: Request,
+    res: Response
+  ): Promise<
+    | {
+      roomName: string
+      meeting: MeetingMinutes
+      workspace: WorkspaceUuid
+    }
+    | undefined
+    > {
+    if (store === undefined) {
+      res.sendStatus(503)
+      return
+    }
     const login = await authenticate(req)
-    if (login === undefined) { res.sendStatus(401); return }
+    if (login === undefined) {
+      res.sendStatus(401)
+      return
+    }
     const roomName = req.body?.roomName
-    if (typeof roomName !== 'string') { res.sendStatus(400); return }
+    if (typeof roomName !== 'string') {
+      res.sendStatus(400)
+      return
+    }
     const [workspace, room] = roomRefs(roomName)
-    if (workspace !== login.workspace || !room) { res.sendStatus(404); return }
+    if (workspace !== login.workspace || (room ?? '') === '') {
+      res.sendStatus(404)
+      return
+    }
     const meeting = await WorkspaceClient.run(workspace, async (client) => await client.activeMeeting(room))
-    if (meeting === undefined) { res.sendStatus(404); return }
+    if (meeting === undefined) {
+      res.sendStatus(404)
+      return
+    }
     const members = await rooms.listParticipants(roomName)
     const attendees = members.map((participant) => attendingAccount(roomName, participant.metadata, config.ApiSecret))
-    if (!attendees.includes(login.account)) { res.sendStatus(403); return }
+    if (!attendees.includes(login.account)) {
+      res.sendStatus(403)
+      return
+    }
     for (const account of new Set(attendees)) {
       if (account !== undefined) await store.markAttendance(workspace, meeting._id, account)
     }
     return { roomName, meeting, workspace }
   }
 
-  handle('get', '/checkRecordAvailable', async (_req, res) => { res.json(store !== undefined) })
+  handle('get', '/checkRecordAvailable', async (_req, res) => {
+    res.json(store !== undefined)
+  })
 
   handle('post', '/startRecord', async (req, res) => {
     const scope = await roomRequest(req, res)
     if (scope === undefined || store === undefined) return
     const { roomName, workspace, meeting } = scope
-    if (starting.has(roomName) || ending.has(roomName)) { res.sendStatus(409); return }
+    if (starting.has(roomName) || ending.has(roomName)) {
+      res.sendStatus(409)
+      return
+    }
     starting.add(roomName)
     try {
-      if (await active(roomName)) { res.sendStatus(409); return }
+      if (await active(roomName)) {
+        res.sendStatus(409)
+        return
+      }
       const id = randomUUID()
       const startedOn = Date.now()
       const name = 'Meeting-' + new Date(startedOn).toISOString().slice(0, 19).replaceAll(':', '-') + '.mp4'
@@ -95,16 +128,24 @@ export function recordingRoutes (
           case: 's3',
           value: new S3Upload({
             endpoint: Number.isInteger(s3.port) ? s3.endpoint + ':' + s3.port : s3.endpoint,
-            accessKey: s3.accessKey, secret: s3.secretKey, region: s3.region ?? 'auto',
-            bucket: store.bucket, forcePathStyle: true
+            accessKey: s3.accessKey,
+            secret: s3.secretKey,
+            region: s3.region ?? 'auto',
+            bucket: store.bucket,
+            forcePathStyle: true
           })
         }
       })
       await setMetadata(roomName, { recording: true })
       try {
-        const result = await egress.startRoomCompositeEgress(roomName, { file: output }, {
-          layout: 'grid', encodingOptions: getRecordingPreset(config.RecordingPreset).preset
-        })
+        const result = await egress.startRoomCompositeEgress(
+          roomName,
+          { file: output },
+          {
+            layout: 'grid',
+            encodingOptions: getRecordingPreset(config.RecordingPreset).preset
+          }
+        )
         if (result.status === EgressStatus.EGRESS_FAILED || result.status === EgressStatus.EGRESS_ABORTED) {
           throw new Error('Recording could not start')
         }
@@ -123,7 +164,10 @@ export function recordingRoutes (
     const scope = await roomRequest(req, res)
     if (scope === undefined) return
     const { roomName } = scope
-    if (starting.has(roomName) || ending.has(roomName)) { res.sendStatus(409); return }
+    if (starting.has(roomName) || ending.has(roomName)) {
+      res.sendStatus(409)
+      return
+    }
     ending.add(roomName)
     try {
       for (const run of await egress.listEgress({ active: true, roomName })) await egress.stopEgress(run.egressId)
@@ -134,18 +178,41 @@ export function recordingRoutes (
     }
   })
 
-  async function authorize (req: Request, res: Response): Promise<{
-    workspace: WorkspaceUuid
-    meeting: Ref<MeetingMinutes>
-  } | undefined> {
-    if (store === undefined) { res.sendStatus(404); return }
+  async function authorize (
+    req: Request,
+    res: Response
+  ): Promise<
+    | {
+      workspace: WorkspaceUuid
+      meeting: Ref<MeetingMinutes>
+    }
+    | undefined
+    > {
+    if (store === undefined) {
+      res.sendStatus(404)
+      return
+    }
     const login = await authenticate(req)
-    if (login === undefined) { res.sendStatus(401); return }
+    if (login === undefined) {
+      res.sendStatus(401)
+      return
+    }
     const meeting = req.params.meeting as Ref<MeetingMinutes>
-    try { recordingKey(login.workspace, meeting, 'validate') } catch { res.sendStatus(404); return }
-    const allowed = await canViewRecording(login.role === AccountRole.Owner, login.account,
-      async (account) => await store.wasPresent(login.workspace, meeting, account))
-    if (!allowed) { res.sendStatus(404); return }
+    try {
+      recordingKey(login.workspace, meeting, 'validate')
+    } catch {
+      res.sendStatus(404)
+      return
+    }
+    const allowed = await canViewRecording(
+      login.role === AccountRole.Owner,
+      login.account,
+      async (account) => await store.wasPresent(login.workspace, meeting, account)
+    )
+    if (!allowed) {
+      res.sendStatus(404)
+      return
+    }
     res.setHeader('Cache-Control', 'private, no-store')
     return { workspace: login.workspace, meeting }
   }
@@ -159,12 +226,21 @@ export function recordingRoutes (
     const scope = await authorize(req, res)
     if (scope === undefined || store === undefined) return
     const id = req.params.id
-    if (!/^[0-9a-f-]{36}$/.test(id)) { res.sendStatus(404); return }
+    if (!/^[0-9a-f-]{36}$/.test(id)) {
+      res.sendStatus(404)
+      return
+    }
     const { workspace, meeting } = scope
     const recording = await store.details(workspace, meeting, id)
-    if (recording?.complete !== true) { res.sendStatus(404); return }
+    if (recording?.complete !== true) {
+      res.sendStatus(404)
+      return
+    }
     const file = await store.open(workspace, meeting, id)
-    if (file === undefined) { res.sendStatus(404); return }
+    if (file === undefined) {
+      res.sendStatus(404)
+      return
+    }
     if (file.size !== undefined) res.setHeader('Content-Length', file.size)
     res.attachment(recording.name)
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -178,7 +254,9 @@ export function recordingRoutes (
       const account = attendingAccount(roomName, event.participant.metadata, config.ApiSecret)
       if (account === undefined) return
       const [workspace, room] = roomRefs(roomName)
-      if (!workspace || !room) return
+      if (workspace === undefined || room === undefined || (workspace as string) === '' || (room as string) === '') {
+        return
+      }
       const meeting = await WorkspaceClient.run(workspace, async (client) => await client.activeMeeting(room))
       const occurredOn = Number(event.createdAt) * 1000
       if (meeting !== undefined && (occurredOn === 0 || (meeting.createdOn ?? 0) <= occurredOn + 999)) {
@@ -199,7 +277,11 @@ export function recordingRoutes (
         }
       }
     }
-    if (!starting.has(run.roomName) && !await active(run.roomName) && (await rooms.listRooms([run.roomName])).length > 0) {
+    if (
+      !starting.has(run.roomName) &&
+      !(await active(run.roomName)) &&
+      (await rooms.listRooms([run.roomName])).length > 0
+    ) {
       await setMetadata(run.roomName, { recording: false })
     }
   }

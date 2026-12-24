@@ -53,7 +53,7 @@ export async function convertToLead (
 ): Promise<Ref<Lead>> {
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<never>((_, reject) => {
+  const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       const error = new LeadConversionTimeout()
       controller.abort(error)
@@ -211,17 +211,25 @@ async function convert (
       { customerDescription: null }
     )
   }
-  const last = funnel === undefined
-    ? undefined
-    : await client.findOne(lead.class.Lead, { space: funnel._id, status }, { sort: { rank: SortingOrder.Descending } })
+  const last =
+    funnel === undefined
+      ? undefined
+      : await client.findOne(
+        lead.class.Lead,
+        { space: funnel._id, status },
+        { sort: { rank: SortingOrder.Descending } }
+      )
   // Do not start writes if a stalled read finishes after the UI has already timed out.
   if (signal.aborted) throw new LeadConversionTimeout()
   const incremented = await client.update(sequence, { $inc: { sequence: 1 } }, true)
   const number = (incremented as { object?: { sequence: number } }).object?.sequence
   if (typeof number !== 'number') throw new Error('Lead number could not be allocated')
   const builtinLabels = new Map([
-    ['title', '职位 / Job title'], ['country', '国家 / Country'], ['industry', '行业 / Industry'],
-    ['source', '来源 / Source'], ['notes', '备注 / Notes']
+    ['title', '职位 / Job title'],
+    ['country', '国家 / Country'],
+    ['industry', '行业 / Industry'],
+    ['source', '来源 / Source'],
+    ['notes', '备注 / Notes']
   ])
   const description = jsonToMarkup({
     type: MarkupNodeType.doc,
@@ -230,11 +238,13 @@ async function convert (
       if (field.builtin && builtinLabel === undefined) return []
       const value = prospectFieldValue(prospect, field).trim()
       if (value === '') return []
-      const label = field.label || builtinLabel || field.key
-      return [{
-        type: MarkupNodeType.paragraph,
-        content: [{ type: MarkupNodeType.text, text: label + ': ' + value }]
-      }]
+      const label = [field.label, builtinLabel].find((text) => (text ?? '') !== '') ?? field.key
+      return [
+        {
+          type: MarkupNodeType.paragraph,
+          content: [{ type: MarkupNodeType.text, text: label + ': ' + value }]
+        }
+      ]
     })
   })
   await ops.addCollection(

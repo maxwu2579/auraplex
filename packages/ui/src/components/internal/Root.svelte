@@ -287,13 +287,13 @@
             </MobileMenu>
             <RootBarExtension position="right" filter="search" />
           {:else}
-          <Settings />
-          <Clock />
-          <div class="flex-row-center flex-gap-0-5">
-            {#if !secondRow}
-              <RootBarExtension position="right" />
-            {/if}
-          </div>
+            <Settings />
+            <Clock />
+            <div class="flex-row-center flex-gap-0-5">
+              {#if !secondRow}
+                <RootBarExtension position="right" />
+              {/if}
+            </div>
           {/if}
         </div>
       </div>
@@ -420,15 +420,26 @@
         transparent var(--phone-safe-top)
       );
     }
-    :global(.work-page .work-surface-button), :global(.work-page .work-controls button),
-    :global(.antiPanel-navigator .hulyNavItem-container), :global(.hulyHeader-buttonsGroup button) {
+    :global(.work-page .work-surface-button),
+    :global(.work-page .work-controls button),
+    :global(.antiPanel-navigator .hulyNavItem-container),
+    :global(.hulyHeader-buttonsGroup button) {
       min-height: var(--theme-control-height);
     }
-    .antiStatusBar > div { padding-inline: var(--theme-work-gap); }
-    .antiStatusBar :global(#statusbar-search) { width: var(--theme-control-height); height: var(--theme-control-height); }
+    .antiStatusBar > div {
+      padding-inline: var(--theme-work-gap);
+    }
+    .antiStatusBar :global(#statusbar-search) {
+      width: var(--theme-control-height);
+      height: var(--theme-control-height);
+    }
     .antiStatusBar:has(:global(.dot.pulse)) :global(.mobile-trigger)::after {
-      content: ''; display: inline-block; width: var(--theme-work-gap); height: var(--theme-work-gap);
-      border-radius: 50%; background: var(--theme-danger);
+      content: '';
+      display: inline-block;
+      width: var(--theme-work-gap);
+      height: var(--theme-work-gap);
+      border-radius: 50%;
+      background: var(--theme-danger);
     }
   }
 </style>

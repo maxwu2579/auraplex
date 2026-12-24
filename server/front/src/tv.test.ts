@@ -14,42 +14,86 @@ const day = 86_400_000
 const key = 'a1'.repeat(24)
 const ws = '2ce45a04-b158-4fe8-8dbd-2ae22f24ff88'
 const order = (number: string, extra: any = {}, stage: any = {}): any => ({
-  number, title: 'Machine', customer: 'Secret customer', note: 'Secret note', paidAmount: '999', salesOwner: 'person', state: 'active', current: 0,
-  stages: [{ id: 'a', name: 'Design', status: 'active', startedOn: now, assignee: 'person', steps: [], ...stage }, { id: 'b', name: 'Build', status: 'waiting', steps: [] }],
+  number,
+  title: 'Machine',
+  customer: 'Secret customer',
+  note: 'Secret note',
+  paidAmount: '999',
+  salesOwner: 'person',
+  state: 'active',
+  current: 0,
+  stages: [
+    { id: 'a', name: 'Design', status: 'active', startedOn: now, assignee: 'person', steps: [], ...stage },
+    { id: 'b', name: 'Build', status: 'waiting', steps: [] }
+  ],
   ...extra
 })
 const data = (over: Partial<TvData> = {}): TvData => ({
-  url: 'demo', settings: { key, welcome: 'Hello' } as any, cards: [], orders: [order('ORD-0001')], ...over
+  url: 'demo',
+  settings: { key, welcome: 'Hello' } as any,
+  cards: [],
+  orders: [order('ORD-0001')],
+  ...over
 })
 
 test('the board holds only screen fields and puts urgent orders first', () => {
-  const board = buildBoard(data({
-    orders: [
-      order('ORD-0001'), order('ORD-0002', {}, { steps: [{ name: 'Draw', done: false, estimateDays: 3, startedOn: now }] }),
-      order('ORD-0003', {}, { limitDays: 1, startedOn: now - 2 * day }), order('ORD-0004', { state: 'done' }),
-      order('ORD-0005', {}, { status: 'waiting' })
-    ]
-  }), now)
+  const board = buildBoard(
+    data({
+      orders: [
+        order('ORD-0001'),
+        order('ORD-0002', {}, { steps: [{ name: 'Draw', done: false, estimateDays: 3, startedOn: now }] }),
+        order('ORD-0003', {}, { limitDays: 1, startedOn: now - 2 * day }),
+        order('ORD-0004', { state: 'done' }),
+        order('ORD-0005', {}, { status: 'waiting' })
+      ]
+    }),
+    now
+  )
   expect((board.orders as any[]).map((it) => [it.number, it.state, it.days])).toEqual([
-    ['ORD-0003', 'overdue', 2], ['ORD-0002', 'remaining', 3], ['ORD-0001', 'active', undefined], ['ORD-0005', 'payment', undefined]])
+    ['ORD-0003', 'overdue', 2],
+    ['ORD-0002', 'remaining', 3],
+    ['ORD-0001', 'active', undefined],
+    ['ORD-0005', 'payment', undefined]
+  ])
   const text = JSON.stringify(board)
   for (const hidden of ['Secret', '999', 'person":"person', key]) expect(text).not.toContain(hidden)
 })
 
 test('cards with a time show on their day only, others stay, trucks that left disappear', () => {
   const card = (title: string, extra: any = {}): any => ({ kind: 'pickup', title, ...extra })
-  const board = buildBoard(data({
-    cards: [card('notice', { kind: 'notice' }), card('later', { at: now + 3600_000 }), card('soon', { at: now + 60_000 }),
-      card('tomorrow', { at: now + day }), card('yesterday', { at: now - day }), card('gone', { at: now, status: 'left' })]
-  }), now)
+  const board = buildBoard(
+    data({
+      cards: [
+        card('notice', { kind: 'notice' }),
+        card('later', { at: now + 3600_000 }),
+        card('soon', { at: now + 60_000 }),
+        card('tomorrow', { at: now + day }),
+        card('yesterday', { at: now - day }),
+        card('gone', { at: now, status: 'left' })
+      ]
+    }),
+    now
+  )
   expect((board.cards as any[]).map((it) => it.title)).toEqual(['soon', 'later', 'notice'])
-  const lines = [{ label: 'In charge', value: 'Ann' }, { label: 'Gate', value: '2' }]
-  expect((buildBoard(data({ cards: [card('rows', { lines, modifiedBy: 'person' })] }), now).cards as any[])[0]).toEqual({ kind: 'pickup', title: 'rows', lines })
+  const lines = [
+    { label: 'In charge', value: 'Ann' },
+    { label: 'Gate', value: '2' }
+  ]
+  expect((buildBoard(data({ cards: [card('rows', { lines, modifiedBy: 'person' })] }), now).cards as any[])[0]).toEqual(
+    { kind: 'pickup', title: 'rows', lines }
+  )
 })
 
 test('an empty key never opens the screen', () => {
   expect(keyMatches(key, key)).toBe(true)
-  for (const [a, b] of [[undefined, undefined], ['', ''], [undefined, ''], [key, ''], [key, key.slice(1)], [key, [key]]]) {
+  for (const [a, b] of [
+    [undefined, undefined],
+    ['', ''],
+    [undefined, ''],
+    [key, ''],
+    [key, key.slice(1)],
+    [key, [key]]
+  ]) {
     expect(keyMatches(a as any, b)).toBe(false)
   }
 })
@@ -63,7 +107,9 @@ test('the page script is valid and the page allows nothing from elsewhere', () =
 
 test('the newest visible photo of each order wins', () => {
   const photo = (order: string, createdOn: number, hidden?: boolean): any => ({ order, createdOn, hidden })
-  expect(newestPhotos([photo('a', 1), photo('a', 3), photo('a', 2), photo('a', 4, true), photo('b', 9, true)])).toEqual([photo('a', 3)])
+  expect(newestPhotos([photo('a', 1), photo('a', 3), photo('a', 2), photo('a', 4, true), photo('b', 9, true)])).toEqual(
+    [photo('a', 3)]
+  )
 })
 
 describe('routes', () => {
@@ -78,14 +124,19 @@ describe('routes', () => {
     server = app.listen(0)
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   })
-  afterEach(() => { server.close() })
-  const board = async (headers: Record<string, string>): Promise<globalThis.Response> => await fetch(`${base}/tv-api/board`, { headers })
+  afterEach(() => {
+    server.close()
+  })
+  const board = async (headers: Record<string, string>): Promise<globalThis.Response> =>
+    await fetch(`${base}/tv-api/board`, { headers })
 
   test('needs the right key and reads the workspace once for many guesses', async () => {
     expect((await board({})).status).toBe(403)
     expect((await board({ 'x-tv-workspace': 'other', 'x-tv-key': key })).status).toBe(403)
     expect(load).not.toHaveBeenCalled()
-    for (let i = 0; i < 5; i++) expect((await board({ 'x-tv-workspace': ws, 'x-tv-key': 'b'.repeat(48) })).status).toBe(403)
+    for (let i = 0; i < 5; i++) {
+      expect((await board({ 'x-tv-workspace': ws, 'x-tv-key': 'b'.repeat(48) })).status).toBe(403)
+    }
     const ok = await board({ 'x-tv-workspace': ws, 'x-tv-key': key })
     expect(ok.status).toBe(200)
     expect((await ok.json()).orders[0].qr).toMatch(/^data:image\/png;base64,/)
@@ -94,7 +145,12 @@ describe('routes', () => {
 
   test('a photo needs the key and must be on the board; the board only names it', async () => {
     const thumb = 'data:image/jpeg;base64,AAAA'
-    load.mockImplementation(async () => data({ orders: [order('ORD-0001', { _id: 'o1' })], photos: [{ _id: 'p1', order: 'o1', stage: 'a', createdOn: now, thumb } as any] }))
+    load.mockImplementation(async () =>
+      data({
+        orders: [order('ORD-0001', { _id: 'o1' })],
+        photos: [{ _id: 'p1', order: 'o1', stage: 'a', createdOn: now, thumb } as any]
+      })
+    )
     const photo = async (id: string, given = key): Promise<globalThis.Response> =>
       await fetch(`${base}/tv-api/photo`, { headers: { 'x-tv-workspace': ws, 'x-tv-key': given, 'x-tv-photo': id } })
     expect((await photo('p1', 'b'.repeat(48))).status).toBe(403)
@@ -107,11 +163,19 @@ describe('routes', () => {
 
   test('a TV is paired once, only by someone signed in who has the key', async () => {
     const { id, code } = await (await fetch(`${base}/tv-api/pair`, { method: 'POST' })).json()
-    const claim = async (body: any): Promise<number> => (await fetch(`${base}/tv-api/claim`, {
-      method: 'POST', headers: { authorization: 'Bearer fake', 'content-type': 'application/json' }, body: JSON.stringify(body)
-    })).status
-    const poll = async (): Promise<globalThis.Response> => await fetch(`${base}/tv-api/pair`, { headers: { 'x-tv-pair': id } })
-    ;(decodeToken as jest.Mock).mockImplementation(() => { throw new Error('bad token') })
+    const claim = async (body: any): Promise<number> =>
+      (
+        await fetch(`${base}/tv-api/claim`, {
+          method: 'POST',
+          headers: { authorization: 'Bearer fake', 'content-type': 'application/json' },
+          body: JSON.stringify(body)
+        })
+      ).status
+    const poll = async (): Promise<globalThis.Response> =>
+      await fetch(`${base}/tv-api/pair`, { headers: { 'x-tv-pair': id } })
+    ;(decodeToken as jest.Mock).mockImplementation(() => {
+      throw new Error('bad token')
+    })
     expect(await claim({ code, key })).toBe(401)
     ;(decodeToken as jest.Mock).mockReturnValue({ workspace: ws })
     expect(await claim({ code, key: 'b'.repeat(48) })).toBe(403)

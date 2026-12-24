@@ -143,10 +143,18 @@ export interface AccountClient {
   getJoinRequestStatus: () => Promise<JoinRequestStatus>
   requestJoin: () => Promise<void>
   listJoinRequests: () => Promise<PendingJoinRequest[]>
-  approveJoinRequest: (accountUuid: AccountUuid, role: AccountRole.User | AccountRole.Maintainer) => Promise<ApprovedMember>
+  approveJoinRequest: (
+    accountUuid: AccountUuid,
+    role: AccountRole.User | AccountRole.Maintainer
+  ) => Promise<ApprovedMember>
   rejectJoinRequest: (accountUuid: AccountUuid) => Promise<void>
   /** Auraplex: a super admin opens an account with a sign-in name instead of an email. */
-  createStaffAccount: (account: { loginName: string, password: string, name: string, role: AccountRole.User | AccountRole.Maintainer }) => Promise<ApprovedMember>
+  createStaffAccount: (account: {
+    loginName: string
+    password: string
+    name: string
+    role: AccountRole.User | AccountRole.Maintainer
+  }) => Promise<ApprovedMember>
   resetStaffPassword: (accountUuid: AccountUuid, password: string) => Promise<void>
   createWorkspace: (
     name: string,
@@ -702,7 +710,10 @@ class AccountClientImpl implements AccountClient {
     return await this.rpc({ method: 'listJoinRequests', params: {} })
   }
 
-  async approveJoinRequest (accountUuid: AccountUuid, role: AccountRole.User | AccountRole.Maintainer): Promise<ApprovedMember> {
+  async approveJoinRequest (
+    accountUuid: AccountUuid,
+    role: AccountRole.User | AccountRole.Maintainer
+  ): Promise<ApprovedMember> {
     return await this.rpc({ method: 'approveJoinRequest', params: { accountUuid, role } })
   }
 
@@ -710,7 +721,12 @@ class AccountClientImpl implements AccountClient {
     await this.rpc({ method: 'rejectJoinRequest', params: { accountUuid } })
   }
 
-  async createStaffAccount (account: { loginName: string, password: string, name: string, role: AccountRole.User | AccountRole.Maintainer }): Promise<ApprovedMember> {
+  async createStaffAccount (account: {
+    loginName: string
+    password: string
+    name: string
+    role: AccountRole.User | AccountRole.Maintainer
+  }): Promise<ApprovedMember> {
     return await this.rpc({ method: 'createStaffAccount', params: account })
   }
 

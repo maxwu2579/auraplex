@@ -18,7 +18,9 @@ const orderTargets = ['deptLeads', 'deptAdmins', 'deptSupervisors', 'stageAssign
 const applicationTargets = ['applicant', 'deptLeads', 'deptAdmins', 'deptSupervisors', 'person']
 
 export function ruleDepartments (rule: Pick<RuleLike, 'condition' | 'action'>): string[] {
-  return [rule.condition?.department, rule.action?.department].filter((it): it is string => typeof it === 'string' && it !== '')
+  return [rule.condition?.department, rule.action?.department].filter(
+    (it): it is string => typeof it === 'string' && it !== ''
+  )
 }
 
 export function validRule (rule: Partial<RuleLike> | undefined): boolean {
@@ -31,11 +33,25 @@ export function validRule (rule: Partial<RuleLike> | undefined): boolean {
   const app = trigger.kind === 'appApproved' || trigger.kind === 'appRejected'
   const wa = trigger.kind === 'waMessage'
   if (!(wa ? ['customerOwner'] : app ? applicationTargets : orderTargets).includes(action.target)) return false
-  if (wa && (action.kind === 'mail' || !validWhatsappCondition(condition) || action.department !== undefined ||
-    (condition.department !== undefined && typeof condition.department !== 'string'))) return false
+  if (
+    wa &&
+    (action.kind === 'mail' ||
+      !validWhatsappCondition(condition) ||
+      action.department !== undefined ||
+      (condition.department !== undefined && typeof condition.department !== 'string'))
+  ) {
+    return false
+  }
   if (!wa && action.kind === 'waReply') return false
   if (action.target === 'person' && (typeof action.person !== 'string' || action.person === '')) return false
   if (typeof action.title !== 'string' || action.title.trim() === '' || action.title.length > 500) return false
-  if (action.dueDays !== undefined && (!Number.isSafeInteger(action.dueDays) || action.dueDays < 0 || action.dueDays > 60)) return false
-  return [condition.customer, condition.title].every((it) => it === undefined || (typeof it === 'string' && it.length <= 200))
+  if (
+    action.dueDays !== undefined &&
+    (!Number.isSafeInteger(action.dueDays) || action.dueDays < 0 || action.dueDays > 60)
+  ) {
+    return false
+  }
+  return [condition.customer, condition.title].every(
+    (it) => it === undefined || (typeof it === 'string' && it.length <= 200)
+  )
 }

@@ -30,7 +30,9 @@ export interface MailBackend {
   ) => Promise<void>
 }
 export interface TaskMailBackend {
-  get: (workspace: WorkspaceUuid) => Promise<{ settings: DigestSettings, smtpConfigured: boolean, linkConfigured: boolean }>
+  get: (
+    workspace: WorkspaceUuid
+  ) => Promise<{ settings: DigestSettings, smtpConfigured: boolean, linkConfigured: boolean }>
   save: (workspace: WorkspaceUuid, settings: DigestSettings) => Promise<void>
   test: (workspace: WorkspaceUuid, actor: AccountUuid) => Promise<void>
 }
@@ -42,7 +44,10 @@ export interface AutomationBackend {
 }
 
 export type WorkOrderBackend = (
-  workspace: WorkspaceUuid, actor: AccountUuid, role: AccountRole, request: WorkOrderMailRequest
+  workspace: WorkspaceUuid,
+  actor: AccountUuid,
+  role: AccountRole,
+  request: WorkOrderMailRequest
 ) => Promise<Array<{ name: string, state: string }>>
 
 const requestIdPattern = /^[a-f0-9-]{36}$/i
@@ -98,7 +103,8 @@ export function createApp (
     })()
   })
   app.use('/api', express.json({ limit: '80kb' }))
-  const active = async (workspace: WorkspaceUuid): Promise<MailConfig> => resolve === undefined ? config : await resolve(workspace)
+  const active = async (workspace: WorkspaceUuid): Promise<MailConfig> =>
+    resolve === undefined ? config : await resolve(workspace)
   const configured = (config: MailConfig): boolean =>
     config.address !== undefined &&
     config.address !== '' &&
@@ -107,9 +113,11 @@ export function createApp (
     config.workspace !== undefined &&
     config.workspace !== ''
   app.get('/api/status', (_req, res) => {
-    void active(res.locals.workspace).then((value) => {
-      res.json({ ...status(), configured: configured(value), address: configured(value) ? value.address : undefined })
-    }).catch(() => res.sendStatus(503))
+    void active(res.locals.workspace)
+      .then((value) => {
+        res.json({ ...status(), configured: configured(value), address: configured(value) ? value.address : undefined })
+      })
+      .catch(() => res.sendStatus(503))
   })
   if (taskMail !== undefined) {
     app.use('/api/task-mail', (_req, res, next) => {
@@ -124,9 +132,12 @@ export function createApp (
       next()
     })
     app.get('/api/task-mail', (_req, res) => {
-      void taskMail.get(res.locals.workspace).then((state) => {
-        res.set('Cache-Control', 'no-store').json(state)
-      }).catch(() => res.sendStatus(503))
+      void taskMail
+        .get(res.locals.workspace)
+        .then((state) => {
+          res.set('Cache-Control', 'no-store').json(state)
+        })
+        .catch(() => res.sendStatus(503))
     })
     app.post('/api/task-mail', (req, res) => {
       const settings = parseDigestSettings(req.body)
@@ -134,10 +145,16 @@ export function createApp (
         res.sendStatus(400)
         return
       }
-      void taskMail.save(res.locals.workspace, settings).then(() => res.json({ ok: true })).catch(() => res.sendStatus(503))
+      void taskMail
+        .save(res.locals.workspace, settings)
+        .then(() => res.json({ ok: true }))
+        .catch(() => res.sendStatus(503))
     })
     app.post('/api/task-mail/test', (_req, res) => {
-      void taskMail.test(res.locals.workspace, res.locals.actor).then(() => res.json({ ok: true })).catch(() => res.sendStatus(503))
+      void taskMail
+        .test(res.locals.workspace, res.locals.actor)
+        .then(() => res.json({ ok: true }))
+        .catch(() => res.sendStatus(503))
     })
   }
   if (automation !== undefined) {
@@ -146,18 +163,26 @@ export function createApp (
         res.sendStatus(503)
         return
       }
-      void automation.access(res.locals.workspace, res.locals.actor, res.locals.role).then((allowed) => {
-        if (allowed) next()
-        else res.sendStatus(403)
-      }).catch(() => res.sendStatus(503))
+      void automation
+        .access(res.locals.workspace, res.locals.actor, res.locals.role)
+        .then((allowed) => {
+          if (allowed) next()
+          else res.sendStatus(403)
+        })
+        .catch(() => res.sendStatus(503))
     })
     app.get('/api/mail-automation', (_req, res) => {
-      void automation.get(res.locals.workspace).then((state) => {
-        res.set('Cache-Control', 'no-store').json(state)
-      }).catch(() => res.sendStatus(503))
+      void automation
+        .get(res.locals.workspace)
+        .then((state) => {
+          res.set('Cache-Control', 'no-store').json(state)
+        })
+        .catch(() => res.sendStatus(503))
     })
     app.post('/api/mail-automation', (req, res) => {
-      void automation.action(res.locals.workspace, res.locals.actor, req.body).then(() => res.json({ ok: true }))
+      void automation
+        .action(res.locals.workspace, res.locals.actor, req.body)
+        .then(() => res.json({ ok: true }))
         .catch((err) => res.sendStatus(err instanceof MailUserError ? 400 : 503))
     })
   }
@@ -208,7 +233,9 @@ export function createApp (
         res.json({ ok: true })
       } catch (err) {
         if (err instanceof MailUserError) res.status(400).json({ error: err.message })
-        else { res.status(409).json({ error: '发送没完成或结果不确定，请先到 Gmail 的“已发送”里看看，再在发送记录里标记。' }) }
+        else {
+          res.status(409).json({ error: '发送没完成或结果不确定，请先到 Gmail 的“已发送”里看看，再在发送记录里标记。' })
+        }
       }
     })()
   })

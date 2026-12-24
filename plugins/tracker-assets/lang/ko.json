@@ -1,5 +1,6 @@
 {
     "string": {
+    "RelatedIssuesSettingsHint": "Choose the default project for related tasks created from other places, such as customers or documents.",
         "TrackerApplication": "트래커",
         "Projects": "내 프로젝트",
         "More": "더 보기",

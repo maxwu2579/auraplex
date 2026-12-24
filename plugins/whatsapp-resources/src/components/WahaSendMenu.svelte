@@ -8,6 +8,7 @@
   export let scope: MessageScope
   export let engine: string
   let popup: ReturnType<typeof showPopup> | undefined
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
   const dispatch = createEventDispatcher<{ applied: void }>()
   onDestroy(() => popup?.close())
 

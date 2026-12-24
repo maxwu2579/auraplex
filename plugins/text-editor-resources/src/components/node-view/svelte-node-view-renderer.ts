@@ -22,13 +22,13 @@ import {
   type NodeViewRendererOptions,
   type NodeViewRendererProps
 } from '@tiptap/core'
-import type { ComponentType, SvelteComponent } from 'svelte'
+import type { SvelteComponent } from 'svelte'
 
 import { type Node } from '@tiptap/pm/model'
 import { type Decoration, DecorationSet } from '@tiptap/pm/view'
 import { createNodeViewContext } from './context'
 import { SvelteRenderer } from './svelte-renderer'
-import { type AnyComponent } from '@hcengineering/ui'
+import { type AnyComponent, type AnySvelteComponent } from '@hcengineering/ui'
 
 export interface SvelteNodeViewRendererOptions extends NodeViewRendererOptions {
   update?: (node: Node, decorations: readonly Decoration[]) => boolean
@@ -39,7 +39,7 @@ export interface SvelteNodeViewRendererOptions extends NodeViewRendererOptions {
 
 export type SvelteNodeViewProps = NodeViewProps & Record<string, any>
 
-export type SvelteNodeViewComponent = typeof SvelteComponent | ComponentType | AnyComponent
+export type SvelteNodeViewComponent = typeof SvelteComponent | AnySvelteComponent | AnyComponent
 
 /**
  * Svelte NodeView renderer, inspired by React and Vue implementation by Tiptap

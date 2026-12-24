@@ -14,7 +14,13 @@
 -->
 <script lang="ts">
   import { LoginInfo, WorkspaceLoginInfo } from '@hcengineering/login'
-  import { getAccountClient, getAccount, getAccountDisplayName, getWorkspaces, navigateToWorkspace } from '@hcengineering/login-resources'
+  import {
+    getAccountClient,
+    getAccount,
+    getAccountDisplayName,
+    getWorkspaces,
+    navigateToWorkspace
+  } from '@hcengineering/login-resources'
   import { OK } from '@hcengineering/platform'
   import { onMount } from 'svelte'
   import { Analytics } from '@hcengineering/analytics'

@@ -29,7 +29,7 @@
     if (busy || stopped || document.hidden || view !== 'check') return
     busy = true
     try {
-      if (page !== 'joinRequest' && await client.isReadOnlyGuest()) {
+      if (page !== 'joinRequest' && (await client.isReadOnlyGuest())) {
         if (!stopped) view = 'select'
         return
       }
@@ -91,7 +91,9 @@
   }
 
   onMount(() => {
-    const refresh = (): void => { void check() }
+    const refresh = (): void => {
+      void check()
+    }
     refresh()
     const timer = setInterval(refresh, 15000)
     document.addEventListener('visibilitychange', refresh)
@@ -112,21 +114,62 @@
 {:else}
   <section class="request">
     <h2 aria-live="polite">
-      <Label label={offline ? login.string.JoinOffline : unconfirmed ? login.string.JoinUnconfirmed
-        : status === 'rejected' ? login.string.JoinDenied : status === 'pending' ? login.string.JoinWaiting : login.string.JoinChecking} />
+      <Label
+        label={offline
+          ? login.string.JoinOffline
+          : unconfirmed
+            ? login.string.JoinUnconfirmed
+            : status === 'rejected'
+              ? login.string.JoinDenied
+              : status === 'pending'
+                ? login.string.JoinWaiting
+                : login.string.JoinChecking}
+      />
     </h2>
     {#if email}<p>{email}</p>{/if}
-    {#if canRetry}<button class="primary" disabled={busy} on:click={() => check(true)}><Label label={login.string.JoinRetry} /></button>{/if}
-    <button on:click={async () => { stopped = true; try { await logOut() } finally { goTo('login', true) } }}>
+    {#if canRetry}<button class="primary" disabled={busy} on:click={() => check(true)}
+        ><Label label={login.string.JoinRetry} /></button
+      >{/if}
+    <button
+      on:click={async () => {
+        stopped = true
+        try {
+          await logOut()
+        } finally {
+          goTo('login', true)
+        }
+      }}
+    >
       <Label label={login.string.JoinLogout} />
     </button>
   </section>
 {/if}
 
 <style>
-  .request { display: grid; gap: 1.25rem; padding: clamp(1rem, 6vw, 4rem); text-align: center; overflow-wrap: anywhere; }
-  h2 { font-size: 1.35rem; line-height: 1.5; color: var(--theme-heading); }
-  p { color: var(--theme-muted); }
-  button { color: var(--theme-accent); background: transparent; padding: .75rem; border-radius: .5rem; cursor: pointer; }
-  .primary { background: var(--theme-accent); color: var(--theme-on-accent); }
+  .request {
+    display: grid;
+    gap: 1.25rem;
+    padding: clamp(1rem, 6vw, 4rem);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  h2 {
+    font-size: 1.35rem;
+    line-height: 1.5;
+    color: var(--theme-heading);
+  }
+  p {
+    color: var(--theme-muted);
+  }
+  button {
+    color: var(--theme-accent);
+    background: transparent;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+  }
+  .primary {
+    background: var(--theme-accent);
+    color: var(--theme-on-accent);
+  }
 </style>

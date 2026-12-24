@@ -1,5 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import { type Domain, IndexKind } from '@hcengineering/core'
+import { type Class, type Domain, IndexKind, type Mixin as MixinOf, type Obj, type Ref } from '@hcengineering/core'
 import {
   type Builder,
   Model,
@@ -116,11 +116,20 @@ export class TMailAutomation extends TDoc implements MailAutomation {
 
 export function createModel (builder: Builder): void {
   builder.createModel(TProspect, TProspectMail, TProspectMailCursor, TProspectTemplate, TMailAutomation)
-  builder.mixin(prospects.class.Prospect, core.class.Class, 'view:mixin:ObjectPanel' as any, {
-    component: prospects.component.ProspectPanel
-  })
-  builder.createDoc(prospects.class.ProspectTemplate, core.space.Model, { fields: [...defaultProspectFields] },
-    prospects.template.Default)
+  builder.mixin(
+    prospects.class.Prospect,
+    core.class.Class,
+    'view:mixin:ObjectPanel' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>,
+    {
+      component: prospects.component.ProspectPanel
+    }
+  )
+  builder.createDoc(
+    prospects.class.ProspectTemplate,
+    core.space.Model,
+    { fields: [...defaultProspectFields] },
+    prospects.template.Default
+  )
   builder.createDoc(
     workbench.class.Application,
     core.space.Model,

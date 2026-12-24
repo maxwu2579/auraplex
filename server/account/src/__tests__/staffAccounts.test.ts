@@ -6,8 +6,15 @@ import { getMethods } from '../operations'
 import { accountPlugin } from '../plugin'
 import * as utils from '../utils'
 
-jest.mock('@hcengineering/platform', () => ({ __esModule: true, ...jest.requireActual('@hcengineering/platform'), getMetadata: jest.fn() }))
-jest.mock('@hcengineering/server-token', () => ({ ...jest.requireActual('@hcengineering/server-token'), decodeTokenVerbose: jest.fn() }))
+jest.mock('@hcengineering/platform', () => ({
+  __esModule: true,
+  ...jest.requireActual('@hcengineering/platform'),
+  getMetadata: jest.fn()
+}))
+jest.mock('@hcengineering/server-token', () => ({
+  ...jest.requireActual('@hcengineering/server-token'),
+  decodeTokenVerbose: jest.fn()
+}))
 
 const ctx = { info: jest.fn(), error: jest.fn(), warn: jest.fn() } as unknown as MeasureContext
 const methods = getMethods()
@@ -21,20 +28,34 @@ async function call (method: 'createStaffAccount' | 'resetStaffPassword', params
   if (response?.error != null) throw new Error(response.error.code)
   return response?.result
 }
-const as = (account: string, extra?: any, workspace = 'company'): void => { (decodeTokenVerbose as jest.Mock).mockReturnValue({ account, workspace, extra }) }
+const as = (account: string, extra?: any, workspace = 'company'): void => {
+  ;(decodeTokenVerbose as jest.Mock).mockReturnValue({ account, workspace, extra })
+}
 
 beforeEach(() => {
   jest.restoreAllMocks()
   jest.clearAllMocks()
-  ;(getMetadata as jest.Mock).mockImplementation((key) => key === accountPlugin.metadata.JoinRequestWorkspace ? 'company' : undefined)
+  ;(getMetadata as jest.Mock).mockImplementation((key) =>
+    key === accountPlugin.metadata.JoinRequestWorkspace ? 'company' : undefined
+  )
   roles.clear()
-  roles.set('owner', AccountRole.Owner).set('boss', AccountRole.Maintainer).set('staff', AccountRole.User).set('mailer', AccountRole.User)
-  ids = [{ _id: '1', type: SocialIdType.EMAIL, value: 'staff', personUuid: 'staff' }, { _id: '2', type: SocialIdType.EMAIL, value: 'a@example.com', personUuid: 'mailer' }]
+  roles
+    .set('owner', AccountRole.Owner)
+    .set('boss', AccountRole.Maintainer)
+    .set('staff', AccountRole.User)
+    .set('mailer', AccountRole.User)
+  ids = [
+    { _id: '1', type: SocialIdType.EMAIL, value: 'staff', personUuid: 'staff' },
+    { _id: '2', type: SocialIdType.EMAIL, value: 'a@example.com', personUuid: 'mailer' }
+  ]
   db = {
     workspace: { findOne: jest.fn(async ({ uuid }) => ({ uuid })) },
     person: { findOne: jest.fn(async ({ uuid }) => ({ uuid, firstName: '小李', lastName: '' })) },
-    socialId: { find: jest.fn(async ({ personUuid }) => ids.filter((it) => it.personUuid === personUuid)), findOne: jest.fn(async ({ _id }) => ({ _id, value: 'xiaoli' })) },
-    getWorkspaceRole: jest.fn(async (uuid, workspace) => workspace === 'company' ? roles.get(uuid) ?? null : null),
+    socialId: {
+      find: jest.fn(async ({ personUuid }) => ids.filter((it) => it.personUuid === personUuid)),
+      findOne: jest.fn(async ({ _id }) => ({ _id, value: 'xiaoli' }))
+    },
+    getWorkspaceRole: jest.fn(async (uuid, workspace) => (workspace === 'company' ? (roles.get(uuid) ?? null) : null)),
     assignWorkspace: jest.fn()
   }
   jest.spyOn(utils, 'signUpByEmail').mockResolvedValue({ account: 'new' as any, socialId: 's' as any })
@@ -44,7 +65,12 @@ beforeEach(() => {
 })
 
 test('only a super admin of the company workspace opens accounts', async () => {
-  for (const [who, extra, workspace] of [['boss'], ['staff'], ['owner', { service: 'x' }], ['owner', undefined, 'other']] as any) {
+  for (const [who, extra, workspace] of [
+    ['boss'],
+    ['staff'],
+    ['owner', { service: 'x' }],
+    ['owner', undefined, 'other']
+  ] as any) {
     as(who, extra, workspace)
     await expect(call('createStaffAccount', values)).rejects.toThrow(platform.status.Forbidden)
   }
@@ -58,7 +84,13 @@ test('only a super admin of the company workspace opens accounts', async () => {
 })
 
 test('emails, short passwords, empty names and super admin rights are refused', async () => {
-  for (const bad of [{ loginName: 'a@example.com' }, { loginName: 'ab' }, { password: 'short' }, { name: ' ' }, { role: AccountRole.Owner }]) {
+  for (const bad of [
+    { loginName: 'a@example.com' },
+    { loginName: 'ab' },
+    { password: 'short' },
+    { name: ' ' },
+    { role: AccountRole.Owner }
+  ]) {
     await expect(call('createStaffAccount', { ...values, ...bad })).rejects.toThrow()
   }
   expect(utils.signUpByEmail).not.toHaveBeenCalled()
@@ -66,7 +98,9 @@ test('emails, short passwords, empty names and super admin rights are refused', 
 
 test('a password is reset only for staff accounts of this company', async () => {
   for (const accountUuid of ['mailer', 'owner', 'stranger']) {
-    await expect(call('resetStaffPassword', { accountUuid, password: 'second-pass' })).rejects.toThrow(platform.status.Forbidden)
+    await expect(call('resetStaffPassword', { accountUuid, password: 'second-pass' })).rejects.toThrow(
+      platform.status.Forbidden
+    )
   }
   expect(utils.setPassword).not.toHaveBeenCalled()
   await call('resetStaffPassword', { accountUuid: 'staff', password: 'second-pass' })

@@ -786,19 +786,32 @@ export async function getIntegration (
 // Auraplex: workspace settings are standalone secret rows, with no user integration parent.
 function isWorkspaceServiceSecret (account: AccountUuid, service: unknown, params: IntegrationSecretKey): boolean {
   if (String(params.kind) !== 'auraplex-service-settings') return false
-  if (account !== systemAccountUuid || service !== 'whatsapp' || String(params.socialId) !== '0' ||
-    params.workspaceUuid == null || !['settings', 'profile-template', 'recognizer-settings', 'mail-settings'].includes(params.key)) {
+  if (
+    account !== systemAccountUuid ||
+    service !== 'whatsapp' ||
+    String(params.socialId) !== '0' ||
+    params.workspaceUuid == null ||
+    !['settings', 'profile-template', 'recognizer-settings', 'mail-settings'].includes(params.key)
+  ) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.Forbidden, {}))
   }
   return true
 }
 
 function isTaskMailRecord (
-  account: AccountUuid, service: unknown, workspace: WorkspaceUuid | undefined, params: IntegrationSecretKey
+  account: AccountUuid,
+  service: unknown,
+  workspace: WorkspaceUuid | undefined,
+  params: IntegrationSecretKey
 ): boolean {
-  return account === systemAccountUuid && service === 'prospect-mail' && workspace === params.workspaceUuid &&
-    String(params.socialId) === '0' && String(params.kind) === 'auraplex-service-settings' &&
+  return (
+    account === systemAccountUuid &&
+    service === 'prospect-mail' &&
+    workspace === params.workspaceUuid &&
+    String(params.socialId) === '0' &&
+    String(params.kind) === 'auraplex-service-settings' &&
     /^task-mail:(?:settings|claim:[a-f0-9]{64})$/.test(params.key)
+  )
 }
 
 export async function addIntegrationSecret (
@@ -821,9 +834,11 @@ export async function addIntegrationSecret (
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
 
-  if (!isTaskMailRecord(account, extra?.service, workspace, params) &&
-      !isWorkspaceServiceSecret(account, extra?.service, params) &&
-      await findExistingIntegration(account, db, params, extra) == null) {
+  if (
+    !isTaskMailRecord(account, extra?.service, workspace, params) &&
+    !isWorkspaceServiceSecret(account, extra?.service, params) &&
+    (await findExistingIntegration(account, db, params, extra)) == null
+  ) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.IntegrationNotFound, {}))
   }
 
@@ -857,8 +872,11 @@ export async function updateIntegrationSecret (
   }
 
   const canUpdateDigest = key === 'task-mail:settings' && isTaskMailRecord(account, extra?.service, workspace, params)
-  if (!canUpdateDigest && !isWorkspaceServiceSecret(account, extra?.service, params) &&
-      await findExistingIntegration(account, db, params, extra) == null) {
+  if (
+    !canUpdateDigest &&
+    !isWorkspaceServiceSecret(account, extra?.service, params) &&
+    (await findExistingIntegration(account, db, params, extra)) == null
+  ) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.IntegrationNotFound, {}))
   }
 
@@ -891,8 +909,10 @@ export async function deleteIntegrationSecret (
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
 
-  if (!isWorkspaceServiceSecret(account, extra?.service, params) &&
-      await findExistingIntegration(account, db, params, extra) == null) {
+  if (
+    !isWorkspaceServiceSecret(account, extra?.service, params) &&
+    (await findExistingIntegration(account, db, params, extra)) == null
+  ) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.IntegrationNotFound, {}))
   }
 
@@ -918,9 +938,14 @@ export async function getIntegrationSecret (
   const service = extra?.service
   if (service === 'prospects-recognizer' || service === 'prospect-mail') {
     const allowedKey = service === 'prospects-recognizer' ? 'recognizer-settings' : 'mail-settings'
-    if (!isTaskMailRecord(account, service, workspace, params) &&
-      (account !== systemAccountUuid || workspace !== workspaceUuid || String(socialId) !== '0' ||
-        kind !== 'auraplex-service-settings' || key !== allowedKey)) {
+    if (
+      !isTaskMailRecord(account, service, workspace, params) &&
+      (account !== systemAccountUuid ||
+        workspace !== workspaceUuid ||
+        String(socialId) !== '0' ||
+        kind !== 'auraplex-service-settings' ||
+        key !== allowedKey)
+    ) {
       throw new PlatformError(new Status(Severity.ERROR, platform.status.Forbidden, {}))
     }
   } else if (String(kind) !== 'auraplex-service-settings' || !isWorkspaceServiceSecret(account, service, params)) {
@@ -953,8 +978,9 @@ export async function listIntegrationsSecrets (
   verifyAllowedServices(integrationServices, extra)
   const { socialId, kind, workspaceUuid, key } = params
 
-  return (await db.integrationSecret.find({ socialId, kind, workspaceUuid, key }))
-    .filter((row) => String(row.kind) !== 'auraplex-service-settings')
+  return (await db.integrationSecret.find({ socialId, kind, workspaceUuid, key })).filter(
+    (row) => String(row.kind) !== 'auraplex-service-settings'
+  )
 }
 
 export async function findFullSocialIdBySocialKey (

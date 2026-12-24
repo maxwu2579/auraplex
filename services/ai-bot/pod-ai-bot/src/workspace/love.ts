@@ -42,10 +42,9 @@ import love, {
   RoomLanguage,
   TranscriptionStatus
 } from '@hcengineering/love'
-import { jsonToMarkup, MarkupNodeType } from '@hcengineering/text'
+import { jsonToMarkup, MarkupNodeType, markupToJSON } from '@hcengineering/text'
 
 import { markupToMarkdown } from '@hcengineering/text-markdown'
-import { markupToJSON } from '@hcengineering/text'
 import config from '../config'
 import { summarizeMeeting } from '../utils/meetingSummary'
 
@@ -67,8 +66,12 @@ export class LoveController {
   ) {
     void this.initData()
     this.poll = setInterval(() => {
-      void this.checkConnection().catch(() => this.ctx.error('Meeting connection check failed'))
-      void this.checkSummaries().catch(() => this.ctx.error('Meeting summary check failed'))
+      void this.checkConnection().catch(() => {
+        this.ctx.error('Meeting connection check failed')
+      })
+      void this.checkSummaries().catch(() => {
+        this.ctx.error('Meeting summary check failed')
+      })
     }, 10 * 1000)
   }
 
@@ -215,7 +218,10 @@ export class LoveController {
 
   async processTranscript (text: string, person: Ref<Person>, roomId: Ref<Room>, timestamp?: number): Promise<void> {
     const room = await this.getRoom(roomId)
-    if (room === undefined || (timestamp === undefined && (await this.getRoomParticipant(roomId, person)) === undefined)) {
+    if (
+      room === undefined ||
+      (timestamp === undefined && (await this.getRoomParticipant(roomId, person)) === undefined)
+    ) {
       return
     }
 
@@ -223,13 +229,20 @@ export class LoveController {
     if (socialId === undefined) return
 
     // The authenticated worker can finish a buffered segment after its speaker leaves.
-    const doc = timestamp === undefined
-      ? await this.getMeetingMinutes(room)
-      : (await this.client.findAll(love.class.MeetingMinutes, {
-        attachedTo: roomId,
-        createdOn: { $lte: timestamp },
-        $or: [{ status: MeetingStatus.Active }, { meetingEnd: { $gte: timestamp } }]
-      }, { sort: { createdOn: SortingOrder.Descending }, limit: 1 }))[0]
+    const doc =
+      timestamp === undefined
+        ? await this.getMeetingMinutes(room)
+        : (
+            await this.client.findAll(
+              love.class.MeetingMinutes,
+              {
+                attachedTo: roomId,
+                createdOn: { $lte: timestamp },
+                $or: [{ status: MeetingStatus.Active }, { meetingEnd: { $gte: timestamp } }]
+              },
+              { sort: { createdOn: SortingOrder.Descending }, limit: 1 }
+            )
+          )[0]
     if (doc === undefined) return
 
     const op = this.client.apply(undefined, undefined, true)
@@ -276,13 +289,21 @@ export class LoveController {
 
   private async buildSummary (meeting: MeetingMinutes, transcriptCount: number): Promise<MeetingSummary> {
     if (transcriptCount === 0) return { state: 'empty', transcriptCount }
-    const messages = await this.client.findAll(chunter.class.ChatMessage, {
-      attachedTo: meeting._id,
-      collection: 'transcription'
-    }, { sort: { createdOn: SortingOrder.Ascending, _id: SortingOrder.Ascending } })
-    const authors = [...new Set(messages.map((message) => (message.createdBy ?? message.modifiedBy) as SocialIdentityRef))]
+    const messages = await this.client.findAll(
+      chunter.class.ChatMessage,
+      {
+        attachedTo: meeting._id,
+        collection: 'transcription'
+      },
+      { sort: { createdOn: SortingOrder.Ascending, _id: SortingOrder.Ascending } }
+    )
+    const authors = [
+      ...new Set(messages.map((message) => (message.createdBy ?? message.modifiedBy) as SocialIdentityRef))
+    ]
     const identities = await this.client.findAll(contact.class.SocialIdentity, { _id: { $in: authors } })
-    const people = await this.client.findAll(contact.class.Person, { _id: { $in: identities.map((item) => item.attachedTo) } })
+    const people = await this.client.findAll(contact.class.Person, {
+      _id: { $in: identities.map((item) => item.attachedTo) }
+    })
     const peopleById = new Map(people.map((person) => [person._id, getName(this.client.getHierarchy(), person)]))
     const speakers = new Map(identities.map((item) => [item._id as PersonId, peopleById.get(item.attachedTo)]))
     const lines = messages.flatMap((message) => {
@@ -322,10 +343,16 @@ export class LoveController {
   }
 
   async getMeetingMinutes (room: Room): Promise<MeetingMinutes | undefined> {
-    return (await this.client.findAll(love.class.MeetingMinutes, {
-      attachedTo: room._id,
-      status: MeetingStatus.Active
-    }, { sort: { createdOn: SortingOrder.Descending }, limit: 1 }))[0]
+    return (
+      await this.client.findAll(
+        love.class.MeetingMinutes,
+        {
+          attachedTo: room._id,
+          status: MeetingStatus.Active
+        },
+        { sort: { createdOn: SortingOrder.Descending }, limit: 1 }
+      )
+    )[0]
   }
 
   async createAiParticipant (room: Room): Promise<Ref<ParticipantInfo>> {

@@ -37,7 +37,11 @@ export function isApplicationLocked (requests: RequestLike[], cancelledExecution
 }
 
 /** Only the person a step is waiting for decides it, passes it on or closes it. */
-export function canChangeRequest (operations: Record<string, unknown>, actorPerson: string | undefined, request: RequestLike): boolean {
+export function canChangeRequest (
+  operations: Record<string, unknown>,
+  actorPerson: string | undefined,
+  request: RequestLike
+): boolean {
   const decisive = Object.keys(operations).some((key) => ['approved', 'doneOn', 'user', 'reason'].includes(key))
   return !decisive || (actorPerson !== undefined && actorPerson === request.user)
 }
@@ -49,9 +53,14 @@ export function canChangeExecutionStatus (operations: Record<string, unknown>, i
 }
 
 export const applicationRelatedClasses = [
-  executionClass, approveRequestClass, attachmentClass, 'activity:class:ActivityMessage',
-  'process:class:ExecutionLog', 'process:class:ProcessLog',
-  'notification:class:InboxNotification', 'notification:class:DocNotifyContext'
+  executionClass,
+  approveRequestClass,
+  attachmentClass,
+  'activity:class:ActivityMessage',
+  'process:class:ExecutionLog',
+  'process:class:ProcessLog',
+  'notification:class:InboxNotification',
+  'notification:class:DocNotifyContext'
 ]
 
 export function canSeeApplication (application: {
@@ -62,8 +71,11 @@ export function canSeeApplication (application: {
   myApprovalCards: ReadonlySet<string>
   myDepartmentTypes: ReadonlySet<string>
 }): boolean {
-  return (application.createdBy !== undefined && application.mySocialIds.has(application.createdBy)) ||
-    application.myApprovalCards.has(application.id) || application.myDepartmentTypes.has(application.type)
+  return (
+    (application.createdBy !== undefined && application.mySocialIds.has(application.createdBy)) ||
+    application.myApprovalCards.has(application.id) ||
+    application.myDepartmentTypes.has(application.type)
+  )
 }
 
 export function referencesHiddenApplication (value: unknown, hidden: ReadonlySet<string>): boolean {

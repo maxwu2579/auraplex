@@ -25,8 +25,11 @@ function workbook (): Uint8Array {
       '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>'
     ),
     'xl/worksheets/sheet1.xml': strToU8(sheet),
-    'xl/worksheets/sheet2.xml': strToU8('<worksheet><sheetData><row r="1">' +
-      cell('A1', 'FAKE-PRICE01') + '<c r="B1"><v>12.50</v></c></row></sheetData></worksheet>'),
+    'xl/worksheets/sheet2.xml': strToU8(
+      '<worksheet><sheetData><row r="1">' +
+        cell('A1', 'FAKE-PRICE01') +
+        '<c r="B1"><v>12.50</v></c></row></sheetData></worksheet>'
+    ),
     'xl/media/ignored.png': new Uint8Array([1, 2, 3])
   })
 }
@@ -43,8 +46,10 @@ test('lists workbook rows across price worksheets in tab order', () => {
     {
       name: 'AURA STOCK MAP-V2-K',
       rows: [
-        { number: 13 }, { number: 14, cells: { E: { text: 'TEST-A' } } },
-        { number: 15 }, { number: 16, cells: { O: { text: '2', formula: true } } }
+        { number: 13 },
+        { number: 14, cells: { E: { text: 'TEST-A' } } },
+        { number: 15 },
+        { number: 16, cells: { O: { text: '2', formula: true } } }
       ]
     },
     { name: 'Fixture Prices', rows: [{ number: 1, cells: { A: { text: 'FAKE-PRICE01' }, B: { text: '12.50' } } }] }

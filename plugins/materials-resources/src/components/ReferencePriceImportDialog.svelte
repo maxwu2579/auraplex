@@ -6,8 +6,14 @@
   import { createEventDispatcher } from 'svelte'
   import { materialsErrors } from '../purchaseOrders'
   import { priceFileType, readPriceFile } from '../referencePriceFiles'
-  import { parseReferencePrices, priceImportStatuses, referencePriceStatus,
-    type PriceImportRow, type PriceImportStatus, type PriceSource } from '../referencePriceImport'
+  import {
+    parseReferencePrices,
+    priceImportStatuses,
+    referencePriceStatus,
+    type PriceImportRow,
+    type PriceImportStatus,
+    type PriceSource
+  } from '../referencePriceImport'
   import { chinese, t } from '../trStore'
   import MaterialsDialog from './MaterialsDialog.svelte'
 
@@ -16,10 +22,24 @@
   const dispatch = createEventDispatcher()
   const today = new Date()
   const statuses: Record<PriceImportStatus, string> = {
-    new: '新定价', change: '改价', same: '价格一样跳过', conflict: '有冲突', unmatched: '对不上'
+    new: '新定价',
+    change: '改价',
+    same: '价格一样跳过',
+    conflict: '有冲突',
+    unmatched: '对不上'
   }
-  type PriceItem = { id: Ref<Material>, amount: number }
-  type Run = { items: PriceItem[], filenames: string[], currency: string, year: number, month: number, importId: string }
+  interface PriceItem {
+    id: Ref<Material>
+    amount: number
+  }
+  interface Run {
+    items: PriceItem[]
+    filenames: string[]
+    currency: string
+    year: number
+    month: number
+    importId: string
+  }
 
   let priceMonth = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0')
   let currency = defaultPriceCurrency
@@ -44,14 +64,18 @@
     const amount = row.options[choice]?.amount
     return { row, choice, amount, status: referencePriceStatus(row, amount, code, year, month) }
   })
-  $: counts = preview.reduce((result, item) => {
-    result[item.status]++
-    return result
-  }, { new: 0, change: 0, same: 0, conflict: 0, unmatched: 0 })
+  $: counts = preview.reduce(
+    (result, item) => {
+      result[item.status]++
+      return result
+    },
+    { new: 0, change: 0, same: 0, conflict: 0, unmatched: 0 }
+  )
   $: items = preview.flatMap(({ row, amount, status }) =>
     row.material !== undefined && amount !== undefined && status !== 'same' && !unchecked.has(row.key)
       ? [{ id: row.material._id, amount }]
-      : [])
+      : []
+  )
   $: busy = reading || saving
   $: complete = run !== undefined && done === run.items.length
 
@@ -110,9 +134,8 @@
   }
 
   function sourceLabel (source: PriceSource): string {
-    const section = typeof source.section === 'number'
-      ? $t('第 {page} 页').replace('{page}', String(source.section))
-      : source.section
+    const section =
+      typeof source.section === 'number' ? $t('第 {page} 页').replace('{page}', String(source.section)) : source.section
     const row = $t('第 {row} 行').replace('{row}', String(source.row))
     return [source.file, section, row].filter(Boolean).join(' · ')
   }
@@ -147,15 +170,39 @@
 <MaterialsDialog title={$t('导入价格')} {busy} on:close={() => dispatch('close')}>
   <form on:submit|preventDefault={readFiles}>
     <div class="fields">
-      <label class="files">{$t('价格文件')}
-        <input type="file" multiple accept=".pdf,.xlsx,.csv" disabled={busy || run !== undefined}
-          on:change={(event) => chooseFiles(event.currentTarget)} />
+      <label class="files"
+        >{$t('价格文件')}
+        <input
+          type="file"
+          multiple
+          accept=".pdf,.xlsx,.csv"
+          disabled={busy || run !== undefined}
+          on:change={(event) => {
+            chooseFiles(event.currentTarget)
+          }}
+        />
       </label>
-      <label>{$t('价格年月')}
-        <input type="month" min="1900-01" max="9999-12" required bind:value={priceMonth} disabled={busy || run !== undefined} />
+      <label
+        >{$t('价格年月')}
+        <input
+          type="month"
+          min="1900-01"
+          max="9999-12"
+          required
+          bind:value={priceMonth}
+          disabled={busy || run !== undefined}
+        />
       </label>
-      <label>{$t('币种')}
-        <input minlength="3" maxlength="3" pattern={'[A-Za-z]{3}'} required bind:value={currency} disabled={busy || run !== undefined} />
+      <label
+        >{$t('币种')}
+        <input
+          minlength="3"
+          maxlength="3"
+          pattern={'[A-Za-z]{3}'}
+          required
+          bind:value={currency}
+          disabled={busy || run !== undefined}
+        />
       </label>
     </div>
     <p>{$t('文件只在浏览器读取，确认后才更新默认价格。')}</p>
@@ -171,7 +218,8 @@
           <span>{$t(statuses[status])} {counts[status]}</span>
         {/each}
       </div>
-      <label>{$t('导入状态')}
+      <label
+        >{$t('导入状态')}
         <select bind:value={filter}>
           <option value="">{$t('全部')}</option>
           {#each priceImportStatuses as status}<option value={status}>{$t(statuses[status])}</option>{/each}
@@ -183,32 +231,53 @@
     {:else}
       <div class="table">
         <table aria-label={$t('预览价格')}>
-          <thead><tr>
-            <th scope="col">{$t('导入')}</th><th scope="col">{$t('物料编号')}</th><th scope="col">{$t('名称')}</th>
-            <th scope="col">{$t('现在的默认价格')}</th><th scope="col">{$t('新价格')}</th><th scope="col">{$t('导入状态')}</th>
-          </tr></thead>
+          <thead
+            ><tr>
+              <th scope="col">{$t('导入')}</th><th scope="col">{$t('物料编号')}</th><th scope="col">{$t('名称')}</th>
+              <th scope="col">{$t('现在的默认价格')}</th><th scope="col">{$t('新价格')}</th><th scope="col"
+                >{$t('导入状态')}</th
+              >
+            </tr></thead
+          >
           <tbody>
             {#each preview.filter(({ status }) => filter === '' || status === filter) as { row, choice, amount, status } (row.key)}
               <tr>
                 <td>
                   {#if status !== 'unmatched' && status !== 'same'}
-                    <input type="checkbox" aria-label={$t('导入') + ' ' + row.code} checked={!unchecked.has(row.key)}
-                      disabled={run !== undefined} on:change={(event) => toggle(row.key, event.currentTarget.checked)} />
+                    <input
+                      type="checkbox"
+                      aria-label={$t('导入') + ' ' + row.code}
+                      checked={!unchecked.has(row.key)}
+                      disabled={run !== undefined}
+                      on:change={(event) => {
+                        toggle(row.key, event.currentTarget.checked)
+                      }}
+                    />
                   {/if}
                 </td>
                 <td>{row.code}</td><td>{row.material?.name ?? '—'}</td>
                 <td>
                   {#if row.material?.referencePrice !== undefined}
-                    {(row.material.referenceCurrency ?? defaultPriceCurrency) + ' ' + format.format(row.material.referencePrice)}
+                    {(row.material.referenceCurrency ?? defaultPriceCurrency) +
+                      ' ' +
+                      format.format(row.material.referencePrice)}
                     {priceDateLabel(row.material.referenceYear, row.material.referenceMonth)}
                   {:else}—{/if}
                 </td>
                 <td>
                   {#if status === 'conflict'}
-                    <select aria-label={$t('新价格') + ' ' + row.code} value={choice} disabled={run !== undefined}
-                      on:change={(event) => selectPrice(row.key, event.currentTarget.value)}>
+                    <select
+                      aria-label={$t('新价格') + ' ' + row.code}
+                      value={choice}
+                      disabled={run !== undefined}
+                      on:change={(event) => {
+                        selectPrice(row.key, event.currentTarget.value)
+                      }}
+                    >
                       {#each row.options as option, index}
-                        <option value={index}>{code} {format.format(option.amount)} · {sourceLabel(option.source)}</option>
+                        <option value={index}
+                          >{code} {format.format(option.amount)} · {sourceLabel(option.source)}</option
+                        >
                       {/each}
                     </select>
                   {:else if amount !== undefined}{code} {format.format(amount)}
@@ -223,29 +292,95 @@
     {/if}
   {/if}
   {#if run !== undefined}
-    <p role="status">{$t('已导入 {done} / {total}').replace('{done}', String(done)).replace('{total}', String(run.items.length))}</p>
+    <p role="status">
+      {$t('已导入 {done} / {total}').replace('{done}', String(done)).replace('{total}', String(run.items.length))}
+    </p>
   {/if}
   {#if error !== ''}<p role="alert" class="error">{$t(error)}{errorFile === '' ? '' : ' · ' + errorFile}</p>{/if}
   <div class="actions">
-    <button class="material-button" type="button" disabled={busy} on:click={() => dispatch('close')}>{$t('关闭')}</button>
+    <button class="material-button" type="button" disabled={busy} on:click={() => dispatch('close')}
+      >{$t('关闭')}</button
+    >
     {#if rows !== undefined && !complete}
-      <button class="material-button material-primary" type="button" disabled={busy || !valid || (run === undefined && items.length === 0)}
-        on:click={save}>{$t(run === undefined ? '确认导入' : '继续导入')}</button>
+      <button
+        class="material-button material-primary"
+        type="button"
+        disabled={busy || !valid || (run === undefined && items.length === 0)}
+        on:click={save}>{$t(run === undefined ? '确认导入' : '继续导入')}</button
+      >
     {/if}
   </div>
 </MaterialsDialog>
 
 <style>
-  .fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr) minmax(5rem, 1fr); gap: 0.65rem; }
-  label { display: grid; gap: 0.25rem; min-width: 0; }
-  input:not([type="checkbox"]), select { color: inherit; background: var(--theme-button-default); border: 1px solid var(--theme-button-border); border-radius: 0.35rem; padding: 0.45rem; font: inherit; min-width: 0; max-width: 100%; box-sizing: border-box; }
-  .summary { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.65rem; margin: 1rem 0; }
-  .summary div { display: flex; flex-wrap: wrap; gap: 0.7rem; }
-  .table { max-height: 42vh; overflow: auto; }
-  table { border-collapse: collapse; width: 100%; text-align: start; }
-  th, td { text-align: start; border-bottom: 1px solid var(--theme-button-border); padding: 0.4rem; }
-  td select { max-width: 15rem; }
-  .actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
-  .error { color: var(--theme-error-color); }
-  @media (max-width: 600px) { .fields { grid-template-columns: 1fr 1fr; } .files { grid-column: 1 / -1; } }
+  .fields {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr) minmax(5rem, 1fr);
+    gap: 0.65rem;
+  }
+  label {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  input:not([type='checkbox']),
+  select {
+    color: inherit;
+    background: var(--theme-button-default);
+    border: 1px solid var(--theme-button-border);
+    border-radius: 0.35rem;
+    padding: 0.45rem;
+    font: inherit;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0.65rem;
+    margin: 1rem 0;
+  }
+  .summary div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+  }
+  .table {
+    max-height: 42vh;
+    overflow: auto;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    text-align: start;
+  }
+  th,
+  td {
+    text-align: start;
+    border-bottom: 1px solid var(--theme-button-border);
+    padding: 0.4rem;
+  }
+  td select {
+    max-width: 15rem;
+  }
+  .actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-top: 1rem;
+  }
+  .error {
+    color: var(--theme-error-color);
+  }
+  @media (max-width: 600px) {
+    .fields {
+      grid-template-columns: 1fr 1fr;
+    }
+    .files {
+      grid-column: 1 / -1;
+    }
+  }
 </style>

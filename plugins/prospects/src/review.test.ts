@@ -3,9 +3,17 @@ import type { Ref } from '@hcengineering/core'
 import type { Prospect } from './index'
 import { duplicatePairs, duplicateWhy, mergedStatus, phoneKey, reviewReasons, similarNames } from './review'
 
-const card = (id: string, patch: Partial<Prospect> = {}): Prospect => ({
-  _id: id as Ref<Prospect>, name: '', company: '', mobile: '', phone: '', email: '', normalizedEmail: '', ...patch
-} as unknown as Prospect)
+const card = (id: string, patch: Partial<Prospect> = {}): Prospect =>
+  ({
+    _id: id as Ref<Prospect>,
+    name: '',
+    company: '',
+    mobile: '',
+    phone: '',
+    email: '',
+    normalizedEmail: '',
+    ...patch
+  }) as unknown as Prospect
 
 test('phone and name keys', () => {
   expect(phoneKey('+65 6123-4567')).toBe(phoneKey('61234567'))
@@ -16,13 +24,22 @@ test('phone and name keys', () => {
 })
 
 test('duplicates by email, phone, or same company with a similar name', () => {
-  const a = card('a', { name: '测试 王', company: '测试有限公司', mobile: '+65 9123 4567', normalizedEmail: 'a@fake.test' })
+  const a = card('a', {
+    name: '测试 王',
+    company: '测试有限公司',
+    mobile: '+65 9123 4567',
+    normalizedEmail: 'a@fake.test'
+  })
   expect(duplicateWhy(a, card('b', { normalizedEmail: 'a@fake.test' }))).toBe('email')
   expect(duplicateWhy(a, card('b', { phone: '91234567' }))).toBe('phone')
   expect(duplicateWhy(a, card('b', { name: '测试王', company: '测试公司' }))).toBe('name')
   expect(duplicateWhy(a, card('b', { name: '别人', company: '测试公司' }))).toBeUndefined()
   expect(duplicateWhy({ ...a, notDuplicate: ['b' as Ref<Prospect>] }, card('b', { phone: '91234567' }))).toBeUndefined()
-  const pairs = duplicatePairs([a, card('b', { phone: '91234567' }), card('c', { normalizedEmail: 'a@fake.test', phone: '91234567' })])
+  const pairs = duplicatePairs([
+    a,
+    card('b', { phone: '91234567' }),
+    card('c', { normalizedEmail: 'a@fake.test', phone: '91234567' })
+  ])
   expect(pairs.map((it) => `${it.a._id}${it.b._id}`).sort()).toEqual(['ab', 'ac', 'bc'])
 })
 

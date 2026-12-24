@@ -56,10 +56,7 @@
     if (set) {
       localStorage.setItem('fontsize', fontsize)
     }
-    document.documentElement.setAttribute(
-      'class',
-      `${getRealTheme($currentTheme)} ${fontsize} ${getCurrentEmoji()}`
-    )
+    document.documentElement.setAttribute('class', `${getRealTheme($currentTheme)} ${fontsize} ${getCurrentEmoji()}`)
     setOptions(fontsize, $currentTheme, getCurrentLanguage(), getCurrentEmoji())
   }
   const setLanguage = async (language: string, set: boolean = true) => {
@@ -77,10 +74,7 @@
     if (set) {
       localStorage.setItem('emoji', emoji)
     }
-    document.documentElement.setAttribute(
-      'class',
-      `${getRealTheme($currentTheme)} ${getCurrentFontSize()} ${emoji}`
-    )
+    document.documentElement.setAttribute('class', `${getRealTheme($currentTheme)} ${getCurrentFontSize()} ${emoji}`)
     setOptions(getCurrentFontSize(), $currentTheme, getCurrentLanguage(), emoji)
   }
 
@@ -106,7 +100,9 @@
   })
 
   let remove: (() => void) | null = null
-  onDestroy(() => { remove?.() })
+  onDestroy(() => {
+    remove?.()
+  })
 
   function checkSystemTheme (): void {
     const theme = $currentTheme
@@ -126,7 +122,10 @@
   $: syncSystemTheme($currentTheme)
   function syncSystemTheme (theme: string): void {
     if (theme === 'theme-system') checkSystemTheme()
-    else { remove?.(); remove = null }
+    else {
+      remove?.()
+      remove = null
+    }
   }
 
   const setDocumentLanguage = (): void => {

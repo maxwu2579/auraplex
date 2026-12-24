@@ -274,11 +274,18 @@ it('never retrieves a WAHA QR from a session owned by someone else, even for an 
   const request = jest.fn()
   const session = sessionName('ws', 'other-person')
   store.get.mockResolvedValue({ data: { wahaSession: session } })
-  const waha = createApp({
-    ...config, provider: 'waha', wahaUrl: 'http://127.0.0.1:2',
-    wahaApiKey: randomBytes(32).toString('hex'),
-    wahaWebhookSecret: randomBytes(32).toString('hex')
-  }, store as unknown as ConnectionStore, inbox, request).listen(0, '127.0.0.1')
+  const waha = createApp(
+    {
+      ...config,
+      provider: 'waha',
+      wahaUrl: 'http://127.0.0.1:2',
+      wahaApiKey: randomBytes(32).toString('hex'),
+      wahaWebhookSecret: randomBytes(32).toString('hex')
+    },
+    store as unknown as ConnectionStore,
+    inbox,
+    request
+  ).listen(0, '127.0.0.1')
   try {
     await new Promise<void>((resolve) => waha.once('listening', resolve))
     const address = waha.address()
@@ -289,16 +296,29 @@ it('never retrieves a WAHA QR from a session owned by someone else, even for an 
     expect(await result.json()).toEqual({ provider: 'waha', connected: false })
     expect(request).not.toHaveBeenCalled()
   } finally {
-    await new Promise<void>((resolve) => waha.close(() => resolve()))
+    await new Promise<void>((resolve) =>
+      waha.close(() => {
+        resolve()
+      })
+    )
   }
 })
 
 it('keeps supervision opt-in even for owners and audits a granted conversation read', async () => {
   store.serviceSettings.mockResolvedValue({})
   const audits = jest.fn().mockResolvedValue(undefined)
-  const rows = [{ channel: 'channel', id: 'id', phone: '15550100001', name: 'Synthetic customer', content: 'synthetic' }]
+  const rows = [
+    { channel: 'channel', id: 'id', phone: '15550100001', name: 'Synthetic customer', content: 'synthetic' }
+  ]
   const receiver = { auditAccess: audits, supervisionMessages: jest.fn().mockResolvedValue(rows) }
-  const app = createApp(config, store as unknown as ConnectionStore, inbox, graphRequest, undefined, receiver as any).listen(0, '127.0.0.1')
+  const app = createApp(
+    config,
+    store as unknown as ConnectionStore,
+    inbox,
+    graphRequest,
+    undefined,
+    receiver as any
+  ).listen(0, '127.0.0.1')
   try {
     await new Promise<void>((resolve) => app.once('listening', resolve))
     const address = app.address()
@@ -312,6 +332,10 @@ it('keeps supervision opt-in even for owners and audits a granted conversation r
     expect(audits).toHaveBeenCalledWith('ws', 'owner', expect.stringContaining('staff'), 'channel')
   } finally {
     store.serviceSettings.mockResolvedValue({})
-    await new Promise<void>((resolve) => app.close(() => resolve()))
+    await new Promise<void>((resolve) =>
+      app.close(() => {
+        resolve()
+      })
+    )
   }
 })

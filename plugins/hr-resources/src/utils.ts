@@ -21,9 +21,12 @@ export async function addMember (client: TxOperations, employee?: Employee, valu
   } else {
     const staff = hierarchy.as(employee, hr.mixin.Staff)
     if (staff.department === value._id) return
-    const current = staff.department == null ? undefined : await client.findOne(hr.class.Department, {
-      _id: staff.department
-    })
+    const current =
+      staff.department == null
+        ? undefined
+        : await client.findOne(hr.class.Department, {
+          _id: staff.department
+        })
     if (current !== undefined) {
       await new Promise((resolve) => {
         showPopup(
@@ -145,9 +148,10 @@ export function getRequestDates (
 ): number[] {
   const type = types.get(request.type)
   const startDay = request.tzDate.year === year && request.tzDate.month === month ? request.tzDate.day : 1
-  const endDay = request.tzDueDate.year === year && request.tzDueDate.month === month
-    ? request.tzDueDate.day
-    : new Date(year, month + 1, 0).getDate()
+  const endDay =
+    request.tzDueDate.year === year && request.tzDueDate.month === month
+      ? request.tzDueDate.day
+      : new Date(year, month + 1, 0).getDate()
   const stDate = new Date(year, month, startDay)
   let ds = Array.from({ length: endDay - startDay + 1 }, (_, index) => startDay + index)
   if ((type?.value ?? -1) < 0) {

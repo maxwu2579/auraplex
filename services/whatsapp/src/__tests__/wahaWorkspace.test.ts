@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+/* eslint-disable @typescript-eslint/explicit-function-return-type, @typescript-eslint/consistent-type-assertions */
 import express from 'express'
 import { once } from 'node:events'
 import { manageGroup } from '../wahaGroups'
@@ -22,27 +23,48 @@ it('uses documented engine differences and rejects unknown engines', () => {
 it('enforces workspace lookup pacing before contacting the provider', () => {
   const rate = new Pacing()
   rate.reserve('workspace', 1000, 5000)
-  expect(() => rate.reserve('workspace', 1000, 5999)).toThrow('TooFast')
-  expect(() => rate.reserve('workspace', 1000, 6000)).not.toThrow()
-  expect(() => rate.reserve('other', 1000, 5000)).not.toThrow()
+  expect(() => {
+    rate.reserve('workspace', 1000, 5999)
+  }).toThrow('TooFast')
+  expect(() => {
+    rate.reserve('workspace', 1000, 6000)
+  }).not.toThrow()
+  expect(() => {
+    rate.reserve('other', 1000, 5000)
+  }).not.toThrow()
 })
 
 it('denies a group mutation when the employee is a participant even if the browser claims admin', async () => {
   const feature = jest.fn(async () => [{ id: '15550101111@c.us', role: 'participant' }])
   const api = { feature, groups: async () => [{ id: '15550101000@g.us' }] } as unknown as WahaClient
   const reserve = jest.fn()
-  await expect(manageGroup(api, 'fake', '15550101111', {
-    action: 'subject', group: '15550101000@g.us', text: 'Demo', admin: true
-  }, async () => undefined, reserve)).rejects.toThrow('Forbidden')
+  await expect(
+    manageGroup(
+      api,
+      'fake',
+      '15550101111',
+      {
+        action: 'subject',
+        group: '15550101000@g.us',
+        text: 'Demo',
+        admin: true
+      },
+      async () => undefined,
+      reserve
+    )
+  ).rejects.toThrow('Forbidden')
   expect(feature).toHaveBeenCalledTimes(1)
   expect(reserve).not.toHaveBeenCalled()
 })
 
 it('keeps personal label sync disabled and ignores built-in lists', async () => {
-  const feature = jest.fn(async (path: string) => path.endsWith('/profile') ? { isBusiness: false } : [{ id: '2', name: 'Groups', type: 2 }])
+  const feature = jest.fn(async (path: string) =>
+    path.endsWith('/profile') ? { isBusiness: false } : [{ id: '2', name: 'Groups', type: 2 }]
+  )
   const api = { feature } as unknown as WahaClient
   const persist = jest.fn()
-  const invoke = async (action: string) => await manageLabels(api, 'fake', false, { action, enabled: true }, async () => '', persist, jest.fn())
+  const invoke = async (action: string) =>
+    await manageLabels(api, 'fake', false, { action, enabled: true }, async () => '', persist, jest.fn())
   await expect(invoke('status')).resolves.toEqual({ available: false, enabled: false, labels: [] })
   await expect(invoke('toggle')).rejects.toThrow('Unsupported')
   expect(persist).not.toHaveBeenCalled()
@@ -59,12 +81,18 @@ it('denies a forged supervision scope before obtaining a scoped key', async () =
   try {
     const address = server.address()
     if (typeof address !== 'object' || address === null) throw new Error('Test address missing')
-    const send = async (body: object): Promise<Response> => await fetch('http://127.0.0.1:' + address.port + '/api/workspace-feature', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-    })
+    const send = async (body: object): Promise<Response> =>
+      await fetch('http://127.0.0.1:' + address.port + '/api/workspace-feature', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      })
     expect((await send({ op: 'edit', employee: 'someone-else' })).status).toBe(403)
     expect(authorize).not.toHaveBeenCalled()
     expect((await send({ op: 'edit' })).status).toBe(403)
     expect(authorize.mock.calls).toHaveLength(1)
-  } finally { server.close(); server.closeAllConnections() }
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
 })

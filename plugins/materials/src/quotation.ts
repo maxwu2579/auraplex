@@ -47,8 +47,9 @@ export interface QuotationDiscount {
 }
 export type QuotationStatus = 'draft' | 'sent'
 export const quotationCategories = ['PARTS', 'TRADING', 'MANUFACTURING', 'SERVICE'] as const
-export type QuotationCategory = typeof quotationCategories[number]
-export const defaultQuotationTerm = 'Additional mechanical parts & controls out of this quotation will be charged accordingly'
+export type QuotationCategory = (typeof quotationCategories)[number]
+export const defaultQuotationTerm =
+  'Additional mechanical parts & controls out of this quotation will be charged accordingly'
 export interface QuotationCompany {
   name: string
   registration: string
@@ -110,26 +111,51 @@ export interface Quotation extends Doc {
 export const defaultPriceCurrency = 'MYR'
 export const quotationOpening = 'Thank you for your inquiry. We are pleased to submit our quote as follows:'
 export const maxQuotationParts = 8
-const searchKey = (value: string): string => value.normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '')
+const searchKey = (value: string): string =>
+  value
+    .normalize('NFKC')
+    .toUpperCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
 
 export function quotationMaterialSearch (
-  material: Pick<Material, 'code' | 'name' | 'model' | 'category' | 'brand'>, search: string
+  material: Pick<Material, 'code' | 'name' | 'model' | 'category' | 'brand'>,
+  search: string
 ): boolean {
-  const fields = [material.code, material.name, material.model, material.category, material.brand].map((item) => searchKey(item ?? ''))
-  return search.trim().split(/\s+/u).map(searchKey).filter(Boolean).every((word) => fields.some((field) => field.includes(word)))
+  const fields = [material.code, material.name, material.model, material.category, material.brand].map((item) =>
+    searchKey(item ?? '')
+  )
+  return search
+    .trim()
+    .split(/\s+/u)
+    .map(searchKey)
+    .filter(Boolean)
+    .every((word) => fields.some((field) => field.includes(word)))
 }
 
 export function quotationFilename (
-  quote: Pick<Quotation, 'number' | 'category' | 'signerInitials' | 'customer'>, initials?: string
+  quote: Pick<Quotation, 'number' | 'category' | 'signerInitials' | 'customer'>,
+  initials?: string
 ): string {
+  // eslint-disable-next-line no-control-regex
   const clean = (value: string): string => value.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/[ .]+$/u, '')
   const first = quote.customer.normalize('NFKC').trim().split(/\s+/u)[0] ?? ''
   const customer = Array.from(searchKey(first)).slice(0, 20).join('')
   const legacySuffix = /^ARQ\d{4}-\d+-[A-Z]+-([^\s]+)$/u.exec(quote.number)?.[1]
   const number = clean(quote.number)
-  if (!/^ARQ\d{4}-\d{4}$/u.test(number)) return [number, customer].filter(Boolean).join('-') || 'Quotation'
-  return [number, quote.category ?? 'PARTS', searchKey(quote.signerInitials || initials || legacySuffix || 'NA'), customer || 'CUSTOMER']
-    .filter(Boolean).join('-')
+  if (!/^ARQ\d{4}-\d{4}$/u.test(number)) {
+    const name = [number, customer].filter((part) => part !== '').join('-')
+    return name !== '' ? name : 'Quotation'
+  }
+  return [
+    number,
+    quote.category ?? 'PARTS',
+    searchKey(
+      [quote.signerInitials, initials, legacySuffix].find((value) => value !== undefined && value !== '') ?? 'NA'
+    ),
+    customer !== '' ? customer : 'CUSTOMER'
+  ]
+    .filter(Boolean)
+    .join('-')
 }
 
 export const isFreeLine = (line: Pick<QuotationLine, 'unitPrice'>): boolean => line.unitPrice === 0
@@ -150,10 +176,13 @@ export function quoteTotals (
   const subtotal = amounts.reduce((sum, amount, index) => sum + (lines[index].optional === true ? 0 : amount), 0)
   const requested = Math.round((discount?.value ?? 0) * 100)
   const cents = Number.isSafeInteger(requested) ? requested : 0
-  const rawDiscount = discount?.kind === 'percent'
-    ? Number((BigInt(subtotal) * BigInt(cents) + BigInt(5000)) / BigInt(10000))
-    : cents
+  const rawDiscount =
+    discount?.kind === 'percent' ? Number((BigInt(subtotal) * BigInt(cents) + BigInt(5000)) / BigInt(10000)) : cents
   const reduction = Math.max(0, Math.min(subtotal, rawDiscount))
-  return { amounts: amounts.map((amount) => amount / 100), subtotal: subtotal / 100,
-    discount: reduction / 100, total: (subtotal - reduction) / 100 }
+  return {
+    amounts: amounts.map((amount) => amount / 100),
+    subtotal: subtotal / 100,
+    discount: reduction / 100,
+    total: (subtotal - reduction) / 100
+  }
 }

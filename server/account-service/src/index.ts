@@ -126,7 +126,11 @@ export function serveAccount (measureCtx: MeasureContext, brandings: BrandingMap
   setMetadata(account.metadata.OtpTimeToLiveSec, parseInt(process.env.OTP_TIME_TO_LIVE ?? '60'))
   setMetadata(account.metadata.OtpRetryDelaySec, parseInt(process.env.OTP_RETRY_DELAY ?? '60'))
   const joinTarget = process.env.JOIN_REQUEST_WORKSPACE?.trim().toLowerCase()
-  if (joinTarget && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(joinTarget)) {
+  if (
+    joinTarget !== undefined &&
+    joinTarget !== '' &&
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(joinTarget)
+  ) {
     measureCtx.warn('Invalid JOIN_REQUEST_WORKSPACE, join requests disabled')
     setMetadata(account.metadata.JoinRequestWorkspace, undefined)
   } else {

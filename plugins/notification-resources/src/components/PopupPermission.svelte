@@ -22,6 +22,18 @@
 </NotificationToast>
 
 <style>
-  button { min-height: 2.1rem; padding: .25rem .8rem; border: 1px solid var(--theme-line); border-radius: .4rem; background: var(--theme-surface); color: var(--theme-heading); cursor: pointer; }
-  .main { background: var(--theme-accent); border-color: var(--theme-accent); color: #fff; }
+  button {
+    min-height: 2.1rem;
+    padding: 0.25rem 0.8rem;
+    border: 1px solid var(--theme-line);
+    border-radius: 0.4rem;
+    background: var(--theme-surface);
+    color: var(--theme-heading);
+    cursor: pointer;
+  }
+  .main {
+    background: var(--theme-accent);
+    border-color: var(--theme-accent);
+    color: #fff;
+  }
 </style>

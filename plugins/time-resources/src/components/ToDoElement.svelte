@@ -33,8 +33,12 @@
 
   let now = Date.now()
   onMount(() => {
-    const timer = setInterval(() => { now = Date.now() }, 60_000)
-    return () => { clearInterval(timer) }
+    const timer = setInterval(() => {
+      now = Date.now()
+    }, 60_000)
+    return () => {
+      clearInterval(timer)
+    }
   })
   $: overdue = todo.doneOn == null && todo.dueDate != null && todo.dueDate < now
 
@@ -127,5 +131,7 @@
 </button>
 
 <style>
-  .overdue { color: var(--theme-error-color); }
+  .overdue {
+    color: var(--theme-error-color);
+  }
 </style>

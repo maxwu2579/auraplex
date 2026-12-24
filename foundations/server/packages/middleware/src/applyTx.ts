@@ -25,8 +25,17 @@ import core, {
 import type { Middleware, PipelineContext, TxMiddlewareResult } from '@hcengineering/server-core'
 import { BaseMiddleware } from '@hcengineering/server-core'
 import platform, { PlatformError, Severity, Status } from '@hcengineering/platform'
-import { auditEventClass, materialAttachmentParents, materialClass, materialRemovalPermissions, materialRemovals, materialStockScope,
-  photoClass, recordDelete, stockMovementClass } from './materialRemoval'
+import {
+  auditEventClass,
+  materialAttachmentParents,
+  materialClass,
+  materialRemovalPermissions,
+  materialRemovals,
+  materialStockScope,
+  photoClass,
+  recordDelete,
+  stockMovementClass
+} from './materialRemoval'
 import { isSystem } from './utils'
 
 /**
@@ -54,9 +63,10 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
         const release = applyIf.scope == null ? undefined : await this.acquireScope(applyIf.scope)
         const removed = materialRemovals(applyIf.txes)
         const attachmentParents = materialAttachmentParents(applyIf.txes)
-        const releaseStock = (removed.length > 0 || attachmentParents.length > 0) && applyIf.scope !== materialStockScope
-          ? await this.acquireScope(materialStockScope)
-          : undefined
+        const releaseStock =
+          (removed.length > 0 || attachmentParents.length > 0) && applyIf.scope !== materialStockScope
+            ? await this.acquireScope(materialStockScope)
+            : undefined
         try {
           const check = applyIf.scope == null ? { passed: true } : await this.verifyApplyIf(ctx, applyIf)
           if (check.passed) {
@@ -117,7 +127,8 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
   }
 
   private async checkAttachmentParents (
-    ctx: MeasureContext<SessionData>, parents: ReturnType<typeof materialAttachmentParents>
+    ctx: MeasureContext<SessionData>,
+    parents: ReturnType<typeof materialAttachmentParents>
   ): Promise<void> {
     if (parents.length === 0) return
     const found = await this.provideFindAll(ctx, materialClass, { _id: { $in: parents } }, { projection: { _id: 1 } })
@@ -127,15 +138,24 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
   }
 
   private async expandMaterialRemovals (
-    ctx: MeasureContext<SessionData>, txes: Tx[], removals: ReturnType<typeof materialRemovals>
+    ctx: MeasureContext<SessionData>,
+    txes: Tx[],
+    removals: ReturnType<typeof materialRemovals>
   ): Promise<Tx[]> {
     if (removals.length === 0) return txes
-    const forbidden = (): never => { throw new PlatformError(new Status(Severity.ERROR, platform.status.Forbidden, {})) }
+    const forbidden = (): never => {
+      throw new PlatformError(new Status(Severity.ERROR, platform.status.Forbidden, {}))
+    }
     const { account } = ctx.contextData
     const targets = new Set(removals.map((tx) => tx.objectId))
     // Do not allow writes alongside a removal to change the ledger being audited or to leave new children behind.
-    if (txes.length !== removals.length || targets.size !== removals.length ||
-      !this.context.hierarchy.hasClass(auditEventClass)) forbidden()
+    if (
+      txes.length !== removals.length ||
+      targets.size !== removals.length ||
+      !this.context.hierarchy.hasClass(auditEventClass)
+    ) {
+      forbidden()
+    }
 
     const result: Tx[] = []
     for (const removal of removals) {
@@ -153,7 +173,8 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
         result.push(factory.createTxRemoveDoc(child._class, child.space, child._id))
       }
       const label = [
-        material.code, material.name,
+        material.code,
+        material.name,
         '库存 / Stock: ' + material.stock,
         '出入库记录 / Stock activity: ' + realCount,
         '全部库存记录 / All stock records: ' + movements.length
@@ -166,7 +187,9 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
   private async acquireScope (scope: string): Promise<() => void> {
     const previous = this.scopes.get(scope)
     let finish!: () => void
-    const current = new Promise<void>((resolve) => { finish = resolve })
+    const current = new Promise<void>((resolve) => {
+      finish = resolve
+    })
     // Enqueue before waiting so callers arriving together cannot acquire the same scope.
     this.scopes.set(scope, current)
     await previous

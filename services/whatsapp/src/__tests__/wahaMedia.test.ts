@@ -9,10 +9,21 @@ test('WAHA media is downloaded only from the configured origin and scoped to the
   const inboxDirectory = await mkdtemp(join(tmpdir(), 'waha-media-test-'))
   const key = randomBytes(32).toString('hex')
   const request = jest.fn(async () => new Response('synthetic-media'))
-  const media = new WahaMedia({
-    port: 0, accountsUrl: '', secret: '', publicUrl: 'http://localhost', allowedOrigins: [],
-    graphUrl: '', graphVersion: '', wahaUrl: 'http://127.0.0.1:8099', wahaApiKey: key, inboxDirectory
-  }, request)
+  const media = new WahaMedia(
+    {
+      port: 0,
+      accountsUrl: '',
+      secret: '',
+      publicUrl: 'http://localhost',
+      allowedOrigins: [],
+      graphUrl: '',
+      graphVersion: '',
+      wahaUrl: 'http://127.0.0.1:8099',
+      wahaApiKey: key,
+      inboxDirectory
+    },
+    request
+  )
   try {
     expect(await media.save('first', 'msg', { url: 'http://127.0.0.1:9999/api/files/a' })).toBe(false)
     expect(request).not.toHaveBeenCalled()

@@ -14,13 +14,12 @@
 -->
 <script lang="ts">
   import { WidgetState } from '@hcengineering/workbench-resources'
-  import { type AnyComponent, Component } from '@hcengineering/ui'
-  import { ComponentType } from 'svelte'
+  import { type AnyComponent, type AnySvelteComponent, Component } from '@hcengineering/ui'
 
   export let widgetState: WidgetState | undefined
 
   $: asideProps = widgetState?.data
-  $: asideComponent = asideProps?.component as AnyComponent | ComponentType
+  $: asideComponent = asideProps?.component as AnyComponent | AnySvelteComponent
 </script>
 
 {#key asideProps}

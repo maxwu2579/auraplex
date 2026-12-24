@@ -33,8 +33,16 @@ function webOrigin (value: string | undefined): string | undefined {
   if (value === undefined) return undefined
   try {
     const url = new URL(value)
-    if ((url.protocol === 'http:' || url.protocol === 'https:') && url.username === '' && url.password === '' &&
-      url.pathname === '/' && url.search === '' && url.hash === '') return url.origin
+    if (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      url.username === '' &&
+      url.password === '' &&
+      url.pathname === '/' &&
+      url.search === '' &&
+      url.hash === ''
+    ) {
+      return url.origin
+    }
   } catch {}
 }
 

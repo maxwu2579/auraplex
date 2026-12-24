@@ -16,4 +16,5 @@ export const incomingCallQuery = {
   createdBy: core.account.System
 }
 // WAHA call records already have this provider ID prefix. Reuse it for existing data.
-export const callConfirmationId = <T extends Doc>(message: string): Ref<T> => ('wa-call-confirmation:' + message) as Ref<T>
+export const callConfirmationId = <T extends Doc>(message: string): Ref<T> =>
+  ('wa-call-confirmation:' + message) as Ref<T>

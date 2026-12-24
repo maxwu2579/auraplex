@@ -4,8 +4,8 @@ import type { Material } from './index'
 
 export const purchaseStatuses = ['ordered', 'shipping', 'received', 'problem'] as const
 export const purchaseIssues = ['wrong', 'short', 'damaged', 'other'] as const
-export type PurchaseStatus = typeof purchaseStatuses[number]
-export type PurchaseIssue = typeof purchaseIssues[number]
+export type PurchaseStatus = (typeof purchaseStatuses)[number]
+export type PurchaseIssue = (typeof purchaseIssues)[number]
 export type ReceiptStatus = 'pending' | 'partial' | 'stocked' | 'historical'
 export type PurchasePhotoKind = 'purchase' | 'receipt' | 'problem'
 
@@ -48,7 +48,10 @@ export interface PurchaseOrder extends Doc {
   photos?: number
 }
 
-export function receiptStatus (lines: Array<Pick<PurchaseLine, 'stockedOn'>>, source?: PurchaseOrder['source']): ReceiptStatus {
+export function receiptStatus (
+  lines: Array<Pick<PurchaseLine, 'stockedOn'>>,
+  source?: PurchaseOrder['source']
+): ReceiptStatus {
   // Imported history never moves stock, so it must not show up as waiting to be stocked.
   if (source === 'historical') return 'historical'
   const stocked = lines.filter((line) => line.stockedOn !== undefined).length
@@ -64,5 +67,9 @@ export function purchaseMaterialDeleted (
 }
 
 export function currentDateInput (date = new Date()): string {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')
+  ].join('-')
 }

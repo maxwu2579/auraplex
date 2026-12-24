@@ -33,7 +33,7 @@ import serverCore from '@hcengineering/server-core'
 
 import { Client, errors as esErr } from '@elastic/elasticsearch'
 import { getMetadata } from '@hcengineering/platform'
-import { getElasticTlsOptions } from './tls'
+import { getElasticTlsOptions } from './tlsOptions'
 
 const DEFAULT_LIMIT = 200
 

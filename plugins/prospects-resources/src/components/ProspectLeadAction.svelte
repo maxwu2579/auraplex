@@ -16,13 +16,14 @@
   export let disabled: boolean = false
 
   const client = getClient()
-  const dispatch = createEventDispatcher<{ converted: NonNullable<Prospect['lead']>; opened: void }>()
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
+  const dispatch = createEventDispatcher<{ converted: NonNullable<Prospect['lead']>, opened: void }>()
   let converted: NonNullable<Prospect['lead']> | undefined
   let busy = false
   let error: IntlString | undefined
   $: lead = value.lead ?? converted
 
-  async function convert(): Promise<void> {
+  async function convert (): Promise<void> {
     if (!canEdit || busy || disabled || lead != null) return
     busy = true
     error = undefined
@@ -36,7 +37,7 @@
     }
   }
 
-  async function open(): Promise<void> {
+  async function open (): Promise<void> {
     if (lead == null) return
     error = undefined
     try {

@@ -43,9 +43,7 @@ async function imageDiffPercent (a: Buffer, b: Buffer, pixelThreshold = 25): Pro
   let diff = 0
   for (let i = 0; i < pixels; i++) {
     const off = i * channels
-    const d = Math.abs(ra[off] - rb[off]) +
-              Math.abs(ra[off + 1] - rb[off + 1]) +
-              Math.abs(ra[off + 2] - rb[off + 2])
+    const d = Math.abs(ra[off] - rb[off]) + Math.abs(ra[off + 1] - rb[off + 1]) + Math.abs(ra[off + 2] - rb[off + 2])
     if (d > pixelThreshold * 3) diff++
   }
   return diff / pixels

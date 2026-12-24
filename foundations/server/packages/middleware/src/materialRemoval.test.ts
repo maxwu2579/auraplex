@@ -1,5 +1,14 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import core, { AccountRole, type Doc, type MeasureContext, type Ref, type SessionData, type Tx, type TxCUD } from '@hcengineering/core'
+/* eslint-disable @typescript-eslint/explicit-function-return-type, @typescript-eslint/consistent-type-assertions */
+import core, {
+  AccountRole,
+  type Doc,
+  type MeasureContext,
+  type Ref,
+  type SessionData,
+  type Tx,
+  type TxCUD
+} from '@hcengineering/core'
 import type { Middleware, PipelineContext } from '@hcengineering/server-core'
 import platform, { PlatformError } from '@hcengineering/platform'
 import { ApplyTxMiddleware } from './applyTx'
@@ -10,7 +19,10 @@ const id = 'sample-material' as Ref<Doc>
 const space = core.space.Workspace
 const material = { _id: id, _class: materialClass, space, code: 'FAKE-1', name: 'Sample material', stock: 12.5 }
 const remove = {
-  _class: core.class.TxRemoveDoc, objectClass: materialClass, objectId: id, objectSpace: space
+  _class: core.class.TxRemoveDoc,
+  objectClass: materialClass,
+  objectId: id,
+  objectSpace: space
 } as TxCUD<Doc>
 const photo = { _class: photoClass, _id: 'sample-photo', attachedTo: id, space }
 const movement = (kind: string) => ({ _class: stockMovementClass, _id: 'sample-' + kind, attachedTo: id, space, kind })
@@ -26,13 +38,21 @@ async function fixture (role: AccountRole, membership?: object) {
   const pipeline = {
     hierarchy: { hasClass: () => true, isDerived: (actual: string, base: string) => actual === base }
   } as unknown as PipelineContext
-  const docs = new Map<string, Array<Record<string, unknown>>>([[materialClass, [material]], [photoClass, [photo]]])
-  if (membership !== undefined) docs.set(departmentClass, [{ _id: 'sample-department', [departmentAccessMixin]: membership }])
+  const docs = new Map<string, Array<Record<string, unknown>>>([
+    [materialClass, [material]],
+    [photoClass, [photo]]
+  ])
+  if (membership !== undefined) {
+    docs.set(departmentClass, [{ _id: 'sample-department', [departmentAccessMixin]: membership }])
+  }
   const findAll = jest.fn(async (_ctx, cls: string) => docs.get(cls) ?? [])
   const tx = jest.fn(async (_ctx, writes: Array<TxCUD<Doc>>) => {
     for (const write of writes) {
       if (write._class === core.class.TxRemoveDoc) {
-        docs.set(write.objectClass, (docs.get(write.objectClass) ?? []).filter((doc) => doc._id !== write.objectId))
+        docs.set(
+          write.objectClass,
+          (docs.get(write.objectClass) ?? []).filter((doc) => doc._id !== write.objectId)
+        )
       }
     }
     return {}
@@ -50,15 +70,17 @@ async function expectForbidden (pending: Promise<unknown>): Promise<void> {
 
 const actor = ['actor']
 test.each([{ rows: [] }, { rows: [movement('opening')] }])(
-  'a supervisor can delete a material with opening records only: $rows', async ({ rows }) => {
-  const { ctx, guard, docs, tx } = await fixture(AccountRole.User, { supervisors: actor })
-  docs.set(stockMovementClass, rows)
-  await guard.tx(ctx, [conditional(remove)])
-  expect(tx).toHaveBeenCalledTimes(1)
-  expect(docs.get(materialClass)).toEqual([])
-  expect(docs.get(stockMovementClass)).toEqual([])
-  expect(docs.get(photoClass)).toEqual([])
-})
+  'a supervisor can delete a material with opening records only: $rows',
+  async ({ rows }) => {
+    const { ctx, guard, docs, tx } = await fixture(AccountRole.User, { supervisors: actor })
+    docs.set(stockMovementClass, rows)
+    await guard.tx(ctx, [conditional(remove)])
+    expect(tx).toHaveBeenCalledTimes(1)
+    expect(docs.get(materialClass)).toEqual([])
+    expect(docs.get(stockMovementClass)).toEqual([])
+    expect(docs.get(photoClass)).toEqual([])
+  }
+)
 
 test.each([
   [AccountRole.User, { employees: actor }],
@@ -93,13 +115,20 @@ test.each([
   await guard.tx(ctx, [conditional(remove)])
   expect(tx).toHaveBeenCalledTimes(1)
   const writes = tx.mock.calls[0][1]
-  expect(writes.filter((row) => row._class === core.class.TxRemoveDoc).map((row) => row.objectId))
-    .toEqual([...moves.map((row) => row._id), photo._id, id])
+  expect(writes.filter((row) => row._class === core.class.TxRemoveDoc).map((row) => row.objectId)).toEqual([
+    ...moves.map((row) => row._id),
+    photo._id,
+    id
+  ])
   expect(writes.find((row) => row.objectClass === auditEventClass)).toMatchObject({
     _class: core.class.TxCreateDoc,
     attributes: {
-      kind: 'delete', actor: 'actor', firstOn: expect.any(Number), lastOn: expect.any(Number),
-      objectId: id, objectClass: materialClass,
+      kind: 'delete',
+      actor: 'actor',
+      firstOn: expect.any(Number),
+      lastOn: expect.any(Number),
+      objectId: id,
+      objectClass: materialClass,
       label: expect.stringMatching(/FAKE-1.*Sample material.*Stock: 12\.5.*Stock activity: 3.*All stock records: 4/)
     }
   })
@@ -110,8 +139,14 @@ test.each([
 
 test('preserves a regular employee’s standalone material photo deletion', async () => {
   const { ctx, guard, tx } = await fixture(AccountRole.User, { employees: actor })
-  const photoRemoval = { ...remove, objectClass: photoClass, objectId: photo._id,
-    attachedTo: id, attachedToClass: materialClass, collection: 'photos' } as TxCUD<Doc>
+  const photoRemoval = {
+    ...remove,
+    objectClass: photoClass,
+    objectId: photo._id,
+    attachedTo: id,
+    attachedToClass: materialClass,
+    collection: 'photos'
+  } as TxCUD<Doc>
   await guard.tx(ctx, [photoRemoval])
   expect(tx).toHaveBeenCalledWith(ctx, [photoRemoval])
 })
@@ -119,11 +154,20 @@ test('preserves a regular employee’s standalone material photo deletion', asyn
 test('a direct deletion waits for stock writes and checks the committed result', async () => {
   const { ctx, guard, docs, tx } = await fixture(AccountRole.User, { supervisors: actor })
   let startStockWrite!: () => void
-  const stockStarted = new Promise<void>((resolve) => { startStockWrite = resolve })
+  const stockStarted = new Promise<void>((resolve) => {
+    startStockWrite = resolve
+  })
   let finishStockWrite!: () => void
-  const stockWriting = new Promise<void>((resolve) => { finishStockWrite = resolve })
-  const create = { ...remove, _class: core.class.TxCreateDoc, objectClass: stockMovementClass,
-    objectId: 'sample-in', attachedTo: id } as TxCUD<Doc>
+  const stockWriting = new Promise<void>((resolve) => {
+    finishStockWrite = resolve
+  })
+  const create = {
+    ...remove,
+    _class: core.class.TxCreateDoc,
+    objectClass: stockMovementClass,
+    objectId: 'sample-in',
+    attachedTo: id
+  } as TxCUD<Doc>
   tx.mockImplementationOnce(async () => {
     startStockWrite()
     await stockWriting
@@ -142,8 +186,14 @@ test('a direct deletion waits for stock writes and checks the committed result',
 
 test.each([stockMovementClass, photoClass])('does not add %s after its material has been deleted', async (cls) => {
   const { ctx, guard, tx } = await fixture(AccountRole.Owner)
-  const child = { ...remove, _class: core.class.TxCreateDoc, objectClass: cls,
-    objectId: 'new-child', attachedTo: id, attachedToClass: materialClass } as TxCUD<Doc>
+  const child = {
+    ...remove,
+    _class: core.class.TxCreateDoc,
+    objectClass: cls,
+    objectId: 'new-child',
+    attachedTo: id,
+    attachedToClass: materialClass
+  } as TxCUD<Doc>
   await guard.tx(ctx, [remove])
   await expectForbidden(guard.tx(ctx, [child]))
   expect(tx).toHaveBeenCalledTimes(1)

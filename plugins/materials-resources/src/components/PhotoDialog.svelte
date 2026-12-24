@@ -75,9 +75,17 @@
     </div>
     {#if photos.length > 1}
       <div class="nav">
-        <button on:click={() => { step(-1) }}><Label label={materials.string.PagePrevious} /></button>
+        <button
+          on:click={() => {
+            step(-1)
+          }}><Label label={materials.string.PagePrevious} /></button
+        >
         <span>{index + 1} / {photos.length}</span>
-        <button on:click={() => { step(1) }}><Label label={materials.string.PageNext} /></button>
+        <button
+          on:click={() => {
+            step(1)
+          }}><Label label={materials.string.PageNext} /></button
+        >
       </div>
     {/if}
   </section>

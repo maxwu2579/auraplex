@@ -5,8 +5,16 @@ import core, { generateId, getCurrentAccount } from '@hcengineering/core'
 import { getMetadata, type IntlString } from '@hcengineering/platform'
 import presentation, { getClient, uploadFile } from '@hcengineering/presentation'
 import prospects, {
-  builtinProspectFields, normalizeEmail, reviewReasons, prospectWriteScope, readRecognizedProspectFields, visibleProspectFields,
-  type BuiltinProspectField, type Prospect, type ProspectFieldDef, type RecognitionFieldSpec
+  builtinProspectFields,
+  normalizeEmail,
+  reviewReasons,
+  prospectWriteScope,
+  readRecognizedProspectFields,
+  visibleProspectFields,
+  type BuiltinProspectField,
+  type Prospect,
+  type ProspectFieldDef,
+  type RecognitionFieldSpec
 } from '@hcengineering/prospects'
 import { prospectFieldLabel } from './templateFields'
 
@@ -17,11 +25,12 @@ export function cardDraft (value?: Partial<CardDraft>): CardDraft {
 }
 
 export function cardFields (
-  fields: readonly ProspectFieldDef[] | undefined, local: (label: IntlString) => string
+  fields: readonly ProspectFieldDef[] | undefined,
+  local: (label: IntlString) => string
 ): RecognitionFieldSpec[] {
   return visibleProspectFields(fields).map((field) => ({
     key: field.key,
-    label: prospectFieldLabel(field, local) || field.key,
+    label: [prospectFieldLabel(field, local)].find((text) => text !== '') ?? field.key,
     type: field.type,
     ...(field.type === 'select' ? { options: field.options } : {})
   }))
@@ -109,12 +118,18 @@ export async function photoHash (file: File): Promise<string> {
  * Leaves it for a person to check when nothing useful was read or the email already exists.
  */
 export async function autoSaveCard (
-  front: File, fields: readonly RecognitionFieldSpec[], others: readonly Prospect[] = []
+  front: File,
+  fields: readonly RecognitionFieldSpec[],
+  others: readonly Prospect[] = []
 ): Promise<AutoSaveResult> {
   try {
     const hash = await photoHash(front)
-    if (others.some((card) => card.photoHash === hash) ||
-      (await getClient().findOne(prospects.class.Prospect, { photoHash: hash })) !== undefined) return 'same-photo'
+    if (
+      others.some((card) => card.photoHash === hash) ||
+      (await getClient().findOne(prospects.class.Prospect, { photoHash: hash })) !== undefined
+    ) {
+      return 'same-photo'
+    }
     const recognition = await recognize([front], fields)
     const { builtin, custom } = readRecognizedProspectFields(fields, recognition.values)
     const draft = cardDraft(builtin)
@@ -145,7 +160,11 @@ export async function autoSaveCard (
         photoHash: hash,
         ...(review.length > 0 ? { review } : {}),
         ...(recognition.model !== undefined
-          ? { recognitionModel: recognition.model, recognizedAt: recognition.recognizedAt, recognitionBy: getCurrentAccount().uuid }
+          ? {
+              recognitionModel: recognition.model,
+              recognizedAt: recognition.recognizedAt,
+              recognitionBy: getCurrentAccount().uuid
+            }
           : {})
       },
       id

@@ -17,8 +17,19 @@ test('only workspace members may be selected and short secrets are fully masked'
   const { value } = changeSettings({}, { supervisors: ['member', 'member'], historyDays: 45 }, new Set(['member']))
   expect(value.supervisors).toEqual(['member'])
   expect(publicSettings({ mailPassword: randomBytes(2).toString('hex') }).mailPassword).toBe('••••')
-  expect(runtimeConfig({
-    port: 0, accountsUrl: '', secret: '', publicUrl: '', graphUrl: '',
-    graphVersion: '', allowedOrigins: [], wahaApiKey: 'test-fallback'
-  }, value).wahaApiKey).toBe('test-fallback')
+  expect(
+    runtimeConfig(
+      {
+        port: 0,
+        accountsUrl: '',
+        secret: '',
+        publicUrl: '',
+        graphUrl: '',
+        graphVersion: '',
+        allowedOrigins: [],
+        wahaApiKey: 'test-fallback'
+      },
+      value
+    ).wahaApiKey
+  ).toBe('test-fallback')
 })

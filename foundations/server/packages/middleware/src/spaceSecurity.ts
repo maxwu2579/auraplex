@@ -690,7 +690,12 @@ export class SpaceSecurityMiddleware extends BaseMiddleware implements Middlewar
       }
     }
 
-    let findResult = await this.provideFindAll(ctx, _class, !this.skipFindCheck || personalWhatsapp ? newQuery : query, options)
+    let findResult = await this.provideFindAll(
+      ctx,
+      _class,
+      !this.skipFindCheck || personalWhatsapp ? newQuery : query,
+      options
+    )
     if (clientFilterSpaces !== undefined) {
       const cfs = clientFilterSpaces
       findResult = toFindResult(

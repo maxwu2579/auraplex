@@ -38,7 +38,10 @@ export interface ConnectionState {
 }
 
 export class ConnectionError extends Error {
-  constructor (readonly label: IntlString, readonly code?: string) {
+  constructor (
+    readonly label: IntlString,
+    readonly code?: string
+  ) {
     super('WhatsApp connection failed')
   }
 }
@@ -63,7 +66,9 @@ export async function request<T> (path: string, method = 'GET', body?: object): 
     throw new ConnectionError(whatsapp.string.Unavailable)
   }
   if (response.status === 503) throw new ConnectionError(whatsapp.string.Unavailable)
-  const result = await response.json().catch(() => { throw new ConnectionError(whatsapp.string.Unavailable) })
+  const result = await response.json().catch(() => {
+    throw new ConnectionError(whatsapp.string.Unavailable)
+  })
   if (!response.ok) {
     const labels: Record<string, IntlString> = {
       Forbidden: whatsapp.string.Forbidden,
@@ -73,7 +78,10 @@ export async function request<T> (path: string, method = 'GET', body?: object): 
       NotConnected: whatsapp.string.ConnectionRequired,
       TemplatesFailed: whatsapp.string.TemplatesFailed
     }
-    throw new ConnectionError(labels[result.code] ?? whatsapp.string.Failed, typeof result.code === 'string' ? result.code : undefined)
+    throw new ConnectionError(
+      labels[result.code] ?? whatsapp.string.Failed,
+      typeof result.code === 'string' ? result.code : undefined
+    )
   }
   return result as T
 }
@@ -143,16 +151,29 @@ export async function getWahaQr (): Promise<ConnectionState> {
   return await request<ConnectionState>('qr')
 }
 
-export async function readWahaAttachment (id: string, scope?: { employee: string, channel: string } | { group: string, employee?: string }): Promise<{
-  blob: Blob, mime: string, name: string
-}> {
+export async function readWahaAttachment (
+  id: string,
+  scope?: { employee: string, channel: string } | { group: string, employee?: string }
+): Promise<{
+    blob: Blob
+    mime: string
+    name: string
+  }> {
   const base = getMetadata(whatsapp.metadata.WhatsappURL)
-  if (!base) throw new ConnectionError(whatsapp.string.Unavailable)
-  const result = await fetch(base.replace(/\/$/, '') + (scope !== undefined && 'group' in scope ? '/api/group-media' : '/api/media'), {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + (getMetadata(presentation.metadata.Token) ?? ''), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id, ...scope }), cache: 'no-store', signal: AbortSignal.timeout(15000)
-  })
+  if (base === undefined || base === '') throw new ConnectionError(whatsapp.string.Unavailable)
+  const result = await fetch(
+    base.replace(/\/$/, '') + (scope !== undefined && 'group' in scope ? '/api/group-media' : '/api/media'),
+    {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + (getMetadata(presentation.metadata.Token) ?? ''),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ id, ...scope }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000)
+    }
+  )
   if (!result.ok) throw new ConnectionError(whatsapp.string.Failed)
   const mime = result.headers.get('X-WA-Mime') ?? 'application/octet-stream'
   return {
@@ -164,13 +185,16 @@ export async function readWahaAttachment (id: string, scope?: { employee: string
 
 export async function sendWahaAttachment (channel: string, file: File, caption: string): Promise<void> {
   const base = getMetadata(whatsapp.metadata.WhatsappURL)
-  if (!base) throw new ConnectionError(whatsapp.string.Unavailable)
+  if (base === undefined || base === '') throw new ConnectionError(whatsapp.string.Unavailable)
   const result = await fetch(base.replace(/\/$/, '') + '/api/send-media', {
-    method: 'POST', body: file,
+    method: 'POST',
+    body: file,
     headers: {
       Authorization: 'Bearer ' + (getMetadata(presentation.metadata.Token) ?? ''),
-      'Content-Type': 'application/octet-stream', 'X-WA-Channel': channel,
-      'X-WA-Name': encodeURIComponent(file.name), 'X-WA-Mime': file.type || 'application/octet-stream',
+      'Content-Type': 'application/octet-stream',
+      'X-WA-Channel': channel,
+      'X-WA-Name': encodeURIComponent(file.name),
+      'X-WA-Mime': file.type !== '' ? file.type : 'application/octet-stream',
       'X-WA-Caption': encodeURIComponent(caption.slice(0, 1000))
     },
     signal: AbortSignal.timeout(45000)

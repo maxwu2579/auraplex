@@ -14,7 +14,14 @@
 {#if file && broken !== file}
   {#key file}
     {#await thumbnail(file, name, size) then image}
-      <img src={image.src} srcset={image.srcset} alt={name} loading="lazy" decoding="async" on:error={() => (broken = file)} />
+      <img
+        src={image.src}
+        srcset={image.srcset}
+        alt={name}
+        loading="lazy"
+        decoding="async"
+        on:error={() => (broken = file)}
+      />
     {/await}
   {/key}
 {:else}
@@ -22,6 +29,15 @@
 {/if}
 
 <style>
-  img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  span { color: var(--theme-caption-color); font-size: min(0.75rem, 1em); text-align: center; }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  span {
+    color: var(--theme-caption-color);
+    font-size: min(0.75rem, 1em);
+    text-align: center;
+  }
 </style>

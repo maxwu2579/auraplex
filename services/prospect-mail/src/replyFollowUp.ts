@@ -4,7 +4,10 @@ import type { Prospect } from '@hcengineering/prospects'
 import { singaporeClock, workdays } from './schedule'
 
 export function replyPeople (
-  owner: AccountUuid | undefined, sender: AccountUuid | undefined, leads: AccountUuid[], optOut: boolean
+  owner: AccountUuid | undefined,
+  sender: AccountUuid | undefined,
+  leads: AccountUuid[],
+  optOut: boolean
 ): AccountUuid[] {
   if (optOut) return owner === undefined ? [] : [owner]
   return [...new Set([owner, sender, ...leads].filter((user): user is AccountUuid => user !== undefined))]
@@ -18,5 +21,5 @@ export function nextWorkdayEnd (now: number): number {
 }
 
 export function followUpTitle (card: Pick<Prospect, 'name' | 'company'>): string {
-  return `跟进客户回复 / Follow up: ${card.name}${card.company ? `（${card.company}）` : ''}`
+  return `跟进客户回复 / Follow up: ${card.name}${(card.company ?? '') !== '' ? `（${card.company}）` : ''}`
 }

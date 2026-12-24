@@ -243,9 +243,11 @@
   }
 
   // Reactive statement to get filtered integration types
-  $: filteredIntegrationTypes = getFilteredIntegrationTypes(mode,
+  $: filteredIntegrationTypes = getFilteredIntegrationTypes(
+    mode,
     integrationTypes.filter((type) => type.kind !== 'whatsapp' || $departmentModuleLevel('whatsapp') !== 'none'),
-    integrations)
+    integrations
+  )
 
   function getIntegrationKey (integrationInfo: IntegrationInfo): string {
     const { integration, integrationType } = integrationInfo
@@ -260,29 +262,32 @@
 
 <div class="hulyComponent integrations-page">
   <div class="integrations-header">
-  <Header adaptive={'disabled'}>
-    <Breadcrumb icon={setting.icon.Integrations} label={setting.string.Integrations} size={'large'} isCurrent />
-    <svelte:fragment slot="extra">
-      <Switcher
-        name={'integrations-mode-view'}
-        items={viewslist}
-        kind={'subtle'}
-        selected={mode}
-        on:select={(result) => {
-          if (result.detail !== undefined) mode = result.detail.id
-        }}
-      />
-    </svelte:fragment>
-  </Header>
+    <Header adaptive={'disabled'}>
+      <Breadcrumb icon={setting.icon.Integrations} label={setting.string.Integrations} size={'large'} isCurrent />
+      <svelte:fragment slot="extra">
+        <Switcher
+          name={'integrations-mode-view'}
+          items={viewslist}
+          kind={'subtle'}
+          selected={mode}
+          on:select={(result) => {
+            if (result.detail !== undefined) mode = result.detail.id
+          }}
+        />
+      </svelte:fragment>
+    </Header>
   </div>
   <!-- Auraplex: built-in settings are cards in the same grid; the whole grid scrolls. -->
   <div class="cards_grid">
     {#if canManageMail}
-      <SettingTile glyph="✉" color="#2F80ED"
+      <SettingTile
+        glyph="✉"
+        color="#2F80ED"
         title={$languageStore === 'zh' ? '每日清单' : 'Daily task list'}
         description={$languageStore === 'zh'
           ? '每天按时给每个人发一封邮件，列出今天要做的事和已经过期的任务。可以设发送时间和哪几天发。'
-          : "Emails everyone a list of today's tasks and overdue work. Choose the time and the days."}>
+          : "Emails everyone a list of today's tasks and overdue work. Choose the time and the days."}
+      >
         <DailyTaskMail />
       </SettingTile>
     {/if}
@@ -305,7 +310,9 @@
 </div>
 
 <style lang="scss">
-  .integrations-header { flex: 0 0 auto; }
+  .integrations-header {
+    flex: 0 0 auto;
+  }
   .cards_grid {
     flex: 1 1 0;
     min-height: 0;

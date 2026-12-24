@@ -737,7 +737,9 @@ function addWorkerListener (): void {
 
 /** Auraplex: pop-ups of the computer while a page is open. They need no push server, only the person's permission. */
 export function canAskPopups (): boolean {
-  return !isDesktopClient() && 'Notification' in window && window.isSecureContext && Notification.permission === 'default'
+  return (
+    !isDesktopClient() && 'Notification' in window && window.isSecureContext && Notification.permission === 'default'
+  )
 }
 
 export async function askPopups (): Promise<void> {

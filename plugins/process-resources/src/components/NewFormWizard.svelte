@@ -16,7 +16,17 @@
   // New form in one go: name, fields and who approves. Builds the card type, its fields and an
   // approval process (department admin, then optionally the department supervisor) and opens it.
   import card, { type CardSpace, type MasterTag } from '@hcengineering/card'
-  import core, { ClassifierKind, generateId, type Class, type Doc, type Mixin, type AnyAttribute, type Data, type Ref, type Type } from '@hcengineering/core'
+  import core, {
+    ClassifierKind,
+    generateId,
+    type Class,
+    type Doc,
+    type Mixin,
+    type AnyAttribute,
+    type Data,
+    type Ref,
+    type Type
+  } from '@hcengineering/core'
   import { getEmbeddedLabel } from '@hcengineering/platform'
   import { Card, createQuery, getClient } from '@hcengineering/presentation'
   import { type ApproveRequest, type Process, type State, type Transition } from '@hcengineering/process'
@@ -46,7 +56,8 @@
   let responsibleIds = new Set<Ref<Doc>>()
   if (hierarchy.hasClass(departmentClass) && hierarchy.hasClass(departmentAccess)) {
     createQuery().query(departmentClass, {}, (docs) => {
-      departments = docs.flatMap((doc) => hierarchy.asIf(doc, departmentAccess) ?? [])
+      departments = docs
+        .flatMap((doc) => hierarchy.asIf(doc, departmentAccess) ?? [])
         .filter((department) => !department.archived)
     })
   }
@@ -87,7 +98,13 @@
       case 'number':
         return { _class: core.class.TypeNumber, label: core.string.Number, icon: core.icon.TypeNumber }
       case 'date':
-        return { _class: core.class.TypeDate, label: core.string.Date, icon: core.icon.TypeDate, mode: 'date', withShift: true } as any
+        return {
+          _class: core.class.TypeDate,
+          label: core.string.Date,
+          icon: core.icon.TypeDate,
+          mode: 'date',
+          withShift: true
+        } as any
       case 'yesno':
         return { _class: core.class.TypeBoolean, label: core.string.Boolean, icon: core.icon.TypeBoolean }
       default:
@@ -191,17 +208,38 @@
           ]
       let rank = makeRank(undefined, undefined)
       for (const [id, stateTitle] of states) {
-        await ops.createDoc(plugin.class.State, core.space.Model, { process: proc, title: stateTitle, rank } as unknown as Data<State>, id)
+        await ops.createDoc(
+          plugin.class.State,
+          core.space.Model,
+          { process: proc, title: stateTitle, rank } as unknown as Data<State>,
+          id
+        )
         rank = makeRank(rank, undefined)
       }
       const approved = 'process:trigger:OnApproveRequestApproved'
       const rejected = 'process:trigger:OnApproveRequestRejected'
-      const transitions: Array<[Ref<Transition> | undefined, Ref<State> | null, Ref<State>, string, Record<string, any>, any[]]> = [
-        [tStart, null, st.admin, 'process:trigger:OnExecutionStart', {}, [request(act1, ctx1, 'InitiatorDepartmentAdmin')]]
+      const transitions: Array<
+      [Ref<Transition> | undefined, Ref<State> | null, Ref<State>, string, Record<string, any>, any[]]
+      > = [
+        [
+          tStart,
+          null,
+          st.admin,
+          'process:trigger:OnExecutionStart',
+          {},
+          [request(act1, ctx1, 'InitiatorDepartmentAdmin')]
+        ]
       ]
       if (twoSteps) {
         transitions.push(
-          [tNext, st.admin, st.supervisor, approved, { _id: `\${$context(${ctx1})}` }, [request(act2, ctx2, 'InitiatorDepartmentSupervisor')]],
+          [
+            tNext,
+            st.admin,
+            st.supervisor,
+            approved,
+            { _id: `\${$context(${ctx1})}` },
+            [request(act2, ctx2, 'InitiatorDepartmentSupervisor')]
+          ],
           [undefined, st.supervisor, st.done, approved, { _id: `\${$context(${ctx2})}` }, []],
           [undefined, st.admin, st.back, rejected, { _id: `\${$context(${ctx1})}` }, []],
           [undefined, st.supervisor, st.back, rejected, { _id: `\${$context(${ctx2})}` }, []]
@@ -230,7 +268,6 @@
         })
       }
       if (!(await ops.commit()).result) throw new Error('Application form data changed before saving')
-
 
       // Open it to everyone right away.
       if (space !== undefined && !space.types.includes(tag)) {
@@ -273,14 +310,24 @@
       <div class="hint">{L('标题每张单都有，不用加。', 'Every form already has a title.')}</div>
       {#each fields as field, i}
         <div class="field">
-          <input class="input" bind:value={field.name} placeholder={L('名称，比如：目的地', 'Name, e.g. Destination')} />
+          <input
+            class="input"
+            bind:value={field.name}
+            placeholder={L('名称，比如：目的地', 'Name, e.g. Destination')}
+          />
           <select class="select" bind:value={field.kind}>
             {#each kinds as k}
               <option value={k.id}>{L(k.zh, k.en)}</option>
             {/each}
           </select>
           <label class="check"><input type="checkbox" bind:checked={field.required} /> {L('必填', 'Required')}</label>
-          <button class="remove" title={L('删掉', 'Remove')} on:click={() => { removeField(i) }}>✕</button>
+          <button
+            class="remove"
+            title={L('删掉', 'Remove')}
+            on:click={() => {
+              removeField(i)
+            }}>✕</button
+          >
         </div>
       {/each}
       <button class="add" on:click={addField}>+ {L('再加一项', 'Add a field')}</button>
@@ -289,7 +336,9 @@
         {L('批准后记入人事日历（请假用）', 'Add to the HR calendar after approval')}
       </label>
       {#if recordLeave}
-        <div class="hint">{L('自动添加必填的开始日期、结束日期和假期类型。', 'Start date, end date, and leave type will be required.')}</div>
+        <div class="hint">
+          {L('自动添加必填的开始日期、结束日期和假期类型。', 'Start date, end date, and leave type will be required.')}
+        </div>
       {/if}
     </div>
 
@@ -297,7 +346,10 @@
       <div class="step-title">3. {L('谁来审批', 'Who approves')}</div>
       <label class="radio">
         <input type="radio" bind:group={twoSteps} value={true} />
-        {L('部门管理员审批 → 部门主管处理（比如财务记录、去办）', 'Department admin approves, then the supervisor handles it')}
+        {L(
+          '部门管理员审批 → 部门主管处理（比如财务记录、去办）',
+          'Department admin approves, then the supervisor handles it'
+        )}
       </label>
       <label class="radio">
         <input type="radio" bind:group={twoSteps} value={false} />
@@ -314,8 +366,14 @@
       <div class="step-title">4. <Label label={plugin.string.DepartmentApplicationsWizard} /></div>
       <p class="hint"><Label label={plugin.string.DepartmentApplicationsWizardHint} /></p>
       {#each departments as department (department._id)}
-        <ModernCheckbox label={department.name} checked={responsibleIds.has(department._id)} disabled={saving}
-          on:change={() => { selectDepartment(department._id, !responsibleIds.has(department._id)) }} />
+        <ModernCheckbox
+          label={department.name}
+          checked={responsibleIds.has(department._id)}
+          disabled={saving}
+          on:change={() => {
+            selectDepartment(department._id, !responsibleIds.has(department._id))
+          }}
+        />
       {/each}
     </div>
     {#if error !== ''}<div class="error">{error}</div>{/if}

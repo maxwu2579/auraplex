@@ -1284,8 +1284,12 @@ describe('integration methods', () => {
       ;(mockDb.integrationSecret.findOne as jest.Mock).mockResolvedValueOnce(record)
       await expect(getIntegrationSecret(mockCtx, mockDb, mockBranding, mockToken, record)).resolves.toEqual(record)
       token.mockReturnValue({ ...identity, workspace: 'another-workspace' })
-      await expect(getIntegrationSecret(mockCtx, mockDb, mockBranding, mockToken, record)).rejects.toThrow(PlatformError)
-      await expect(addIntegrationSecret(mockCtx, mockDb, mockBranding, mockToken, record)).rejects.toThrow(PlatformError)
+      await expect(getIntegrationSecret(mockCtx, mockDb, mockBranding, mockToken, record)).rejects.toThrow(
+        PlatformError
+      )
+      await expect(addIntegrationSecret(mockCtx, mockDb, mockBranding, mockToken, record)).rejects.toThrow(
+        PlatformError
+      )
     })
 
     test('lets the workspace mail daemon update the schedule while claims are immutable', async () => {
@@ -1294,7 +1298,9 @@ describe('integration methods', () => {
       ;(mockDb.integrationSecret.findOne as jest.Mock).mockResolvedValueOnce(settings)
       await updateIntegrationSecret(mockCtx, mockDb, mockBranding, mockToken, settings)
       expect(mockDb.integrationSecret.update).toHaveBeenCalledTimes(1)
-      await expect(updateIntegrationSecret(mockCtx, mockDb, mockBranding, mockToken, record)).rejects.toThrow(PlatformError)
+      await expect(updateIntegrationSecret(mockCtx, mockDb, mockBranding, mockToken, record)).rejects.toThrow(
+        PlatformError
+      )
     })
   })
 

@@ -1,8 +1,9 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 // SPDX-License-Identifier: EPL-2.0
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import card from '@hcengineering/card'
 import contact from '@hcengineering/contact'
-import core, { TxFactory, type PersonId, type Ref, type TxUpdateDoc } from '@hcengineering/core'
+import core, { TxFactory, type PersonId, type Ref } from '@hcengineering/core'
 import hr from '@hcengineering/hr'
 import process, { ExecutionStatus, type Execution } from '@hcengineering/process'
 import type { TriggerControl } from '@hcengineering/server-core'

@@ -367,7 +367,7 @@ export async function restore (
                 if (requiredDocs.has(name as Ref<Doc>)) {
                   const chunks: Buffer[] = []
                   stream.on('data', (chunk) => {
-                    chunks.push(chunk)
+                    chunks.push(chunk as Buffer)
                   })
                   stream.on('end', () => {
                     const bf = Buffer.concat(chunks as any)
@@ -392,7 +392,7 @@ export async function restore (
                   const chunks: Buffer[] = []
                   const bname = name.substring(0, name.length - 5)
                   stream.on('data', (chunk) => {
-                    chunks.push(chunk)
+                    chunks.push(chunk as Buffer)
                   })
                   stream.on('end', () => {
                     const bf = Buffer.concat(chunks as any)
@@ -527,7 +527,7 @@ export async function restore (
               if (changeset.has(objKey) && !processed.has(objKey)) {
                 const chunks: Buffer[] = []
                 stream.on('data', (chunk) => {
-                  chunks.push(chunk)
+                  chunks.push(chunk as Buffer)
                 })
                 stream.on('end', () => {
                   try {

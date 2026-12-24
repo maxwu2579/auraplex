@@ -20,7 +20,15 @@
   import attachment, { type Photo } from '@hcengineering/attachment'
   import core, { generateId, isOwnerOrMaintainer, type Ref } from '@hcengineering/core'
   import { type IntlString } from '@hcengineering/platform'
-  import { compressPicture, createQuery, departmentModuleLevel, getBlobRef, getClient, referencePicture, uploadFile } from '@hcengineering/presentation'
+  import {
+    compressPicture,
+    createQuery,
+    departmentModuleLevel,
+    getBlobRef,
+    getClient,
+    referencePicture,
+    uploadFile
+  } from '@hcengineering/presentation'
   import { Label, WorkMenu, languageStore } from '@hcengineering/ui'
   import materials, {
     formatQuantity,
@@ -71,10 +79,15 @@
   let activity = new Set<Ref<Material>>()
   let activityLoaded = false
   $: if (mayDelete && !canDeleteWithActivity) {
-    movementQuery.query(materials.class.StockMovement, { kind: { $ne: 'opening' } }, (docs) => {
-      activity = new Set(docs.map((row) => row.attachedTo))
-      activityLoaded = true
-    }, { projection: { attachedTo: 1 } })
+    movementQuery.query(
+      materials.class.StockMovement,
+      { kind: { $ne: 'opening' } },
+      (docs) => {
+        activity = new Set(docs.map((row) => row.attachedTo))
+        activityLoaded = true
+      },
+      { projection: { attachedTo: 1 } }
+    )
   } else {
     movementQuery.unsubscribe()
     activityLoaded = false
@@ -89,7 +102,8 @@
   let preparingDeletion = false
   let deleting = false
   let deletionLoadFailed = false
-  let deletion: { items: Material[], realCounts: Map<Ref<Material>, number>, references: Map<string, number> } | undefined
+  let deletion:
+  { items: Material[], realCounts: Map<Ref<Material>, number>, references: Map<string, number> } | undefined
   let blocked = new Set<Ref<Material>>()
   let deletionResult: DeletionResult<Material> | undefined
   let deletedCount = 0
@@ -117,14 +131,23 @@
     deletionLoadFailed = false
     try {
       const [movements, lines] = await Promise.all([
-        client.findAll(materials.class.StockMovement, {
-          attachedTo: { $in: items.map((item) => item._id) }, kind: { $ne: 'opening' }
-        }, {
-          projection: { attachedTo: 1 }
-        }),
-        client.findAll(materials.class.BomLine, { code: { $in: [...new Set(items.map((item) => normalizeCode(item.code)))] } }, {
-          projection: { attachedTo: 1, code: 1, codeProblem: 1 }
-        })
+        client.findAll(
+          materials.class.StockMovement,
+          {
+            attachedTo: { $in: items.map((item) => item._id) },
+            kind: { $ne: 'opening' }
+          },
+          {
+            projection: { attachedTo: 1 }
+          }
+        ),
+        client.findAll(
+          materials.class.BomLine,
+          { code: { $in: [...new Set(items.map((item) => normalizeCode(item.code)))] } },
+          {
+            projection: { attachedTo: 1, code: 1, codeProblem: 1 }
+          }
+        )
       ])
       const realCounts = new Map<Ref<Material>, number>()
       for (const { attachedTo } of movements) realCounts.set(attachedTo, (realCounts.get(attachedTo) ?? 0) + 1)
@@ -144,15 +167,19 @@
     deleting = true
     try {
       const skippedAtConfirmation = blocked
-      deletionResult = await deleteMaterials(plan.items, (item) => skippedAtConfirmation.has(item._id), async (item) => {
-        const ops = client.apply('materials-stock')
-        ops.match(materials.class.Material, { _id: item._id, code: item.code, modifiedOn: item.modifiedOn })
-        // The server checks current activity and writes the audit and child deletions together.
-        await ops.remove(item)
-        if (!(await ops.commit()).result) throw new Error('Material changed')
-        setChecked([item], false)
-        deletedCount++
-      })
+      deletionResult = await deleteMaterials(
+        plan.items,
+        (item) => skippedAtConfirmation.has(item._id),
+        async (item) => {
+          const ops = client.apply('materials-stock')
+          ops.match(materials.class.Material, { _id: item._id, code: item.code, modifiedOn: item.modifiedOn })
+          // The server checks current activity and writes the audit and child deletions together.
+          await ops.remove(item)
+          if (!(await ops.commit()).result) throw new Error('Material changed')
+          setChecked([item], false)
+          deletedCount++
+        }
+      )
       if (deletionResult.failed === undefined) setChecked(deletionResult.skipped, false)
     } finally {
       deleting = false
@@ -310,7 +337,7 @@
       ]),
       datedFilename($t('物料库存'), '', new Date())
     )
-    void recordExport(($chinese ? `导出物料库存 Excel（${rows.length} 条）` : `Export stock Excel (${rows.length})`))
+    void recordExport($chinese ? `导出物料库存 Excel（${rows.length} 条）` : `Export stock Excel (${rows.length})`)
   }
 
   function edit (material?: Material): void {
@@ -475,14 +502,35 @@
     <div class="header-actions">
       <WorkMenu label={$t('导入/导出')} let:close>
         {#if isOwnerOrMaintainer()}
-          <button on:click={() => { close(); importing = true }}><Label label={materials.string.PageImportExcel} /></button>
+          <button
+            on:click={() => {
+              close()
+              importing = true
+            }}><Label label={materials.string.PageImportExcel} /></button
+          >
         {/if}
-        <button disabled={filtered.length === 0} on:click={() => { close(); exportList() }}><Label label={materials.string.PageExportExcel} /></button>
+        <button
+          disabled={filtered.length === 0}
+          on:click={() => {
+            close()
+            exportList()
+          }}><Label label={materials.string.PageExportExcel} /></button
+        >
       </WorkMenu>
       {#if isOwnerOrMaintainer()}
         <WorkMenu label={$t('管理')} let:close>
-          <button on:click={() => { close(); editingRecipients = true }}><Label label={materials.string.PageRecipients} /></button>
-          <button on:click={() => { close(); compressing = true }}>{$t('压缩旧图片')}</button>
+          <button
+            on:click={() => {
+              close()
+              editingRecipients = true
+            }}><Label label={materials.string.PageRecipients} /></button
+          >
+          <button
+            on:click={() => {
+              close()
+              compressing = true
+            }}>{$t('压缩旧图片')}</button
+          >
         </WorkMenu>
       {/if}
       <button
@@ -533,9 +581,17 @@
         <tr>
           {#if mayDelete}
             <th class="select-all">
-              <input type="checkbox" bind:this={selectAll} checked={allChecked} disabled={filtered.length === 0}
-                aria-label={$t('全选当前筛选结果')} title={$t('全选当前筛选结果')}
-                on:change={(event) => setChecked(filtered, event.currentTarget.checked)} />
+              <input
+                type="checkbox"
+                bind:this={selectAll}
+                checked={allChecked}
+                disabled={filtered.length === 0}
+                aria-label={$t('全选当前筛选结果')}
+                title={$t('全选当前筛选结果')}
+                on:change={(event) => {
+                  setChecked(filtered, event.currentTarget.checked)
+                }}
+              />
             </th>
           {/if}
           <th
@@ -597,19 +653,30 @@
           <tr>
             {#if mayDelete}
               <td class="selected-cell">
-                <input type="checkbox" checked={checked.has(item._id)}
-                  aria-label={($t('选择物料 {code}')).replace('{code}', () => item.code)}
+                <input
+                  type="checkbox"
+                  checked={checked.has(item._id)}
+                  aria-label={$t('选择物料 {code}').replace('{code}', () => item.code)}
                   title={needsAdministrator ? $t('有出入库记录，只有管理员可以删除') : undefined}
-                  on:change={(event) => setChecked([item], event.currentTarget.checked)} />
+                  on:change={(event) => {
+                    setChecked([item], event.currentTarget.checked)
+                  }}
+                />
               </td>
             {/if}
-            <td class="identity"><button class="text-button" on:click={() => (photoTarget = item)}>{item.code}</button></td>
-            <td class="identity"><button class="text-button" on:click={() => (photoTarget = item)}>{item.name}</button></td>
+            <td class="identity"
+              ><button class="text-button" on:click={() => (photoTarget = item)}>{item.code}</button></td
+            >
+            <td class="identity"
+              ><button class="text-button" on:click={() => (photoTarget = item)}>{item.name}</button></td
+            >
             <td class="number" class:low={isLowStock(item)}>
               <span class="cell-caption"><Label label={materials.string.Stock} /></span>
               {formatQuantity(item.stock)}
               {#if isLowStock(item)}
-                <small>{$t('缺 {count}').replace('{count}', formatQuantity((item.minimumStock ?? 0) - item.stock))}</small>
+                <small
+                  >{$t('缺 {count}').replace('{count}', formatQuantity((item.minimumStock ?? 0) - item.stock))}</small
+                >
               {/if}
             </td>
             <td class="number">
@@ -618,20 +685,58 @@
             </td>
             <td><span class="cell-caption"><Label label={materials.string.Model} /></span>{item.model}</td>
             <td><span class="cell-caption"><Label label={materials.string.Category} /></span>{item.category}</td>
-            <td><span class="cell-caption"><Label label={materials.string.Location} /></span>{[item.rack, item.level].filter((part) => part !== undefined && part !== '').join(' / ')}</td>
-            <td class="time"><span class="cell-caption"><Label label={materials.string.UpdatedOn} /></span>{formatTime(item.modifiedOn)}</td>
+            <td
+              ><span class="cell-caption"><Label label={materials.string.Location} /></span>{[item.rack, item.level]
+                .filter((part) => part !== undefined && part !== '')
+                .join(' / ')}</td
+            >
+            <td class="time"
+              ><span class="cell-caption"><Label label={materials.string.UpdatedOn} /></span>{formatTime(
+                item.modifiedOn
+              )}</td
+            >
             <td class="actions-col">
               <div class="row-actions">
-                <button on:click={() => (stockTarget = { material: item, kind: 'in' })}><Label label={materials.string.StockIn} /></button>
-                <button on:click={() => (stockTarget = { material: item, kind: 'out' })}><Label label={materials.string.StockOut} /></button>
+                <button on:click={() => (stockTarget = { material: item, kind: 'in' })}
+                  ><Label label={materials.string.StockIn} /></button
+                >
+                <button on:click={() => (stockTarget = { material: item, kind: 'out' })}
+                  ><Label label={materials.string.StockOut} /></button
+                >
                 <WorkMenu compact label={$t('更多操作')} let:close>
-                  <button on:click={() => { close(); stockTarget = { material: item, kind: 'adjust' } }}><Label label={materials.string.Adjust} /></button>
-                  <button on:click={() => { close(); historyTarget = item }}><Label label={materials.string.History} /></button>
-                  <button on:click={() => { close(); trendTarget = item }} >{$t('采购趋势')}</button>
-                  <button on:click={() => { close(); edit(item) }}><Label label={materials.string.Edit} /></button>
+                  <button
+                    on:click={() => {
+                      close()
+                      stockTarget = { material: item, kind: 'adjust' }
+                    }}><Label label={materials.string.Adjust} /></button
+                  >
+                  <button
+                    on:click={() => {
+                      close()
+                      historyTarget = item
+                    }}><Label label={materials.string.History} /></button
+                  >
+                  <button
+                    on:click={() => {
+                      close()
+                      trendTarget = item
+                    }}>{$t('采购趋势')}</button
+                  >
+                  <button
+                    on:click={() => {
+                      close()
+                      edit(item)
+                    }}><Label label={materials.string.Edit} /></button
+                  >
                   {#if mayDelete}
-                    <button class="danger" disabled={needsAdministrator || (!canDeleteWithActivity && !activityLoaded) || preparingDeletion}
-                      on:click={() => { close(); void prepareDeletion([item]) }}>{$t('删除')}</button>
+                    <button
+                      class="danger"
+                      disabled={needsAdministrator || (!canDeleteWithActivity && !activityLoaded) || preparingDeletion}
+                      on:click={() => {
+                        close()
+                        void prepareDeletion([item])
+                      }}>{$t('删除')}</button
+                    >
                     {#if needsAdministrator}<small>{$t('有出入库记录，只有管理员可以删除')}</small>{/if}
                   {/if}
                 </WorkMenu>
@@ -639,7 +744,11 @@
             </td>
           </tr>
         {:else}
-          <tr><td colspan={mayDelete ? 10 : 9} class="empty"><Label label={all.length === 0 ? materials.string.EmptyDirectory : materials.string.NoResults} /></td></tr>
+          <tr
+            ><td colspan={mayDelete ? 10 : 9} class="empty"
+              ><Label label={all.length === 0 ? materials.string.EmptyDirectory : materials.string.NoResults} /></td
+            ></tr
+          >
         {/each}
       </tbody>
     </table>
@@ -670,8 +779,11 @@
           {#each deletable as item (item._id)}
             {@const realCount = deletion.realCounts.get(item._id) ?? 0}
             {#if realCount > 0}
-              <p class="error">{item.code} · {$t('该物料有 {count} 条出入库记录，当前库存 {stock}，删除后记录一起删除且无法恢复')
-                .replace('{count}', String(realCount)).replace('{stock}', formatQuantity(item.stock))}</p>
+              <p class="error">
+                {item.code} · {$t('该物料有 {count} 条出入库记录，当前库存 {stock}，删除后记录一起删除且无法恢复')
+                  .replace('{count}', String(realCount))
+                  .replace('{stock}', formatQuantity(item.stock))}
+              </p>
             {/if}
           {/each}
         </div>
@@ -686,7 +798,11 @@
         </ul>
       {/if}
       {#if deleting || deletionResult !== undefined}
-        <p role="status">{$t('已删除 {done} / {total}').replace('{done}', String(deletedCount)).replace('{total}', String(deletable.length))}</p>
+        <p role="status">
+          {$t('已删除 {done} / {total}')
+            .replace('{done}', String(deletedCount))
+            .replace('{total}', String(deletable.length))}
+        </p>
       {/if}
       {#if deletionResult?.failed !== undefined}
         <p class="error" role="alert">
@@ -704,7 +820,10 @@
     </section>
   </div>
 {/if}
-{#if priceTargets !== undefined}<ReferencePriceDialog items={priceTargets} on:close={() => (priceTargets = undefined)} />{/if}
+{#if priceTargets !== undefined}<ReferencePriceDialog
+    items={priceTargets}
+    on:close={() => (priceTargets = undefined)}
+  />{/if}
 {#if importing}<ImportDialog on:close={() => (importing = false)} />{/if}
 {#if compressing}<CompressPhotosDialog on:close={() => (compressing = false)} />{/if}
 {#if editingRecipients}<LowStockSettingsDialog on:close={() => (editingRecipients = false)} />{/if}
@@ -758,7 +877,12 @@
           <div class="photos">
             <ReferencePriceHistory material={liveSelected} />
             {#if mayDelete}
-              <button type="button" on:click={() => { if (liveSelected !== undefined) priceTargets = [liveSelected] }}>
+              <button
+                type="button"
+                on:click={() => {
+                  if (liveSelected !== undefined) priceTargets = [liveSelected]
+                }}
+              >
                 {$t('设定默认价格')}
               </button>
             {/if}
@@ -939,33 +1063,124 @@
   .number {
     text-align: right;
   }
-  .time, .import-time { color: var(--theme-muted); font-size: var(--theme-section-size); }
-  .import-time { align-self: flex-end; padding-block: var(--theme-work-gap); }
-  .low { color: var(--theme-overdue); font-weight: 600; }
-  .low small { display: block; font-size: var(--theme-section-size); }
-  .row-actions, .selection-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--theme-work-gap-xs); }
-  .selection-bar { padding-block: var(--theme-work-gap); gap: var(--theme-work-gap); }
-  .row-actions { flex-wrap: nowrap; white-space: nowrap; }
-  .danger-text { color: var(--theme-danger); }
-  .row-actions button, .text-button { border: 0; background: transparent; padding: var(--theme-work-gap-xs); min-block-size: var(--theme-row-control-height); }
-  .text-button { color: var(--theme-link-color); text-align: start; overflow-wrap: anywhere; }
-  .row-actions button:hover, .text-button:hover { background: var(--theme-active-surface); }
-  .cell-caption { display: none; }
-  th { position: sticky; top: 0; z-index: 1; background: var(--theme-page-background); }
-  .directory { container-type: inline-size; }
+  .time,
+  .import-time {
+    color: var(--theme-muted);
+    font-size: var(--theme-section-size);
+  }
+  .import-time {
+    align-self: flex-end;
+    padding-block: var(--theme-work-gap);
+  }
+  .low {
+    color: var(--theme-overdue);
+    font-weight: 600;
+  }
+  .low small {
+    display: block;
+    font-size: var(--theme-section-size);
+  }
+  .row-actions,
+  .selection-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--theme-work-gap-xs);
+  }
+  .selection-bar {
+    padding-block: var(--theme-work-gap);
+    gap: var(--theme-work-gap);
+  }
+  .row-actions {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .danger-text {
+    color: var(--theme-danger);
+  }
+  .row-actions button,
+  .text-button {
+    border: 0;
+    background: transparent;
+    padding: var(--theme-work-gap-xs);
+    min-block-size: var(--theme-row-control-height);
+  }
+  .text-button {
+    color: var(--theme-link-color);
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .row-actions button:hover,
+  .text-button:hover {
+    background: var(--theme-active-surface);
+  }
+  .cell-caption {
+    display: none;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--theme-page-background);
+  }
+  .directory {
+    container-type: inline-size;
+  }
   @container (max-width: 53rem) {
-    .table-wrap { flex-shrink: 0; overflow: visible; }
-    table, thead, tbody { display: block; }
-    thead tr { display: flex; flex-wrap: wrap; align-items: center; background: var(--theme-column-background); }
-    thead th { display: none; position: static; border: 0; padding: var(--theme-work-gap); }
-    thead th.select-all, thead th:has(.sort) { display: block; }
-    tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--theme-work-gap); border-top: 1px solid var(--theme-line); }
-    tbody td { min-width: 0; border: 0; padding: var(--theme-work-gap-xs); }
-    td.empty, td.actions-col { grid-column: 1 / -1; }
-    .row-actions { flex-wrap: wrap; }
-    .identity { grid-column: 1 / -1; }
-    .number { text-align: start; }
-    .cell-caption { display: block; color: var(--theme-muted); font-size: var(--theme-section-size); }
+    .table-wrap {
+      flex-shrink: 0;
+      overflow: visible;
+    }
+    table,
+    thead,
+    tbody {
+      display: block;
+    }
+    thead tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      background: var(--theme-column-background);
+    }
+    thead th {
+      display: none;
+      position: static;
+      border: 0;
+      padding: var(--theme-work-gap);
+    }
+    thead th.select-all,
+    thead th:has(.sort) {
+      display: block;
+    }
+    tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: var(--theme-work-gap);
+      border-top: 1px solid var(--theme-line);
+    }
+    tbody td {
+      min-width: 0;
+      border: 0;
+      padding: var(--theme-work-gap-xs);
+    }
+    td.empty,
+    td.actions-col {
+      grid-column: 1 / -1;
+    }
+    .row-actions {
+      flex-wrap: wrap;
+    }
+    .identity {
+      grid-column: 1 / -1;
+    }
+    .number {
+      text-align: start;
+    }
+    .cell-caption {
+      display: block;
+      color: var(--theme-muted);
+      font-size: var(--theme-section-size);
+    }
   }
   .bom-warnings,
   .stock-warnings,

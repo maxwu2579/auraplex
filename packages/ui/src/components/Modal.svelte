@@ -129,7 +129,9 @@
           kind={'secondary'}
           size={type === 'type-aside' ? 'large' : 'medium'}
           label={ui.string.Cancel}
-          on:click={onCancel}
+          on:click={() => {
+            onCancel?.()
+          }}
         />
       {/if}
       {#if $$slots.buttons}

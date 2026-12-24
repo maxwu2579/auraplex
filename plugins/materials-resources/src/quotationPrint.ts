@@ -2,10 +2,15 @@
 import type { quoteTotals, Quotation, QuotationCompany, QuotationSigner } from '@hcengineering/materials'
 
 const opening = 'Thank you for your inquiry. We are pleased to submit our quote as follows:'
-const escape = (value: string = ''): string => value.replace(/[&<>"']/g, (char) =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char)
+const escape = (value: string = ''): string =>
+  value.replace(
+    /[&<>"']/g,
+    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char
+  )
 const image = (url?: string | null, css = ''): string =>
-  url && /^(https?:\/\/|blob:|data:image\/(png|jpeg);base64,)/i.test(url) ? `<img class="${css}" src="${escape(url)}" alt="">` : ''
+  url != null && url !== '' && /^(https?:\/\/|blob:|data:image\/(png|jpeg);base64,)/i.test(url)
+    ? `<img class="${css}" src="${escape(url)}" alt="">`
+    : ''
 
 export interface QuotationPrintDetails {
   company?: QuotationCompany
@@ -13,27 +18,39 @@ export interface QuotationPrintDetails {
 }
 
 export function quotationPrintHtml (
-  quote: Quotation, totals: ReturnType<typeof quoteTotals>, details: QuotationPrintDetails, chinese: boolean, filename = quote.number
+  quote: Quotation,
+  totals: ReturnType<typeof quoteTotals>,
+  details: QuotationPrintDetails,
+  chinese: boolean,
+  filename = quote.number
 ): string {
   const { company, signer } = details
-  const preparer = quote.from || signer?.name
+  const preparer = (quote.from ?? '') !== '' ? quote.from : signer?.name
   const prices = new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const qty = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 3 })
   const money = (value: number): string => prices.format(value)
   const currency = escape(quote.currency === 'MYR' ? 'RM' : quote.currency)
-  const text = (label: string, value?: string): string => value ? `<p>${label}: ${escape(value)}</p>` : ''
-  const rows = quote.lines.map((line, i) => {
-    const kind = line.kind ?? (line.material === undefined ? 'free' : 'material')
-    const description = kind === 'material'
-      ? `<div>${escape(line.code)}</div><strong class="line-name">${escape(line.name)}</strong>${image(line.photo, 'item-photo')}`
-      : kind === 'kit'
-        ? `<div>${escape(line.name)}</div><div class="parts">${(line.parts ?? []).map((part, index) =>
-          `<div><strong>${String.fromCharCode(97 + index)}) ${escape(part.code)}</strong>${image(part.photo, 'item-photo')}</div>`).join('')}</div>`
-        : escape([line.code, line.name].filter(Boolean).join(' · '))
-    return `<tr data-line="${i + 1}"><td>${i + 1}.</td><td class="description">${description}${line.optional ? '<small>Optional item</small>' : ''}</td>
+  const text = (label: string, value?: string): string =>
+    (value ?? '') !== '' ? `<p>${label}: ${escape(value)}</p>` : ''
+  const rows = quote.lines
+    .map((line, i) => {
+      const kind = line.kind ?? (line.material === undefined ? 'free' : 'material')
+      const description =
+        kind === 'material'
+          ? `<div>${escape(line.code)}</div><strong class="line-name">${escape(line.name)}</strong>${image(line.photo, 'item-photo')}`
+          : kind === 'kit'
+            ? `<div>${escape(line.name)}</div><div class="parts">${(line.parts ?? [])
+                .map(
+                  (part, index) =>
+                    `<div><strong>${String.fromCharCode(97 + index)}) ${escape(part.code)}</strong>${image(part.photo, 'item-photo')}</div>`
+                )
+                .join('')}</div>`
+            : escape([line.code, line.name].filter(Boolean).join(' · '))
+      return `<tr data-line="${i + 1}"><td>${i + 1}.</td><td class="description">${description}${line.optional === true ? '<small>Optional item</small>' : ''}</td>
       <td class="right">${qty.format(line.quantity)}</td><td class="uom">${escape(line.uom ?? 'UNIT')}</td>
       <td class="right">${line.unitPrice === 0 ? 'FOC' : money(line.unitPrice)}</td><td class="right">${money(totals.amounts[i])}</td></tr>`
-  }).join('')
+    })
+    .join('')
   const note = [quote.notes, ...(quote.terms ?? [])].filter(Boolean).join('\n')
   return `<!doctype html><html lang="${chinese ? 'zh' : 'en'}"><head><meta charset="utf-8"><title>${escape(filename)}</title>
 <style>
@@ -91,7 +108,7 @@ export function quotationPrintHtml (
 </style></head><body>
 <template id="quote-page"><article class="page">
   <header>
-    <div class="company">${image(company?.logo)}<h1>${escape(company?.name)} ${company?.registration ? '<small>(' + escape(company.registration) + ')</small>' : ''}</h1>
+    <div class="company">${image(company?.logo)}<h1>${escape(company?.name)} ${company?.registration !== undefined && company.registration !== '' ? '<small>(' + escape(company.registration) + ')</small>' : ''}</h1>
       <p class="address">${escape(company?.address)}</p>
       ${text('SST ID', company?.sstId)} ${text('Tel', company?.phone)} ${text('Website', company?.website)} ${text('Email', company?.email)}
     </div>
@@ -108,7 +125,7 @@ export function quotationPrintHtml (
         <span>Page</span><div><span>:</span><span class="page-number"></span></div>
       </div>
     </div>
-    <p class="opener">${escape(company?.opening || opening)}</p>
+    <p class="opener">${escape((company?.opening ?? '') !== '' ? (company?.opening ?? '') : opening)}</p>
   </header>
   <div class="layout"><table><colgroup><col style="width:6%"><col style="width:48%"><col style="width:8%"><col style="width:10%"><col style="width:14%"><col style="width:14%"></colgroup>
     <thead><tr><th>Item</th><th>Description</th><th class="right">Qty</th><th>UOM</th><th class="right">U/ Price<br>${currency}</th><th class="right">Total<br>${currency}</th></tr></thead>
@@ -117,7 +134,7 @@ export function quotationPrintHtml (
 <template id="quote-rows"><table><tbody>${rows}</tbody></table></template>
 <template id="quote-summary"><section class="summary">
   <div class="terms">
-    <b>Validity :</b><span class="term-value">${escape(quote.validity ?? (quote.validDays + ' days'))}</span>
+    <b>Validity :</b><span class="term-value">${escape(quote.validity ?? quote.validDays + ' days')}</span>
     <b>Delivery Term :</b><span class="term-value">${escape(quote.deliveryTerm)}</span>
     <b>Payment Term :</b><span class="term-value">${escape(quote.paymentTerm)}</span>
   </div>
@@ -147,20 +164,27 @@ export async function paginateQuotation (document: Document): Promise<void> {
   // Resolve the image sizes before layout, and keep image failures from blocking the print forever.
   const links = [...new Set(images.map((element) => element.src))]
   const failed = new Set<string>()
-  await Promise.all(links.map(async (url) => {
-    const element = document.createElement('img')
-    element.src = url
-    let timer: ReturnType<typeof setTimeout> | undefined
-    try {
-      await Promise.race([element.decode(), new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Image loading timed out')), 6000)
-      })])
-    } catch {
-      failed.add(url)
-    } finally {
-      clearTimeout(timer)
-    }
-  }))
+  await Promise.all(
+    links.map(async (url) => {
+      const element = document.createElement('img')
+      element.src = url
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        await Promise.race([
+          element.decode(),
+          new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(() => {
+              reject(new Error('Image loading timed out'))
+            }, 6000)
+          })
+        ])
+      } catch {
+        failed.add(url)
+      } finally {
+        clearTimeout(timer)
+      }
+    })
+  )
   for (const element of images) if (failed.has(element.src)) element.remove()
   await document.fonts.ready
   function createPage (): { body: HTMLElement, tableBody: HTMLTableSectionElement } {
@@ -173,7 +197,10 @@ export async function paginateQuotation (document: Document): Promise<void> {
   }
   let page = createPage()
   function overflow (): boolean {
-    return (page.body.lastElementChild?.getBoundingClientRect().bottom ?? 0) > page.body.getBoundingClientRect().bottom + 0.25
+    return (
+      (page.body.lastElementChild?.getBoundingClientRect().bottom ?? 0) >
+      page.body.getBoundingClientRect().bottom + 0.25
+    )
   }
   for (const original of Array.from(rows.querySelectorAll('tr'))) {
     const row = original.cloneNode(true) as HTMLTableRowElement
@@ -202,5 +229,7 @@ export async function paginateQuotation (document: Document): Promise<void> {
     if (overflow()) throw new Error('The quotation terms are too long to fit on the final page')
   }
   const pages = Array.from(output.querySelectorAll('.page-number'))
-  pages.forEach((element, i) => { element.textContent = (i + 1) + ' of ' + pages.length })
+  pages.forEach((element, i) => {
+    element.textContent = i + 1 + ' of ' + pages.length
+  })
 }

@@ -24,7 +24,7 @@ export const requests = writable<State>({ rows: [], failed: false }, (set) => {
     busy = true
     try {
       const status = await client.getJoinRequestStatus()
-      const rows = status.canCreate && !stopped && !document.hidden ? await client.listJoinRequests() : []
+      const rows = status.canCreate === true && !stopped && !document.hidden ? await client.listJoinRequests() : []
       if (!stopped && version === revision) set({ rows, failed: false })
     } catch (err) {
       if (!stopped && version === revision) {
@@ -35,7 +35,9 @@ export const requests = writable<State>({ rows: [], failed: false }, (set) => {
       busy = false
     }
   }
-  const refresh = (): void => { void load() }
+  const refresh = (): void => {
+    void load()
+  }
   refresh()
   const timer = setInterval(refresh, 60000)
   document.addEventListener('visibilitychange', refresh)

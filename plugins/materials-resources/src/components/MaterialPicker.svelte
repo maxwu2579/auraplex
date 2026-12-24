@@ -12,9 +12,12 @@
   const dispatch = createEventDispatcher<{ change: string, select: Material }>()
   let open = false
   $: search = value.normalize('NFKC').trim().toLocaleLowerCase()
-  $: matches = search === '' ? [] : items
-    .filter((item) => (item.code + ' ' + item.name).normalize('NFKC').toLocaleLowerCase().includes(search))
-    .slice(0, 12)
+  $: matches =
+    search === ''
+      ? []
+      : items
+        .filter((item) => (item.code + ' ' + item.name).normalize('NFKC').toLocaleLowerCase().includes(search))
+        .slice(0, 12)
   $: material = items.find((item) => item._id === linked)
   function choose (item: Material): void {
     open = false
@@ -36,25 +39,81 @@
 </script>
 
 <div class="picker" on:focusout={focusOut}>
-  <input {value} {required} aria-label={$t('物料名称或编号')} placeholder={$t('物料名称或编号')}
-    on:input={(event) => { open = true; dispatch('change', event.currentTarget.value) }}
-    on:focus={() => (open = true)} on:keydown={keys} />
+  <input
+    {value}
+    {required}
+    aria-label={$t('物料名称或编号')}
+    placeholder={$t('物料名称或编号')}
+    on:input={(event) => {
+      open = true
+      dispatch('change', event.currentTarget.value)
+    }}
+    on:focus={() => (open = true)}
+    on:keydown={keys}
+  />
   {#if material !== undefined}<small>{$t('已关联')} · {material.code}</small>{/if}
   {#if open && matches.length > 0}
     <ul aria-label={$t('搜索结果')}>
       {#each matches as item (item._id)}
-        <li><button type="button" on:click={() => choose(item)}>{item.code} · {item.name}</button></li>
+        <li>
+          <button
+            type="button"
+            on:click={() => {
+              choose(item)
+            }}>{item.code} · {item.name}</button
+          >
+        </li>
       {/each}
     </ul>
   {/if}
 </div>
 
 <style>
-  .picker { position: relative; min-width: 0; }
-  input, button { font: inherit; color: inherit; border: 1px solid var(--theme-button-border); border-radius: 0.35rem; padding: 0.4rem 0.55rem; background: var(--theme-button-default); }
-  input { box-sizing: border-box; width: 100%; }
-  small { display: block; color: var(--theme-caption-color); }
-  ul { position: absolute; z-index: 3; top: 100%; left: 0; width: max(100%, 11rem); max-height: 14rem; overflow: auto; list-style: none; padding: 0.25rem; margin: 0; border: 1px solid var(--theme-divider-color); border-radius: 0.35rem; background: var(--theme-surface); box-shadow: var(--popup-shadow); }
-  li button { display: block; width: 100%; border: 0; text-align: left; cursor: pointer; }
-  li button:hover { background: var(--theme-button-hovered); }
+  .picker {
+    position: relative;
+    min-width: 0;
+  }
+  input,
+  button {
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--theme-button-border);
+    border-radius: 0.35rem;
+    padding: 0.4rem 0.55rem;
+    background: var(--theme-button-default);
+  }
+  input {
+    box-sizing: border-box;
+    width: 100%;
+  }
+  small {
+    display: block;
+    color: var(--theme-caption-color);
+  }
+  ul {
+    position: absolute;
+    z-index: 3;
+    top: 100%;
+    left: 0;
+    width: max(100%, 11rem);
+    max-height: 14rem;
+    overflow: auto;
+    list-style: none;
+    padding: 0.25rem;
+    margin: 0;
+    border: 1px solid var(--theme-divider-color);
+    border-radius: 0.35rem;
+    background: var(--theme-surface);
+    box-shadow: var(--popup-shadow);
+  }
+  li button {
+    display: block;
+    width: 100%;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+  }
+  li button:hover {
+    background: var(--theme-button-hovered);
+  }
 </style>

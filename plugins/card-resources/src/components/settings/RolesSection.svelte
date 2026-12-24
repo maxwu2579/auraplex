@@ -81,16 +81,16 @@
 <div class="hulyTableAttr-content task">
   {#each roles as role}
     {#if canEditRoles}
-    <button
-      class="hulyTableAttr-content__row justify-start"
-      on:click|stopPropagation={() => {
-        handleSelect(role)
-      }}
-    >
-      <div class="hulyTableAttr-content__row-label font-medium-14 cursor-pointer">
-        {role.name}
-      </div>
-    </button>
+      <button
+        class="hulyTableAttr-content__row justify-start"
+        on:click|stopPropagation={() => {
+          handleSelect(role)
+        }}
+      >
+        <div class="hulyTableAttr-content__row-label font-medium-14 cursor-pointer">
+          {role.name}
+        </div>
+      </button>
     {:else}
       <div class="hulyTableAttr-content__row justify-start">{role.name}</div>
     {/if}

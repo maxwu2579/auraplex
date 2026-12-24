@@ -438,7 +438,12 @@ export class WorkspaceClient {
     await this.love.disconnect(request.roomId)
   }
 
-  async processLoveTranscript (text: string, participant: Ref<Person>, room: Ref<Room>, timestamp?: number): Promise<void> {
+  async processLoveTranscript (
+    text: string,
+    participant: Ref<Person>,
+    room: Ref<Room>,
+    timestamp?: number
+  ): Promise<void> {
     // Just wait initialization
     await this.opClient
 

@@ -13,7 +13,8 @@ let count = 0
 let select: jest.Mock
 let request: jest.Mock
 const answer = (value: unknown, ok = true): any => ({ ok, status: ok ? 200 : 500, json: async () => value })
-const check = async (file: string, token?: string): Promise<any> => await canDownloadApplicationAttachment(url, workspace, file, token)
+const check = async (file: string, token?: string): Promise<any> =>
+  await canDownloadApplicationAttachment(url, workspace, file, token)
 
 beforeEach(() => {
   workspace = `fake-workspace-${++count}` as WorkspaceUuid
@@ -34,7 +35,9 @@ test('attachment access checks every protected parent with the caller identity',
   await expect(check('private')).resolves.toEqual({ allowed: false, restricted: true })
   request.mockResolvedValueOnce(parents).mockResolvedValueOnce(answer([{ _id: 'card-a' }]))
   await expect(check('private', 'fake-caller')).resolves.toEqual({ allowed: false, restricted: true })
-  request.mockResolvedValueOnce(parents).mockResolvedValueOnce(answer({ dataType: 'TotalArray', value: [{ _id: 'card-a' }, { _id: 'card-b' }] }))
+  request
+    .mockResolvedValueOnce(parents)
+    .mockResolvedValueOnce(answer({ dataType: 'TotalArray', value: [{ _id: 'card-a' }, { _id: 'card-b' }] }))
   await expect(check('private', 'fake-caller')).resolves.toEqual({ allowed: true, restricted: true })
   const [address, options] = request.mock.calls.at(-1)
   expect(address).toBe(`http://transactor.test/api/v1/find-all/${workspace}`)
@@ -66,13 +69,18 @@ test('a failed check never opens a file', async () => {
 })
 
 test('only the front gateway skips the second check', async () => {
-  const token = (value: object): void => { (decodeToken as jest.Mock).mockReturnValue(value) }
+  const token = (value: object): void => {
+    ;(decodeToken as jest.Mock).mockReturnValue(value)
+  }
   token({ account: systemAccountUuid, extra: { service: 'front' } })
   await expect(check('private', 't')).resolves.toEqual({ allowed: true, restricted: true })
   expect(request).not.toHaveBeenCalled()
   request.mockImplementation(async () => answer({ private: ['card'] }))
-  for (const it of [{ account: systemAccountUuid, extra: { service: 'preview' } }, { account: systemAccountUuid },
-    { account: 'fake-person', extra: { service: 'front' } }]) {
+  for (const it of [
+    { account: systemAccountUuid, extra: { service: 'preview' } },
+    { account: systemAccountUuid },
+    { account: 'fake-person', extra: { service: 'front' } }
+  ]) {
     token(it)
     await expect(check('private', 't')).resolves.toEqual({ allowed: false, restricted: true })
   }

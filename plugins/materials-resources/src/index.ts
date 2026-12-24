@@ -20,4 +20,6 @@ import Shortages from './components/Shortages.svelte'
 import MaterialPanel from './components/MaterialPanel.svelte'
 import PurchaseOrders from './components/PurchaseOrders.svelte'
 import Quotations from './components/Quotations.svelte'
-export default async (): Promise<Resources> => ({ component: { Directory, Products, Shortages, MaterialPanel, PurchaseOrders, Quotations } })
+export default async (): Promise<Resources> => ({
+  component: { Directory, Products, Shortages, MaterialPanel, PurchaseOrders, Quotations }
+})

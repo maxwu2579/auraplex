@@ -46,10 +46,12 @@
 
 {#await getPresenter(channel) then presenter}
   {#if channel?.provider === contact.channelProvider.Whatsapp && $departmentModuleLevel('whatsapp') !== 'none'}
-    <button on:click={() => {
-      const loc = getCurrentLocation()
-      navigate({ path: [...loc.path.slice(0, 2), 'whatsapp-inbox'], query: { channel: _id } })
-    }}>{$languageStore === 'zh' ? '在 WhatsApp 打开' : 'Open in WhatsApp'}</button>
+    <button
+      on:click={() => {
+        const loc = getCurrentLocation()
+        navigate({ path: [...loc.path.slice(0, 2), 'whatsapp-inbox'], query: { channel: _id } })
+      }}>{$languageStore === 'zh' ? '在 WhatsApp 打开' : 'Open in WhatsApp'}</button
+    >
   {:else if presenter && channel?.provider !== contact.channelProvider.Whatsapp}
     <Component
       is={presenter}

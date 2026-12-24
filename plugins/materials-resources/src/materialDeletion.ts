@@ -1,7 +1,9 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import { normalizeCode, type BomLine } from '@hcengineering/materials'
 
-export function bomProductCounts (lines: Array<Pick<BomLine, 'attachedTo' | 'code' | 'codeProblem'>>): Map<string, number> {
+export function bomProductCounts (
+  lines: Array<Pick<BomLine, 'attachedTo' | 'code' | 'codeProblem'>>
+): Map<string, number> {
   const products = new Map<string, Set<BomLine['attachedTo']>>()
   for (const line of lines) {
     const code = normalizeCode(line.code)

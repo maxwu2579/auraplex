@@ -524,7 +524,10 @@
    */
   "globalPatchedDependencies": {
     // minio asks for "Parser.js"; stream-json 3 names it "parser.js", which only fails on Linux
-    "minio@8.0.7": "patches/minio@8.0.7.patch"
+    "minio@8.0.7": "patches/minio@8.0.7.patch",
+    // both still call the older CommonJS form of a dependency that an override moved to a newer major
+    "query-string@7.1.3": "patches/query-string@7.1.3.patch",
+    "test-exclude@6.0.0": "patches/test-exclude@6.0.0.patch"
   },
 
   /**

@@ -70,8 +70,15 @@
         <ShareScreenButton />
         <RecordingButton {room} />
         <TranscriptionButton {room} />
-        <ModernButton label={love.string.Captions} pressed={$captionsEnabled} kind="secondary" size="large"
-          on:click={() => setCaptionsEnabled(!$captionsEnabled)} />
+        <ModernButton
+          label={love.string.Captions}
+          pressed={$captionsEnabled}
+          kind="secondary"
+          size="large"
+          on:click={() => {
+            setCaptionsEnabled(!$captionsEnabled)
+          }}
+        />
       {:else}
         <RoomAccessButton {room} />
       {/if}

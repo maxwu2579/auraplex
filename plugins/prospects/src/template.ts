@@ -3,7 +3,18 @@
 import type { Prospect, ProspectFieldDef } from './index'
 
 export const builtinProspectFields = [
-  'name', 'company', 'title', 'mobile', 'phone', 'email', 'website', 'address', 'country', 'industry', 'source', 'notes'
+  'name',
+  'company',
+  'title',
+  'mobile',
+  'phone',
+  'email',
+  'website',
+  'address',
+  'country',
+  'industry',
+  'source',
+  'notes'
 ] as const
 export type BuiltinProspectField = (typeof builtinProspectFields)[number]
 export const maxProspectFields = 40
@@ -12,7 +23,12 @@ export const maxProspectFieldOptions = 50
 export const maxProspectOptionLength = 100
 
 export const defaultProspectFields: readonly ProspectFieldDef[] = builtinProspectFields.map((key, order) => ({
-  key, order, builtin: true, label: '', type: 'text', hidden: false
+  key,
+  order,
+  builtin: true,
+  label: '',
+  type: 'text',
+  hidden: false
 }))
 
 export function isBuiltinProspectField (key: string): key is BuiltinProspectField {
@@ -29,13 +45,24 @@ export function isCustomProspectField (key: string): boolean {
 
 /** Fill in missing built-ins and always keep the identity fields visible. */
 export function orderedProspectFields (fields: readonly ProspectFieldDef[] = defaultProspectFields): ProspectFieldDef[] {
-  const byKey = new Map(fields.filter((field) => isBuiltinProspectField(field.key) || isCustomProspectField(field.key))
-    .map((field) => [field.key, field]))
+  const byKey = new Map(
+    fields
+      .filter((field) => isBuiltinProspectField(field.key) || isCustomProspectField(field.key))
+      .map((field) => [field.key, field])
+  )
   for (const field of defaultProspectFields) {
     const current = byKey.get(field.key)
-    byKey.set(field.key, current === undefined ? { ...field } : {
-      ...field, label: current.label, order: current.order, hidden: current.hidden && !isRequiredProspectField(field.key)
-    })
+    byKey.set(
+      field.key,
+      current === undefined
+        ? { ...field }
+        : {
+            ...field,
+            label: current.label,
+            order: current.order,
+            hidden: current.hidden && !isRequiredProspectField(field.key)
+          }
+    )
   }
   return [...byKey.values()].sort((a, b) => a.order - b.order).map((field, order) => ({ ...field, order }))
 }

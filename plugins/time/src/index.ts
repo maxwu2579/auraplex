@@ -100,7 +100,10 @@ export function plannerPriority (priority: ToDoPriority | undefined): import('@h
 }
 
 export const plannerPriorityValue: Record<import('@hcengineering/core').WorkPriority, ToDoPriority> = {
-  urgent: ToDoPriority.Urgent, high: ToDoPriority.High, normal: ToDoPriority.Medium, low: ToDoPriority.Low
+  urgent: ToDoPriority.Urgent,
+  high: ToDoPriority.High,
+  normal: ToDoPriority.Medium,
+  low: ToDoPriority.Low
 }
 
 export interface ProjectToDo extends ToDo {

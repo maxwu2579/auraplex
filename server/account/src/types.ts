@@ -345,8 +345,13 @@ export interface JoinRequest {
 export interface AccountDB {
   joinRequest: DbCollection<JoinRequest>
   submitJoinRequest: (request: JoinRequest, cutoff: number) => Promise<void>
-  decideJoinRequest: (account: AccountUuid, workspace: WorkspaceUuid, actor: AccountUuid,
-    status: 'approved' | 'rejected', role?: AccountRole) => Promise<boolean>
+  decideJoinRequest: (
+    account: AccountUuid,
+    workspace: WorkspaceUuid,
+    actor: AccountUuid,
+    status: 'approved' | 'rejected',
+    role?: AccountRole
+  ) => Promise<boolean>
   person: DbCollection<Person>
   account: DbCollection<Account>
   socialId: DbCollection<SocialId>

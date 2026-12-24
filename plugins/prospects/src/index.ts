@@ -95,7 +95,14 @@ export default plugin(prospectsId, {
   ids: { MailAutomation: '' as Ref<MailAutomation> },
   template: { Default: '' as Ref<ProspectTemplate> },
   app: { Prospects: '' as Ref<Doc> },
-  component: { ProspectPanel: '' as AnyComponent, Directory: '' as AnyComponent, Statistics: '' as AnyComponent, TemplateSettings: '' as AnyComponent, MailAutomation: '' as AnyComponent, ReviewQueue: '' as AnyComponent },
+  component: {
+    ProspectPanel: '' as AnyComponent,
+    Directory: '' as AnyComponent,
+    Statistics: '' as AnyComponent,
+    TemplateSettings: '' as AnyComponent,
+    MailAutomation: '' as AnyComponent,
+    ReviewQueue: '' as AnyComponent
+  },
   icon: { Prospects: '' as Asset },
   string: {
     ReviewPage: '' as IntlString,
@@ -203,7 +210,11 @@ export default plugin(prospectsId, {
     PageWeek: '' as IntlString,
     PageMonth: '' as IntlString,
     PageSearch: '' as IntlString,
- Prospects: '' as IntlString, Directory: '' as IntlString, Statistics: '' as IntlString, TemplateSettings: '' as IntlString }
+    Prospects: '' as IntlString,
+    Directory: '' as IntlString,
+    Statistics: '' as IntlString,
+    TemplateSettings: '' as IntlString
+  }
 })
 export * from './rules'
 export * from './mailRules'

@@ -92,7 +92,13 @@
     />
   {/if}
   {#if !flat && (descendants.get(cl)?.length ?? 0) > 0}
-    <svelte:self classes={descendants.get(cl) ?? []} {_class} {matches} {excluded}
-      level={visible && matches === undefined ? level + 1 : level} on:select />
+    <svelte:self
+      classes={descendants.get(cl) ?? []}
+      {_class}
+      {matches}
+      {excluded}
+      level={visible && matches === undefined ? level + 1 : level}
+      on:select
+    />
   {/if}
 {/each}

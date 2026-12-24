@@ -4,8 +4,20 @@
 import contact from '@hcengineering/contact'
 import core, { type AccountUuid, type Ref, type TxOperations } from '@hcengineering/core'
 import departments, {
-  addWorkdays, applicationRuleEvent, memberDepartments, orderDeadline, orderRuleEvent, ruleApplies, ruleRecipients, ruleRunId, ruleText,
-  type DepartmentAccess, type Order, type OrderRule, type RuleEvent, type RuleRun
+  addWorkdays,
+  applicationRuleEvent,
+  memberDepartments,
+  orderDeadline,
+  orderRuleEvent,
+  ruleApplies,
+  ruleRecipients,
+  ruleRunId,
+  ruleText,
+  type DepartmentAccess,
+  type Order,
+  type OrderRule,
+  type RuleEvent,
+  type RuleRun
 } from '@hcengineering/departments'
 import hr from '@hcengineering/hr'
 import time from '@hcengineering/time'
@@ -28,25 +40,41 @@ export function overdueEvents (orders: readonly Order[], now: number): RuleEvent
 async function teams (client: TxOperations): Promise<DepartmentAccess[]> {
   const hierarchy = client.getHierarchy()
   const docs = await client.findAll(hr.class.Department, {})
-  return docs.filter((doc) => hierarchy.hasMixin(doc, departments.mixin.DepartmentAccess))
-    .map((doc) => hierarchy.as(doc, departments.mixin.DepartmentAccess)).filter((doc) => !doc.archived)
+  return docs
+    .filter((doc) => hierarchy.hasMixin(doc, departments.mixin.DepartmentAccess))
+    .map((doc) => hierarchy.as(doc, departments.mixin.DepartmentAccess))
+    .filter((doc) => !doc.archived)
 }
 
 async function act (
-  client: TxOperations, rule: OrderRule, event: RuleEvent, people: AccountUuid[], now: number
+  client: TxOperations,
+  rule: OrderRule,
+  event: RuleEvent,
+  people: AccountUuid[],
+  now: number
 ): Promise<Partial<RuleRun>> {
   const text = ruleText(rule.action.title, event)
   const order = event.target
   if (rule.action.kind === 'mail') {
-    return { mail: { to: people, subject: 'Auraplex · ' + text, text: text + '\n' + event.label }, mailState: 'pending' }
+    return {
+      mail: { to: people, subject: 'Auraplex · ' + text, text: text + '\n' + event.label },
+      mailState: 'pending'
+    }
   }
   const employees = await client.findAll(contact.mixin.Employee, { personUuid: { $in: people }, active: true })
   if (employees.length === 0) return { result: 'skipped', reason: '这些人没有员工账号' }
   if (rule.action.kind === 'todo') {
     for (const employee of employees) {
       await client.addCollection(time.class.ToDo, time.space.ToDos, order._id, order._class, 'ruleTodos', {
-        user: employee._id, title: text, description: '', workslots: 0, priority: 3 as any,
-        visibility: 'private', doneOn: null, dueDate: addWorkdays(now, rule.action.dueDays ?? 1), rank: '0|hzzzzz:'
+        user: employee._id,
+        title: text,
+        description: '',
+        workslots: 0,
+        priority: 3 as any,
+        visibility: 'private',
+        doneOn: null,
+        dueDate: addWorkdays(now, rule.action.dueDays ?? 1),
+        rank: '0|hzzzzz:'
       } as any)
     }
     return {}
@@ -55,15 +83,23 @@ async function act (
   for (const employee of employees) {
     const space = spaces.find((it) => it.person === employee._id)
     if (space === undefined || employee.personUuid === undefined) continue
-    await inbox(client, employee.personUuid, space, { source: order, title: `${text}\n${event.label}`, href: '' }, now, departments.string.OrderRules)
+    await inbox(
+      client,
+      employee.personUuid,
+      space,
+      { source: order, title: `${text}\n${event.label}`, href: '' },
+      now,
+      departments.string.OrderRules
+    )
   }
   return {}
 }
 
 /** "Order stage overdue" rules: run once per rule and overdue stage, claimed so two workers never both act. */
 export async function runOverdueRules (client: TxOperations, records: ScheduledRecords, now: number): Promise<void> {
-  const rules = (await client.findAll(departments.class.OrderRule, { enabled: true }))
-    .filter((rule) => rule.trigger.kind === 'stageOverdue')
+  const rules = (await client.findAll(departments.class.OrderRule, { enabled: true })).filter(
+    (rule) => rule.trigger.kind === 'stageOverdue'
+  )
   if (rules.length === 0) return
   const events = overdueEvents(await client.findAll(departments.class.Order, { state: 'active' }), now)
   await runEvents(client, records, rules, events, now)
@@ -77,8 +113,9 @@ const recentMs = 3 * 86_400_000
  * that do not reach server triggers. Keys match the trigger's, so a run never happens twice.
  */
 export async function runApplicationRules (client: TxOperations, records: ScheduledRecords, now: number): Promise<void> {
-  const rules = (await client.findAll(departments.class.OrderRule, { enabled: true }))
-    .filter((rule) => rule.trigger.kind === 'appApproved' || rule.trigger.kind === 'appRejected')
+  const rules = (await client.findAll(departments.class.OrderRule, { enabled: true })).filter(
+    (rule) => rule.trigger.kind === 'appApproved' || rule.trigger.kind === 'appRejected'
+  )
   if (rules.length === 0) return
   const since = now - recentMs
   const allTeams = await teams(client)
@@ -90,40 +127,54 @@ export async function runApplicationRules (client: TxOperations, records: Schedu
   }
   const events: RuleEvent[] = []
   if (rules.some((rule) => rule.trigger.kind === 'appApproved')) {
-    const done = await client.findAll(processModel.class.Execution, { status: 'done' as any, modifiedOn: { $gt: since } })
+    const done = await client.findAll(processModel.class.Execution, {
+      status: 'done' as any,
+      modifiedOn: { $gt: since }
+    })
     for (const execution of done) {
       const requests = await client.findAll(processModel.class.ApproveRequest, { execution: execution._id })
       if (requests.length === 0 || requests.some((it) => it.approved === false)) continue
       const doc = await client.findOne(card.class.Card, { _id: execution.card })
       if (doc === undefined) continue
       const applicant = await applicantOf(doc)
-      events.push(applicationRuleEvent('appApproved', doc, applicant, memberDepartments(allTeams, applicant), execution._id))
+      events.push(
+        applicationRuleEvent('appApproved', doc, applicant, memberDepartments(allTeams, applicant), execution._id)
+      )
     }
   }
   if (rules.some((rule) => rule.trigger.kind === 'appRejected')) {
-    const rejected = await client.findAll(processModel.class.ApproveRequest, { approved: false, modifiedOn: { $gt: since } })
+    const rejected = await client.findAll(processModel.class.ApproveRequest, {
+      approved: false,
+      modifiedOn: { $gt: since }
+    })
     for (const request of rejected) {
       const doc = await client.findOne(card.class.Card, { _id: request.card })
       if (doc === undefined) continue
       const applicant = await applicantOf(doc)
-      events.push(applicationRuleEvent('appRejected', doc, applicant, memberDepartments(allTeams, applicant), request._id))
+      events.push(
+        applicationRuleEvent('appRejected', doc, applicant, memberDepartments(allTeams, applicant), request._id)
+      )
     }
   }
   await runEvents(client, records, rules, events, now, allTeams)
 }
 
 async function runEvents (
-  client: TxOperations, records: ScheduledRecords, rules: OrderRule[], events: RuleEvent[], now: number,
+  client: TxOperations,
+  records: ScheduledRecords,
+  rules: OrderRule[],
+  events: RuleEvent[],
+  now: number,
   known?: DepartmentAccess[]
 ): Promise<void> {
   if (events.length === 0) return
-  const allTeams = known ?? await teams(client)
+  const allTeams = known ?? (await teams(client))
   for (const event of events) {
     for (const rule of rules) {
       if (!ruleApplies(rule, event).ok) continue
       const id = ruleRunId(rule._id, event.key) as Ref<RuleRun>
-      if (await client.findOne(departments.class.RuleRun, { _id: id }) !== undefined) continue
-      if (!await records.claim('rule', 'once', id)) continue
+      if ((await client.findOne(departments.class.RuleRun, { _id: id })) !== undefined) continue
+      if (!(await records.claim('rule', 'once', id))) continue
       const people = ruleRecipients(rule.action, event, (team) => allTeams.find((it) => it._id === team))
       let outcome: Partial<RuleRun> = people.length === 0 ? { result: 'skipped', reason: '找不到要通知的人' } : {}
       if (people.length > 0) {
@@ -133,22 +184,36 @@ async function runEvents (
           outcome = { result: 'failed', reason: '执行出错' }
         }
       }
-      await client.createDoc(departments.class.RuleRun, core.space.Workspace, {
-        rule: rule._id, target: event.target._id, targetClass: event.target._class, label: event.label,
-        key: event.key, at: now, result: 'done', recipients: people, ...outcome
-      }, id)
+      await client.createDoc(
+        departments.class.RuleRun,
+        core.space.Workspace,
+        {
+          rule: rule._id,
+          target: event.target._id,
+          targetClass: event.target._class,
+          label: event.label,
+          key: event.key,
+          at: now,
+          result: 'done',
+          recipients: people,
+          ...outcome
+        },
+        id
+      )
     }
   }
 }
 
 /** Send emails rules asked for. Without a company mailbox they are marked as not sent. */
 export async function sendRuleMails (
-  client: TxOperations, records: ScheduledRecords, send: SendTaskMail | undefined
+  client: TxOperations,
+  records: ScheduledRecords,
+  send: SendTaskMail | undefined
 ): Promise<void> {
   const pending = await client.findAll(departments.class.RuleRun, { mailState: 'pending' })
   for (const run of pending) {
     if (run.mail === undefined) continue
-    if (!await records.claim('rule-mail', 'once', run._id)) continue
+    if (!(await records.claim('rule-mail', 'once', run._id))) continue
     if (send === undefined) {
       await client.update(run, { mailState: 'failed', reason: '公司邮箱没配置' })
       continue
@@ -161,6 +226,9 @@ export async function sendRuleMails (
         failed++
       }
     }
-    await client.update(run, failed === 0 ? { mailState: 'sent' } : { mailState: 'failed', reason: `${failed} 封没发出` })
+    await client.update(
+      run,
+      failed === 0 ? { mailState: 'sent' } : { mailState: 'failed', reason: `${failed} 封没发出` }
+    )
   }
 }

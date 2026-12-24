@@ -37,7 +37,9 @@
   let error = ''
 
   $: keys = [...h.getAllAttributes(doc._class, card.class.Card).entries()]
-    .filter(([key, attr]) => attr.hidden !== true && attr.readonly !== true && !['title', 'content', 'parent'].includes(key))
+    .filter(
+      ([key, attr]) => attr.hidden !== true && attr.readonly !== true && !['title', 'content', 'parent'].includes(key)
+    )
     .map(([key, attr]): KeyedAttribute => ({ key, attr }))
 
   async function save (): Promise<void> {
@@ -70,7 +72,12 @@
         <AttributeBarEditor {key} _class={doc._class} object={doc} kind="regular" size="medium" />
       {/each}
     </div>
-    <div class="hint">{L('字段改了马上保存。审批人看到的是改好以后的内容。', 'Fields are saved right away; approvers see the new content.')}</div>
+    <div class="hint">
+      {L(
+        '字段改了马上保存。审批人看到的是改好以后的内容。',
+        'Fields are saved right away; approvers see the new content.'
+      )}
+    </div>
     {#if error !== ''}<div class="error">{error}</div>{/if}
   </div>
 </Card>

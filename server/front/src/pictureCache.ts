@@ -39,7 +39,14 @@ function decode (value: Buffer): CachedPicture | undefined {
   const end = value.indexOf(10)
   if (end < 0) return undefined
   const { contentType, etag, modifiedOn } = JSON.parse(value.subarray(0, end).toString())
-  if (typeof contentType !== 'string' || !contentType.startsWith('image/') || typeof etag !== 'string' || typeof modifiedOn !== 'number') return undefined
+  if (
+    typeof contentType !== 'string' ||
+    !contentType.startsWith('image/') ||
+    typeof etag !== 'string' ||
+    typeof modifiedOn !== 'number'
+  ) {
+    return undefined
+  }
   return { contentType, etag, modifiedOn, data: value.subarray(end + 1) }
 }
 
@@ -49,7 +56,11 @@ export function createPictureCache (store: PictureStore | undefined, timeout = 2
       if (store === undefined) return undefined
       let timer: NodeJS.Timeout | undefined
       try {
-        const late = new Promise<null>((resolve) => { timer = setTimeout(() => { resolve(null) }, timeout) })
+        const late = new Promise<null>((resolve) => {
+          timer = setTimeout(() => {
+            resolve(null)
+          }, timeout)
+        })
         const value = await Promise.race([store.get(prefix + key), late])
         return value === null ? undefined : decode(value)
       } catch {
@@ -81,14 +92,18 @@ export function connectPictureStore (url: string | undefined, log: (message: str
       log('picture cache connected')
     })
     client.on('error', (err: any) => {
-      if (!away) log('picture cache unavailable, pictures come from the storage: ' + String(err?.code ?? err?.name ?? 'error'))
+      if (!away) {
+        log('picture cache unavailable, pictures come from the storage: ' + String(err?.code ?? err?.name ?? 'error'))
+      }
       away = true
     })
     client.connect().catch(() => {})
     const buffers = client.withTypeMapping({ [RESP_TYPES.BLOB_STRING]: Buffer })
     return {
       get: async (key) => (await buffers.get(key)) as unknown as Buffer | null,
-      set: async (key, value, seconds) => { await client.set(key, value, { expiration: { type: 'EX', value: seconds } }) }
+      set: async (key, value, seconds) => {
+        await client.set(key, value, { expiration: { type: 'EX', value: seconds } })
+      }
     }
   } catch {
     log('picture cache address is not valid')

@@ -6,7 +6,13 @@ import { showPopup } from '@hcengineering/ui'
 /** Site-styled confirmation instead of the browser's native confirm(). Resolves true only on OK. */
 export async function confirmAction (message: string, title = 'WhatsApp', dangerous = false): Promise<boolean> {
   return await new Promise((resolve) => {
-    showPopup(MessageBox, { label: getEmbeddedLabel(title), message: getEmbeddedLabel(message), dangerous },
-      undefined, (result?: boolean) => { resolve(result === true) })
+    showPopup(
+      MessageBox,
+      { label: getEmbeddedLabel(title), message: getEmbeddedLabel(message), dangerous },
+      undefined,
+      (result?: boolean) => {
+        resolve(result === true)
+      }
+    )
   })
 }

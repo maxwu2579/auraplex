@@ -1,9 +1,17 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+/* eslint-disable @typescript-eslint/consistent-type-assertions */
 import type { AccountClient, IntegrationSecret } from '@hcengineering/account-client'
 import type { AccountUuid, Doc, WorkspaceUuid } from '@hcengineering/core'
 import { singaporeClock } from '../schedule'
 import { ScheduledRecords } from '../scheduledRecords'
-import { defaultDigest, digestIsDue, digestRows, formatDigest, parseDigestSettings, sendDailyDigest } from '../taskDigest'
+import {
+  defaultDigest,
+  digestIsDue,
+  digestRows,
+  formatDigest,
+  parseDigestSettings,
+  sendDailyDigest
+} from '../taskDigest'
 import type { ScheduledTask } from '../taskSnapshot'
 
 const employee = 'employee-a' as AccountUuid
@@ -21,7 +29,9 @@ function accounts (): AccountClient {
       if (rows.has(row.key)) throw new Error('Duplicate key')
       rows.set(row.key, row)
     },
-    updateIntegrationSecret: async (row) => { rows.set(row.key, row) }
+    updateIntegrationSecret: async (row) => {
+      rows.set(row.key, row)
+    }
   } as AccountClient
 }
 
@@ -57,7 +67,11 @@ test('places overdue first, separates today and pending approvals, and escapes m
     { source, title: 'Their task', assignee: other, href, due: now - 1 }
   ]
   const rows = digestRows(tasks, employee, now, day.end)
-  expect(rows.map(({ title, section }) => [title, section])).toEqual([['<example>', 0], ['Today', 1], ['Review the form', 3]])
+  expect(rows.map(({ title, section }) => [title, section])).toEqual([
+    ['<example>', 0],
+    ['Today', 1],
+    ['Review the form', 3]
+  ])
   const { html } = formatDigest(rows)
   expect(html).toContain('&lt;example&gt;')
   expect(html).toContain('color:#a82725')
@@ -70,8 +84,16 @@ test('sends only one non-empty digest per employee and day, even during concurre
   const send = jest.fn()
   const fail = jest.fn()
   const run = async (date = day.date): Promise<boolean> =>
-    await sendDailyDigest(new ScheduledRecords(workspace, account), send, tasks, [employee, other],
-      date, now, day.end, fail)
+    await sendDailyDigest(
+      new ScheduledRecords(workspace, account),
+      send,
+      tasks,
+      [employee, other],
+      date,
+      now,
+      day.end,
+      fail
+    )
   await Promise.all([run(), run()])
   await run()
   expect(send).toHaveBeenCalledTimes(1)

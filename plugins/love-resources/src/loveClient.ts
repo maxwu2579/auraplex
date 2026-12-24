@@ -52,11 +52,13 @@ export class LoveClient {
 
   async listRecordings (meeting: MeetingMinutes['_id']): Promise<MeetingRecording[]> {
     const response = await this.recordingRequest('/recordings/' + encodeURIComponent(meeting))
-    return response.ok ? await response.json() as MeetingRecording[] : []
+    return response.ok ? ((await response.json()) as MeetingRecording[]) : []
   }
 
   async downloadRecording (meeting: MeetingMinutes['_id'], id: string): Promise<Blob> {
-    const response = await this.recordingRequest('/recordings/' + encodeURIComponent(meeting) + '/' + encodeURIComponent(id))
+    const response = await this.recordingRequest(
+      '/recordings/' + encodeURIComponent(meeting) + '/' + encodeURIComponent(id)
+    )
     if (!response.ok) throw new Error('Recording unavailable')
     return await response.blob()
   }

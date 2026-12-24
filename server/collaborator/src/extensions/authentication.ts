@@ -86,8 +86,16 @@ export class AuthenticationExtension implements Extension {
         try {
           if (context.authToken === undefined) throw new Error('Missing token')
           const token = decodeToken(context.authToken)
-          const access = await checkCollaborationAccess(token, context.authToken, context, data.documentName, config.AccountsUrl)
-          if (!access.read || access.write === Boolean(data.connectionInstance.readOnly)) data.connectionInstance.close()
+          const access = await checkCollaborationAccess(
+            token,
+            context.authToken,
+            context,
+            data.documentName,
+            config.AccountsUrl
+          )
+          if (!access.read || access.write === Boolean(data.connectionInstance.readOnly)) {
+            data.connectionInstance.close()
+          }
         } catch {
           data.connectionInstance.close()
         } finally {

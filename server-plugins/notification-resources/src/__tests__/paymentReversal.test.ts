@@ -20,37 +20,78 @@ function fixture (started: boolean): any {
   return {
     workspace: { uuid: 'workspace' },
     ctx: { contextData: { broadcast: { txes: [] } } },
-    txes: [], cache: new Map(), contextCache: new Map(), removedMap: new Map(),
+    txes: [],
+    cache: new Map(),
+    contextCache: new Map(),
+    removedMap: new Map(),
     findAll: async (_ctx: unknown, cls: string) => {
-      if (cls === departments.class.Order) return [{ _id: 'order', _class: cls, space: 'workspace', number: 'ORD-TEST',
-        title: 'Fake order', state: 'active', paidOn: 1, current: 1, stages: [
-          { id: 'sales', name: 'Sales', status: 'done', steps: [] },
-          { id: 'design', name: 'Design', status: started ? 'active' : 'waiting', startedOn: started ? 2 : undefined,
-            assignee: 'designer', steps: [] }
-        ] }]
-      if (cls === contact.mixin.Employee) return [{ _id: 'designer-person', active: true, personUuid: 'designer', role: 'USER' }]
+      if (cls === departments.class.Order) {
+        return [
+          {
+            _id: 'order',
+            _class: cls,
+            space: 'workspace',
+            number: 'ORD-TEST',
+            title: 'Fake order',
+            state: 'active',
+            paidOn: 1,
+            current: 1,
+            stages: [
+              { id: 'sales', name: 'Sales', status: 'done', steps: [] },
+              {
+                id: 'design',
+                name: 'Design',
+                status: started ? 'active' : 'waiting',
+                startedOn: started ? 2 : undefined,
+                assignee: 'designer',
+                steps: []
+              }
+            ]
+          }
+        ]
+      }
+      if (cls === contact.mixin.Employee) {
+        return [{ _id: 'designer-person', active: true, personUuid: 'designer', role: 'USER' }]
+      }
       if (cls === notification.class.DocNotifyContext) return [{ _id: 'context', objectId: 'order', user: 'designer' }]
       return []
     },
     txFactory: {
       createTxCreateDoc: (cls: string, space: string, attributes: unknown) => ({ cls, space, attributes }),
-      createTxUpdateDoc: (cls: string, space: string, id: string, operations: unknown) => ({ cls, space, id, operations })
+      createTxUpdateDoc: (cls: string, space: string, id: string, operations: unknown) => ({
+        cls,
+        space,
+        id,
+        operations
+      })
     }
   }
 }
-const action = { _class: core.class.TxCreateDoc, objectClass: departments.class.OrderAction,
-  objectId: 'undo', modifiedOn: now, modifiedBy: 'seller', attributes: { kind: 'unpaid', order: 'order', stage: 'sales', reason: 'Fake reason' } }
+const action = {
+  _class: core.class.TxCreateDoc,
+  objectClass: departments.class.OrderAction,
+  objectId: 'undo',
+  modifiedOn: now,
+  modifiedBy: 'seller',
+  attributes: { kind: 'unpaid', order: 'order', stage: 'sales', reason: 'Fake reason' }
+}
 
 test('notifies the active designer and creates a Monday follow-up with no stage changes', async () => {
   const result: any[] = await OnOrder([action as any], fixture(true))
   expect(result.find(({ cls }) => cls === departments.class.Order).operations).toEqual({
     $unset: { paidOn: true, paidBy: true, paidAmount: true, paidNote: true, paidPercent: true, paymentReleased: true }
   })
-  expect(result.find(({ cls }) => cls === notification.class.CommonInboxNotification).attributes).toMatchObject({ user: 'designer' })
-  expect(result.find(({ cls }) => cls === 'time:class:ToDo').attributes).toMatchObject({
-    user: 'designer-person', dueDate: Date.parse('2026-11-30T23:59:59.999+08:00')
+  expect(result.find(({ cls }) => cls === notification.class.CommonInboxNotification).attributes).toMatchObject({
+    user: 'designer'
   })
-  expect(result.find(({ cls }) => cls === departments.class.OrderAction).attributes).toMatchObject({ kind: 'paymentContinues', stage: 'design' })
+  expect(result.find(({ cls }) => cls === 'time:class:ToDo').attributes).toMatchObject({
+    user: 'designer-person',
+    dueDate: Date.parse('2026-11-30T23:59:59.999+08:00')
+  })
+  expect(result.find(({ cls }) => cls === departments.class.OrderAction).attributes).toMatchObject({
+    kind: 'paymentContinues',
+    stage: 'design'
+  })
 })
 
 test('only clears payment when the next stage has not started', async () => {
@@ -63,23 +104,28 @@ function fakeOrder (doc: any, flows: any[] = []): any {
   control.ctx.contextData.account = { role: AccountRole.User }
   control.findAll = async (ctx: unknown, cls: string, query: any) => {
     if (cls === departments.class.OrderFlow) return flows.filter((flow) => flow._id === query._id)
-    if (cls === departments.class.Order) return doc ? [doc] : []
+    if (cls === departments.class.Order) return doc != null ? [doc] : []
     if (cls === contact.mixin.Employee && query.personUuid === 'seller') return []
-    return await find(ctx, cls)
+    return find(ctx, cls)
   }
   return control
 }
 
 async function create (attributes: any, flows: any[] = []): Promise<any> {
-  const tx = { ...action, objectClass: departments.class.Order, objectId: 'order', objectSpace: 'workspace',
-    attributes: { salesOwner: 'seller', title: 'Fake', state: 'active', ...attributes } }
+  const tx = {
+    ...action,
+    objectClass: departments.class.Order,
+    objectId: 'order',
+    objectSpace: 'workspace',
+    attributes: { salesOwner: 'seller', title: 'Fake', state: 'active', ...attributes }
+  }
   const result: any[] = await OnOrder([tx as any], fakeOrder(undefined, flows))
   return result.find((it) => it.cls === departments.class.Order).operations
 }
 
 test.each([...flowKeys, undefined])('create with %s uses the right preset and payment gate', async (flow) => {
   const expected = { standard: 'materials', custom: 'design', procurement: 'purchase', overhaul: 'assessment' }
-  const doc = await create(flow ? { flow } : {})
+  const doc = await create(flow != null ? { flow } : {})
   expect(doc.stages[1].id).toBe(expected[flow ?? 'standard'])
   expect(doc.stages.map((stage: any) => stage.waitForPayment)).toEqual(doc.stages.map((_: any, i: number) => i === 1))
 })
@@ -97,7 +143,11 @@ const fakeStages = [
   { id: 'design', name: 'Design', department: 'team', steps: [{ name: 'B', estimateDays: 2, assignee: 'designer' }] }
 ]
 async function apply (doc: any, attributes: any, modifiedOn = now): Promise<any[]> {
-  const tx = { ...action, modifiedOn, attributes: { order: 'order', stage: doc.stages[doc.current].id, actor: 'seller', ...attributes } }
+  const tx = {
+    ...action,
+    modifiedOn,
+    attributes: { order: 'order', stage: doc.stages[doc.current].id, actor: 'seller', ...attributes }
+  }
   const results: any[] = await OnOrder([tx as any], fakeOrder(doc))
   for (const item of results) if (item.cls === departments.class.Order) Object.assign(doc, item.operations)
   return results
@@ -105,9 +155,16 @@ async function apply (doc: any, attributes: any, modifiedOn = now): Promise<any[
 const notices = (items: any[]): any[] => items.filter((item) => item.cls === notification.class.CommonInboxNotification)
 
 test('free order starts later, payment checks sales and activates assigned steps, return resets only unfinished steps', async () => {
-  const doc = { _id: 'order', space: 'workspace', salesOwner: 'seller', ...await create({
-    flow: 'free', customStages: fakeStages, state: 'pending'
-  }) }
+  const doc = {
+    _id: 'order',
+    space: 'workspace',
+    salesOwner: 'seller',
+    ...(await create({
+      flow: 'free',
+      customStages: fakeStages,
+      state: 'pending'
+    }))
+  }
   expect(doc.stages[0].steps[0].startedOn).toBeUndefined()
   await apply(doc, { kind: 'start' }, now + 1)
   expect(doc.stages[0].steps[0].startedOn).toBe(now + 1)
@@ -122,7 +179,7 @@ test('free order starts later, payment checks sales and activates assigned steps
 })
 
 test('assign once without a todo, start estimate on entry, keep it on edit and uncheck, then remove by id', async () => {
-  const doc = { _id: 'order', space: 'workspace', ...await create({ flow: 'free', customStages: fakeStages }) }
+  const doc = { _id: 'order', space: 'workspace', ...(await create({ flow: 'free', customStages: fakeStages })) }
   const add = await apply(doc, { kind: 'stepAdd', name: 'New', assignee: 'designer' })
   expect(notices(add)).toHaveLength(1)
   expect(add.some((it) => it.cls === 'time:class:ToDo')).toBe(false)
@@ -157,13 +214,30 @@ test('a deposit stores only its share and starts the waiting stage when it is en
   const pay = async (attributes: any): Promise<any> => {
     const control = fixture(false)
     const find = control.findAll
-    control.findAll = async (ctx: unknown, cls: string) => (await find(ctx, cls)).map((it: any) => cls === departments.class.Order ? { ...it, paidOn: undefined } : it)
-    return await OnOrder([{ ...action, attributes: { kind: 'paid', order: 'order', stage: 'sales', actor: 'seller', ...attributes } } as any], control)
+    control.findAll = async (ctx: unknown, cls: string) =>
+      (await find(ctx, cls)).map((it: any) => (cls === departments.class.Order ? { ...it, paidOn: undefined } : it))
+    return await OnOrder(
+      [
+        {
+          ...action,
+          attributes: { kind: 'paid', order: 'order', stage: 'sales', actor: 'seller', ...attributes }
+        } as any
+      ],
+      control
+    )
   }
-  const orderUpdates = (rows: any[]): any[] => rows.filter(({ cls, operations }) => cls === departments.class.Order && operations !== undefined).map((it) => it.operations)
-  expect(orderUpdates(await pay({ paidPercent: 50, paidNote: ' half ' }))).toEqual([{ paidPercent: 50, paidBy: 'seller', paidNote: 'half' }])
+  const orderUpdates = (rows: any[]): any[] =>
+    rows
+      .filter(({ cls, operations }) => cls === departments.class.Order && operations !== undefined)
+      .map((it) => it.operations)
+  expect(orderUpdates(await pay({ paidPercent: 50, paidNote: ' half ' }))).toEqual([
+    { paidPercent: 50, paidBy: 'seller', paidNote: 'half' }
+  ])
   const released = orderUpdates(await pay({ paidPercent: 50, release: true }))
   expect(released).toContainEqual({ paidPercent: 50, paidBy: 'seller', paymentReleased: true })
   expect(released.find((it) => it.stages !== undefined).stages[1]).toMatchObject({ status: 'active' })
-  expect(orderUpdates(await pay({})).find((it) => it.paidOn !== undefined)).toMatchObject({ paidOn: now, $unset: { paidPercent: true } })
+  expect(orderUpdates(await pay({})).find((it) => it.paidOn !== undefined)).toMatchObject({
+    paidOn: now,
+    $unset: { paidPercent: true }
+  })
 })

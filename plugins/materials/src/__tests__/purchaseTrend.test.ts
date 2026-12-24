@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
 import type { Ref } from '@hcengineering/core'
 import type { Material } from '..'
 import type { PurchaseOrder } from '../purchasing'
@@ -6,10 +7,19 @@ import { purchaseTrend } from '../purchaseTrend'
 
 const material = 'fixture-material' as Ref<Material>
 const another = 'fixture-other' as Ref<Material>
-const item = (quantity: number, unitPrice?: number, link = material) =>
-  ({ id: 'fixture-line', name: 'Fixture', quantity, unitPrice, material: link })
-const order = (year: number, month: number, lines: PurchaseOrder['lines'], status: PurchaseOrder['status'] = 'received') =>
-  ({ receivedOn: new Date(year, month - 1, 5).getTime(), status, lines })
+const item = (quantity: number, unitPrice?: number, link = material) => ({
+  id: 'fixture-line',
+  name: 'Fixture',
+  quantity,
+  unitPrice,
+  material: link
+})
+const order = (
+  year: number,
+  month: number,
+  lines: PurchaseOrder['lines'],
+  status: PurchaseOrder['status'] = 'received'
+) => ({ receivedOn: new Date(year, month - 1, 5).getTime(), status, lines })
 const today = new Date(2026, 1, 26)
 
 test('groups received purchases across a year boundary, includes empty months and weights known prices', () => {
@@ -42,6 +52,9 @@ test('applies 12- and 24-month ranges and gives an empty state when there are no
 test('counts historical purchases by the workbook date without requiring a stock movement', () => {
   const historical = { ...order(2026, 1, [item(2)]), orderDate: '2025-12-31', source: 'historical' as const }
   expect(purchaseTrend([historical], material, 'all', today)[0]).toEqual({
-    month: '2025-12', quantity: 2, orders: 1, averagePrice: null
+    month: '2025-12',
+    quantity: 2,
+    orders: 1,
+    averagePrice: null
   })
 })

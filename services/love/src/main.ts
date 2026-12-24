@@ -29,12 +29,7 @@ import serverToken, { decodeToken, Token } from '@hcengineering/server-token'
 import cors from 'cors'
 import express, { type Request } from 'express'
 import { IncomingHttpHeaders } from 'http'
-import {
-  AccessToken,
-  EgressClient,
-  RoomServiceClient,
-  WebhookReceiver
-} from 'livekit-server-sdk'
+import { AccessToken, EgressClient, RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk'
 import { join } from 'path'
 import { saveLiveKitEgressBilling, updateLiveKitSessions } from './billing'
 import config from './config'
@@ -43,7 +38,8 @@ import { attendanceMarker } from './recordingAccess'
 import { recordingRoutes } from './recording'
 import type { S3Config } from '@hcengineering/s3'
 
-const extractToken = (header: IncomingHttpHeaders): string | undefined => /^Bearer (\S+)$/i.exec(header.authorization ?? '')?.[1]
+const extractToken = (header: IncomingHttpHeaders): string | undefined =>
+  /^Bearer (\S+)$/i.exec(header.authorization ?? '')?.[1]
 
 function getAccountClient (token?: string): AccountClient {
   return getAccountClientRaw(config.AccountsURL, token)
@@ -55,7 +51,9 @@ async function authenticate (req: Request): Promise<WorkspaceLoginInfo | undefin
   try {
     const decoded = decodeToken(token)
     const login = await getAccountClient(token).getLoginInfoByToken()
-    if (isWorkspaceLoginInfo(login) && login.workspace === decoded.workspace && login.account === decoded.account) return login
+    if (isWorkspaceLoginInfo(login) && login.workspace === decoded.workspace && login.account === decoded.account) {
+      return login
+    }
   } catch {
     return undefined
   }
@@ -87,13 +85,18 @@ export const main = async (): Promise<void> => {
   })
 
   const storageConfig = storageConfigs.storages.findLast((p) => p.name === config.StorageProviderName)
-  const s3storageConfig = storageConfig?.kind === 's3' ? storageConfig : s3StorageConfigs?.storages.findLast((p) => p.kind === 's3')
-  const sharedBucket = storageConfigs.storages.some((provider) =>
-    provider.kind === 's3' && (provider as S3Config).rootBucket === config.RecordingBucket)
-  const recordingStore = config.RecordingEnabled && config.RecordingBucket !== '' && !sharedBucket && s3storageConfig !== undefined
-    ? new RecordingStore(s3storageConfig as S3Config, config.RecordingBucket)
-    : undefined
-  if (config.RecordingEnabled && recordingStore === undefined) ctx.error('Private meeting recording storage is not configured')
+  const s3storageConfig =
+    storageConfig?.kind === 's3' ? storageConfig : s3StorageConfigs?.storages.findLast((p) => p.kind === 's3')
+  const sharedBucket = storageConfigs.storages.some(
+    (provider) => provider.kind === 's3' && (provider as S3Config).rootBucket === config.RecordingBucket
+  )
+  const recordingStore =
+    config.RecordingEnabled && config.RecordingBucket !== '' && !sharedBucket && s3storageConfig !== undefined
+      ? new RecordingStore(s3storageConfig as S3Config, config.RecordingBucket)
+      : undefined
+  if (config.RecordingEnabled && recordingStore === undefined) {
+    ctx.error('Private meeting recording storage is not configured')
+  }
 
   const app = express()
   const port = config.Port
@@ -107,7 +110,11 @@ export const main = async (): Promise<void> => {
   const metadataQueue = new Map<string, Promise<void>>()
   async function setRoomMetadata (roomName: string, changes: Partial<RoomMetadata>): Promise<void> {
     const prior = metadataQueue.get(roomName) ?? Promise.resolve()
-    const work = prior.catch(() => {}).then(async () => await updateMetadata(roomClient, roomName, changes))
+    const work = prior
+      .catch(() => {})
+      .then(async () => {
+        await updateMetadata(roomClient, roomName, changes)
+      })
     metadataQueue.set(roomName, work)
     try {
       await work
@@ -155,7 +162,10 @@ export const main = async (): Promise<void> => {
     }
     const token = extractToken(req.headers)
     const account = token === undefined ? undefined : decodeToken(token).account
-    if (account === undefined) { res.sendStatus(401); return }
+    if (account === undefined) {
+      res.sendStatus(401)
+      return
+    }
     res.send(await createToken(roomName, _id, participantName, account))
   })
 

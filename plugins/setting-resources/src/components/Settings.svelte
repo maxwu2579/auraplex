@@ -32,6 +32,7 @@
     settingsSeparators,
     showPopup,
     type AnyComponent,
+    type AnySvelteComponent,
     deviceOptionsStore as deviceInfo,
     deviceWidths
   } from '@hcengineering/ui'
@@ -44,7 +45,7 @@
     logOut
   } from '@hcengineering/workbench-resources'
   import workbench from '@hcengineering/workbench'
-  import { ComponentType, onDestroy, onMount } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
   import { clearSettingsStore, settingsStore, type SettingsStore } from '../store'
   import { Analytics } from '@hcengineering/analytics'
 
@@ -57,7 +58,7 @@
 
   let categories: SettingsCategory[] = []
   const account = getCurrentAccount()
-  let asideComponent: ComponentType | AnyComponent | null = null
+  let asideComponent: AnySvelteComponent | AnyComponent | null = null
   let asideProps: object | null = null
 
   const settingsQuery = createQuery()
@@ -117,7 +118,7 @@
     showPopup(login.component.InviteLink, {})
   }
 
-  const updatedStore = (ss: SettingsStore): ComponentType | AnyComponent | null => {
+  const updatedStore = (ss: SettingsStore): AnySvelteComponent | AnyComponent | null => {
     asideProps = ss.props ?? null
     return ss.component === undefined ? null : ss.component
   }
@@ -244,5 +245,7 @@
 {/if}
 
 <style>
-  .settings-navigation :global(.hulyNavGroup-header__label) { padding-inline-start: var(--theme-work-gap); }
+  .settings-navigation :global(.hulyNavGroup-header__label) {
+    padding-inline-start: var(--theme-work-gap);
+  }
 </style>

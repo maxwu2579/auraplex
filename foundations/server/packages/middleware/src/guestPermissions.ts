@@ -132,12 +132,26 @@ export class GuestPermissionsMiddleware extends BaseMiddleware implements Middle
         }
         const message = tx as TxCreateDoc<Doc & { owner: string, direction: string, status: string }>
         if (message.objectClass !== 'whatsapp:class:Message') return
-        if (tx._class === core.class.TxCreateDoc && message.attributes.owner === account.uuid &&
-          message.attributes.direction === 'outgoing' && message.attributes.status === 'pending' &&
-          account.socialIds.includes(tx.modifiedBy) && account.socialIds.includes(tx.createdBy ?? tx.modifiedBy)) {
+        if (
+          tx._class === core.class.TxCreateDoc &&
+          message.attributes.owner === account.uuid &&
+          message.attributes.direction === 'outgoing' &&
+          message.attributes.status === 'pending' &&
+          account.socialIds.includes(tx.modifiedBy) &&
+          account.socialIds.includes(tx.createdBy ?? tx.modifiedBy)
+        ) {
           const space = (await this.findAll(ctx, contact.class.PersonSpace, { _id: message.objectSpace as never }))[0]
-          const employee = (await this.findAll(ctx, contact.mixin.Employee, { personUuid: account.uuid, active: true }))[0]
-          if (employee !== undefined && space?.person === employee._id && space.private && space.members.includes(account.uuid)) return
+          const employee = (
+            await this.findAll(ctx, contact.mixin.Employee, { personUuid: account.uuid, active: true })
+          )[0]
+          if (
+            employee !== undefined &&
+            space?.person === employee._id &&
+            space.private &&
+            space.members.includes(account.uuid)
+          ) {
+            return
+          }
         }
         throw new PlatformError(new Status(Severity.ERROR, platform.status.Forbidden, {}))
       }
@@ -388,8 +402,7 @@ export class GuestPermissionsMiddleware extends BaseMiddleware implements Middle
       }
       if (accessLevelMixin.isIdentity === true && h.isDerived(tx.objectClass, contact.class.Person)) {
         const person = (await this.findAll(ctx, tx.objectClass, { _id: tx.objectId }, { limit: 1 }))[0] as
-          | Person
-          | undefined
+          Person | undefined
         return person?.personUuid === account.uuid
       }
       return accessLevelMixin.updateAccessLevel === AccountRole.Guest

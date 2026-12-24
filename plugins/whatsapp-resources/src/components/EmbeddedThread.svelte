@@ -9,11 +9,18 @@
 </section>
 
 <style>
-  section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .full-size { flex: 1; }
+  section {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .full-size {
+    flex: 1;
+  }
   header {
     flex-shrink: 0;
-    padding-block-end: .65rem;
+    padding-block-end: 0.65rem;
     border-bottom: 1px solid var(--theme-line);
     color: var(--theme-heading);
     font-weight: 600;

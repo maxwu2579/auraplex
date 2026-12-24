@@ -613,34 +613,60 @@ function denyJoin (): never {
 
 async function joinTarget (db: AccountDB): Promise<Workspace | null> {
   const id = getMetadata(accountPlugin.metadata.JoinRequestWorkspace)
-  return id ? await getWorkspaceById(db, id as WorkspaceUuid) : null
+  return (id ?? '') !== '' ? await getWorkspaceById(db, id as WorkspaceUuid) : null
 }
 
 // Only ordinary interactive sessions. A grant, service, password reset, API or guest token is not a login.
 function joinSession (ctx: MeasureContext, token: string): Token {
-  if (!token) denyJoin()
+  if (token === '') denyJoin()
   const session = decodeTokenVerbose(ctx, token)
   const { account, extra, grant, sub, exp, nbf } = session
-  if (!account || account === NIL_UUID || account === GUEST_ACCOUNT || account === readOnlyGuestAccountUuid ||
-    account === systemAccountUuid || grant != null || sub != null ||
-    (exp !== undefined && exp * 1000 <= Date.now()) || (nbf !== undefined && nbf * 1000 > Date.now()) ||
-    Object.keys(extra ?? {}).some((key) => key !== 'authMethod' && key !== 'admin')) denyJoin()
+  if (
+    (account ?? '') === '' ||
+    account === NIL_UUID ||
+    account === GUEST_ACCOUNT ||
+    account === readOnlyGuestAccountUuid ||
+    account === systemAccountUuid ||
+    grant != null ||
+    sub != null ||
+    (exp !== undefined && exp * 1000 <= Date.now()) ||
+    (nbf !== undefined && nbf * 1000 > Date.now()) ||
+    Object.keys(extra ?? {}).some((key) => key !== 'authMethod' && key !== 'admin')
+  ) {
+    denyJoin()
+  }
   return session
 }
 
 async function joinOwner (ctx: MeasureContext, db: AccountDB, token: string): Promise<Token> {
   const session = joinSession(ctx, token)
   const target = await joinTarget(db)
-  if (target == null || session.workspace !== target.uuid ||
-    await db.getWorkspaceRole(session.account, target.uuid) !== AccountRole.Owner) denyJoin()
+  if (
+    target == null ||
+    session.workspace !== target.uuid ||
+    (await db.getWorkspaceRole(session.account, target.uuid)) !== AccountRole.Owner
+  ) {
+    denyJoin()
+  }
   return session
 }
 
-async function applicant (db: AccountDB, account: AccountUuid): Promise<{ person: Person, email: SocialId } | undefined> {
+async function applicant (
+  db: AccountDB,
+  account: AccountUuid
+): Promise<{ person: Person, email: SocialId } | undefined> {
   const user = await db.account.findOne({ uuid: account })
-  if (user == null || user.automatic === true || isAccountPasswordLocked(user) ||
-    ('disabled' in user && user.disabled === true) || ('isDisabled' in user && user.isDisabled === true) ||
-    ('isDeleted' in user && user.isDeleted === true) || ('active' in user && user.active === false)) return
+  if (
+    user == null ||
+    user.automatic === true ||
+    isAccountPasswordLocked(user) ||
+    ('disabled' in user && user.disabled === true) ||
+    ('isDisabled' in user && user.isDisabled === true) ||
+    ('isDeleted' in user && user.isDeleted === true) ||
+    ('active' in user && user.active === false)
+  ) {
+    return
+  }
   const person = await db.person.findOne({ uuid: account })
   if (person == null) return
   const ids = await db.socialId.find({ personUuid: account, type: SocialIdType.EMAIL, verifiedOn: { $gt: 0 } })
@@ -648,8 +674,18 @@ async function applicant (db: AccountDB, account: AccountUuid): Promise<{ person
   if (email != null) return { person, email }
 }
 
-export async function getJoinRequestStatus (ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string):
-Promise<{ enabled: boolean, status?: 'pending' | 'approved' | 'rejected', workspaceName?: string, retryOn?: number, canCreate?: boolean }> {
+export async function getJoinRequestStatus (
+  ctx: MeasureContext,
+  db: AccountDB,
+  branding: Branding | null,
+  token: string
+): Promise<{
+    enabled: boolean
+    status?: 'pending' | 'approved' | 'rejected'
+    workspaceName?: string
+    retryOn?: number
+    canCreate?: boolean
+  }> {
   decodeTokenVerbose(ctx, token)
   const target = await joinTarget(db)
   // Off: every kind of session keeps the usual workspace pages.
@@ -668,10 +704,21 @@ Promise<{ enabled: boolean, status?: 'pending' | 'approved' | 'rejected', worksp
   return row?.status === 'pending' ? { enabled: true, status: 'pending' } : { enabled: true }
 }
 
-export async function requestJoin (ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string): Promise<void> {
+export async function requestJoin (
+  ctx: MeasureContext,
+  db: AccountDB,
+  branding: Branding | null,
+  token: string
+): Promise<void> {
   const { account } = joinSession(ctx, token)
   const target = await joinTarget(db)
-  if (target == null || await db.getWorkspaceRole(account, target.uuid) != null || await applicant(db, account) == null) denyJoin()
+  if (
+    target == null ||
+    (await db.getWorkspaceRole(account, target.uuid)) != null ||
+    (await applicant(db, account)) == null
+  ) {
+    denyJoin()
+  }
   const now = Date.now()
   const key = { accountUuid: account, workspaceUuid: target.uuid }
   const row = await db.joinRequest.findOne(key)
@@ -681,20 +728,29 @@ export async function requestJoin (ctx: MeasureContext, db: AccountDB, branding:
   ctx.info('Join request', { account, result: 'pending' })
 }
 
-export async function listJoinRequests (ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string):
-Promise<Array<{ accountUuid: AccountUuid, name: string, email: string, createdOn: number, verified: boolean }>> {
+export async function listJoinRequests (
+  ctx: MeasureContext,
+  db: AccountDB,
+  branding: Branding | null,
+  token: string
+): Promise<Array<{ accountUuid: AccountUuid, name: string, email: string, createdOn: number, verified: boolean }>> {
   const { workspace, account } = await joinOwner(ctx, db, token)
   const rows = await db.joinRequest.find({ workspaceUuid: workspace, status: 'pending' })
   const result = []
   for (const { accountUuid, createdOn } of rows) {
-    if (await db.getWorkspaceRole(accountUuid, workspace) != null) {
+    if ((await db.getWorkspaceRole(accountUuid, workspace)) != null) {
       await db.decideJoinRequest(accountUuid, workspace, account, 'approved')
       continue
     }
     const user = await applicant(db, accountUuid)
     if (user == null) continue
-    result.push({ accountUuid, createdOn, name: getPersonName(user.person), email: user.email.value,
-      verified: Boolean(getMetadata(accountPlugin.metadata.MAIL_URL)?.trim()) })
+    result.push({
+      accountUuid,
+      createdOn,
+      name: getPersonName(user.person),
+      email: user.email.value,
+      verified: Boolean(getMetadata(accountPlugin.metadata.MAIL_URL)?.trim())
+    })
   }
   return result.sort((a, b) => a.createdOn - b.createdOn)
 }
@@ -704,25 +760,34 @@ function alreadyDecided (): never {
 }
 
 export async function approveJoinRequest (
-  ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string,
+  ctx: MeasureContext,
+  db: AccountDB,
+  branding: Branding | null,
+  token: string,
   { accountUuid, role }: { accountUuid: AccountUuid, role: AccountRole }
 ): Promise<{ person: Person, email: SocialId, role: AccountRole }> {
   const { workspace, account } = await joinOwner(ctx, db, token)
   if (typeof accountUuid !== 'string' || (role !== AccountRole.User && role !== AccountRole.Maintainer)) denyJoin()
   const user = await applicant(db, accountUuid)
   if (user == null) denyJoin()
-  if (!await db.decideJoinRequest(accountUuid, workspace, account, 'approved', role)) alreadyDecided()
+  if (!(await db.decideJoinRequest(accountUuid, workspace, account, 'approved', role))) alreadyDecided()
   ctx.info('Join request', { account: accountUuid, result: 'approved' })
-  return { ...user, role: await db.getWorkspaceRole(accountUuid, workspace) ?? role }
+  return { ...user, role: (await db.getWorkspaceRole(accountUuid, workspace)) ?? role }
 }
 
 export async function rejectJoinRequest (
-  ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string, { accountUuid }: { accountUuid: AccountUuid }
+  ctx: MeasureContext,
+  db: AccountDB,
+  branding: Branding | null,
+  token: string,
+  { accountUuid }: { accountUuid: AccountUuid }
 ): Promise<void> {
   const { workspace, account } = await joinOwner(ctx, db, token)
   if (typeof accountUuid !== 'string') denyJoin()
-  const joined = await db.getWorkspaceRole(accountUuid, workspace) != null
-  if (!await db.decideJoinRequest(accountUuid, workspace, account, joined ? 'approved' : 'rejected') || joined) alreadyDecided()
+  const joined = (await db.getWorkspaceRole(accountUuid, workspace)) != null
+  if (!(await db.decideJoinRequest(accountUuid, workspace, account, joined ? 'approved' : 'rejected')) || joined) {
+    alreadyDecided()
+  }
   ctx.info('Join request', { account: accountUuid, result: 'rejected' })
 }
 
@@ -735,7 +800,10 @@ function validStaffPassword (password: unknown): password is string {
 
 /** A super admin opens an account for an employee: no email and no sign-up by the employee. */
 export async function createStaffAccount (
-  ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string,
+  ctx: MeasureContext,
+  db: AccountDB,
+  branding: Branding | null,
+  token: string,
   params: { loginName: string, password: string, name: string, role: AccountRole }
 ): Promise<{ person: Person, email: SocialId, role: AccountRole }> {
   const { workspace, account: owner } = await joinOwner(ctx, db, token)
@@ -748,15 +816,23 @@ export async function createStaffAccount (
   }
   const { account, socialId } = await signUpByEmail(ctx, db, branding, loginName, password, name, '', true)
   await db.assignWorkspace(account, workspace, role)
-  const [person, email] = await Promise.all([db.person.findOne({ uuid: account }), db.socialId.findOne({ _id: socialId })])
-  if (person == null || email == null) throw new PlatformError(new Status(Severity.ERROR, platform.status.InternalServerError, {}))
+  const [person, email] = await Promise.all([
+    db.person.findOne({ uuid: account }),
+    db.socialId.findOne({ _id: socialId })
+  ])
+  if (person == null || email == null) {
+    throw new PlatformError(new Status(Severity.ERROR, platform.status.InternalServerError, {}))
+  }
   ctx.info('Staff account created', { account, owner, role })
   return { person, email, role }
 }
 
 /** Only for accounts opened with a sign-in name; people with an email keep control of their own password. */
 export async function resetStaffPassword (
-  ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string,
+  ctx: MeasureContext,
+  db: AccountDB,
+  branding: Branding | null,
+  token: string,
   { accountUuid, password }: { accountUuid: AccountUuid, password: string }
 ): Promise<void> {
   const { workspace, account: owner } = await joinOwner(ctx, db, token)
@@ -764,7 +840,9 @@ export async function resetStaffPassword (
   if (!validStaffPassword(password)) throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   const role = await db.getWorkspaceRole(accountUuid, workspace)
   if (role == null || role === AccountRole.Owner) denyJoin()
-  const ids = (await db.socialId.find({ personUuid: accountUuid })).filter((it) => it.isDeleted !== true && it.type !== SocialIdType.HULY)
+  const ids = (await db.socialId.find({ personUuid: accountUuid })).filter(
+    (it) => it.isDeleted !== true && it.type !== SocialIdType.HULY
+  )
   if (ids.length === 0 || ids.some((it) => it.type !== SocialIdType.EMAIL || it.value.includes('@'))) denyJoin()
   await setPassword(ctx, db, branding, accountUuid, password)
   await resetFailedLoginAttempts(db, accountUuid)
@@ -794,7 +872,7 @@ export async function createWorkspace (
     const target = await joinTarget(db)
     if (target != null) {
       joinSession(ctx, token)
-      if (await db.getWorkspaceRole(account, target.uuid) !== AccountRole.Owner) denyJoin()
+      if ((await db.getWorkspaceRole(account, target.uuid)) !== AccountRole.Owner) denyJoin()
     }
   }
 

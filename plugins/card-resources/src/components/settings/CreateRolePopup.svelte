@@ -46,7 +46,13 @@
   }
 </script>
 
-<Card okAction={handleSave} label={core.string.Role} on:close width={'menu'} canSave={canEditRoles && value.trim().length > 0}>
+<Card
+  okAction={handleSave}
+  label={core.string.Role}
+  on:close
+  width={'menu'}
+  canSave={canEditRoles && value.trim().length > 0}
+>
   {#if !canEditRoles}<div><Label label={card.string.OnlyOwnerCanEditRoles} /></div>{/if}
   <EditBox bind:value placeholder={core.string.Role} />
 </Card>

@@ -45,7 +45,7 @@ export type ApproverRole = 'admin' | 'supervisor'
  */
 function pickInDepartment (initiator: AccountUuid, dep: DepartmentRoles, role: ApproverRole): AccountUuid {
   const isAdmin = dep.administrators?.includes(initiator) === true
-  const pool = role === 'admin' ? dep.administrators ?? [] : dep.supervisors ?? []
+  const pool = role === 'admin' ? (dep.administrators ?? []) : (dep.supervisors ?? [])
   const other = role === 'admin' && isAdmin ? undefined : pool.find((it) => it !== initiator)
   return other ?? initiator
 }
@@ -81,8 +81,9 @@ export function pickResponsibleApprovers (
   types: readonly string[],
   role: ApproverRole = 'supervisor'
 ): AccountUuid[] | undefined {
-  const responsible = departments.filter((dep) => dep.archived !== true &&
-    dep.applicationTypes?.some((type) => types.includes(type)) === true)
+  const responsible = departments.filter(
+    (dep) => dep.archived !== true && dep.applicationTypes?.some((type) => types.includes(type)) === true
+  )
   if (responsible.length === 0) return undefined
   return [...new Set(responsible.map((dep) => pickInDepartment(initiator, dep, role)))]
 }
@@ -109,7 +110,8 @@ async function departmentApprovers (
 
   const card = await control.client.findOne(cardClass, { _id: execution.card as Ref<Doc> })
   const types = card === undefined ? [] : hierarchy.getAncestors(card._class).map((it) => it as string)
-  const accounts = pickResponsibleApprovers(initiator, roles, types, role) ?? pickDepartmentApprovers(initiator, roles, role)
+  const accounts =
+    pickResponsibleApprovers(initiator, roles, types, role) ?? pickDepartmentApprovers(initiator, roles, role)
   if (accounts.length === 0) return []
   const employees = await control.client.findAll(contact.mixin.Employee, { personUuid: { $in: accounts } })
   // Keep the department order.

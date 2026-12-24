@@ -1,8 +1,13 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import type { Prospect, ProspectFieldDef } from './index'
 import {
-  isBuiltinProspectField, isCustomProspectField, maxProspectFields, maxProspectFieldLabel,
-  maxProspectFieldOptions, maxProspectOptionLength, parseProspectDate
+  isBuiltinProspectField,
+  isCustomProspectField,
+  maxProspectFields,
+  maxProspectFieldLabel,
+  maxProspectFieldOptions,
+  maxProspectOptionLength,
+  parseProspectDate
 } from './template'
 
 export function normalizeEmail (value: string): string {
@@ -85,20 +90,35 @@ export interface TemplateRecognitionResult {
 }
 
 export function parseRecognitionFields (input: unknown): RecognitionFieldSpec[] {
-  if (!Array.isArray(input) || input.length < 1 || input.length > maxProspectFields) throw new Error('Invalid field count')
+  if (!Array.isArray(input) || input.length < 1 || input.length > maxProspectFields) {
+    throw new Error('Invalid field count')
+  }
   const keys = new Set<string>()
   return input.map((entry: unknown) => {
     if (entry === null || typeof entry !== 'object') throw new Error('Invalid field')
     const { key, label, type, options } = entry as Record<string, unknown>
-    if (typeof key !== 'string' || (!isBuiltinProspectField(key) && !isCustomProspectField(key)) || keys.has(key) ||
-      typeof label !== 'string' || label.trim() === '' || label.length > maxProspectFieldLabel ||
-      (type !== 'text' && type !== 'date' && type !== 'select') || (isBuiltinProspectField(key) && type !== 'text')) {
+    if (
+      typeof key !== 'string' ||
+      (!isBuiltinProspectField(key) && !isCustomProspectField(key)) ||
+      keys.has(key) ||
+      typeof label !== 'string' ||
+      label.trim() === '' ||
+      label.length > maxProspectFieldLabel ||
+      (type !== 'text' && type !== 'date' && type !== 'select') ||
+      (isBuiltinProspectField(key) && type !== 'text')
+    ) {
       throw new Error('Invalid field')
     }
     keys.add(key)
     if (type === 'select') {
-      if (!Array.isArray(options) || options.length < 1 || options.length > maxProspectFieldOptions ||
-        options.some((option) => typeof option !== 'string' || option.trim() === '' || option.length > maxProspectOptionLength)) {
+      if (
+        !Array.isArray(options) ||
+        options.length < 1 ||
+        options.length > maxProspectFieldOptions ||
+        options.some(
+          (option) => typeof option !== 'string' || option.trim() === '' || option.length > maxProspectOptionLength
+        )
+      ) {
         throw new Error('Invalid dropdown options')
       }
       return { key, label: label.trim(), type, options }
@@ -126,8 +146,12 @@ export function parseRecognition (
       continue
     }
     const value = raw.trim()
-    let valid = type === 'date' ? parseProspectDate(value) !== undefined
-      : type === 'select' ? options?.includes(value) === true : true
+    let valid =
+      type === 'date'
+        ? parseProspectDate(value) !== undefined
+        : type === 'select'
+          ? options?.includes(value) === true
+          : true
     if (key === 'email') valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
     if (key === 'phone' || key === 'mobile') {
       valid = /^[+\d\s().-]+$/.test(value) && normalizePhone(value).length >= 5 && normalizePhone(value).length <= 20

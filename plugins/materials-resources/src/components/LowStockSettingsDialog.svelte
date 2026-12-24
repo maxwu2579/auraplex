@@ -71,10 +71,9 @@
     </div>
     {#if error}<p class="error">{error}</p>{/if}
     <div class="actions">
-      <button on:click={() => dispatch('close')} disabled={busy}><Label label={materials.string.PageCancel} /></button><button
-        class="primary"
-        on:click={save}
-        disabled={busy || !loaded}><Label label={materials.string.PageSave} /></button
+      <button on:click={() => dispatch('close')} disabled={busy}><Label label={materials.string.PageCancel} /></button
+      ><button class="primary" on:click={save} disabled={busy || !loaded}
+        ><Label label={materials.string.PageSave} /></button
       >
     </div>
   </section>

@@ -150,7 +150,9 @@ export async function getPhoneStatus (
   phoneNumberId: unknown,
   request: typeof fetch
 ): Promise<{ status: 'valid' | 'invalid' | 'unknown', displayPhone?: string }> {
-  if (token === undefined || typeof phoneNumberId !== 'string' || !/^\d+$/.test(phoneNumberId)) { return { status: 'invalid' } }
+  if (token === undefined || typeof phoneNumberId !== 'string' || !/^\d+$/.test(phoneNumberId)) {
+    return { status: 'invalid' }
+  }
   try {
     const res = await request(graphBase(config) + '/' + phoneNumberId + '?fields=display_phone_number', {
       headers: { Authorization: 'Bearer ' + token },
@@ -215,7 +217,9 @@ type MetaStatus = Awaited<ReturnType<typeof getPhoneStatus>>
 // Auraplex: keep the original Graph operations behind the same lifecycle interface as WAHA.
 export class MetaProvider implements WhatsAppProvider<MetaConnection, MetaBind, MetaStatus, Integration> {
   constructor (
-    private readonly config: Config, private readonly store: ConnectionStore, private readonly request: typeof fetch = fetch
+    private readonly config: Config,
+    private readonly store: ConnectionStore,
+    private readonly request: typeof fetch = fetch
   ) {}
 
   async status (connection: MetaConnection): Promise<MetaStatus> {
@@ -224,7 +228,13 @@ export class MetaProvider implements WhatsAppProvider<MetaConnection, MetaBind, 
 
   async bind (input: MetaBind): Promise<Integration> {
     const { workspace, socialId, phoneNumberId, wabaId, token } = input
-    return await this.store.connect(workspace, socialId, { phoneNumberId, wabaId }, token, (await this.status(input)).displayPhone)
+    return await this.store.connect(
+      workspace,
+      socialId,
+      { phoneNumberId, wabaId },
+      token,
+      (await this.status(input)).displayPhone
+    )
   }
 
   async disconnect (connection: MetaConnection): Promise<void> {

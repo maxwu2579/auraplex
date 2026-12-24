@@ -34,7 +34,8 @@ const STANDARD_FONT_DATA_URL = './node_modules/pdfjs-dist/standard_fonts/'
  */
 export async function extractData (data: string | TypedArray): Promise<RekoniModel> {
   const doc = await getDocument({
-    data,
+    // pdfjs 4 refuses a node Buffer; copy, since pdfjs takes the memory over
+    data: typeof data === 'string' ? data : new Uint8Array(data),
     cMapUrl: CMAP_URL,
     cMapPacked: CMAP_PACKED,
     standardFontDataUrl: STANDARD_FONT_DATA_URL
@@ -130,13 +131,12 @@ async function processImages (page: PDFPageProxy, imageOps: number[], text: Reko
     const tt = operators.fnArray[i]
     if (imageOps.includes(tt)) {
       const obj = operators.argsArray[i][0] as string
-      let objData: any
-      if (obj.startsWith('g_')) {
-        objData = page.commonObjs.get(obj)
-      } else {
-        objData = page.objs.get(obj)
-      }
-      if (objData !== undefined) {
+      const objs = obj.startsWith('g_') ? page.commonObjs : page.objs
+      // pdfjs 4 may deliver the image after the operator list, null when it could not be read
+      const objData = await new Promise<any>((resolve) => {
+        objs.get(obj, resolve)
+      })
+      if (objData != null) {
         const width = objData.width
         const height = objData.height
 

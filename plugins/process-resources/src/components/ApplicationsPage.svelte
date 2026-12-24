@@ -17,10 +17,32 @@
   // Staff pick a form, fill it in and follow it; approvers see what waits for them.
   import card, { type Card, type CardSpace, type MasterTag } from '@hcengineering/card'
   import contact, { formatName, getCurrentEmployee, type Employee, type Person } from '@hcengineering/contact'
-  import { AccountRole, SortingOrder, applicationFormTypes, getCurrentAccount, type AccountUuid, type Class, type Doc, type Mixin, type Ref } from '@hcengineering/core'
+  import {
+    AccountRole,
+    SortingOrder,
+    applicationFormTypes,
+    getCurrentAccount,
+    type AccountUuid,
+    type Class,
+    type Doc,
+    type Mixin,
+    type Ref
+  } from '@hcengineering/core'
   import { AttributeBarEditor, createQuery, getClient } from '@hcengineering/presentation'
   import { type ApproveRequest, type Execution, type Process, type State } from '@hcengineering/process'
-  import { Button, DropdownLabelsIntl, Header, Icon, Label, Scroller, SelectPopup, eventToHTMLElement, languageStore, showPopup, type AnyComponent } from '@hcengineering/ui'
+  import {
+    Button,
+    DropdownLabelsIntl,
+    Header,
+    Icon,
+    Label,
+    Scroller,
+    SelectPopup,
+    eventToHTMLElement,
+    languageStore,
+    showPopup,
+    type AnyComponent
+  } from '@hcengineering/ui'
   import { PersonIdPresenter, openDoc } from '@hcengineering/view-resources'
   import { UserBox } from '@hcengineering/contact-resources'
   import { getEmbeddedLabel, type IntlString } from '@hcengineering/platform'
@@ -53,7 +75,6 @@
   $: forms = applicationFormTypes(h, processes).map((tag) => h.getClass(tag) as MasterTag)
   $: formIds = forms.map((it) => it._id)
 
-
   // Auraplex: read department responsibilities without a dependency on the department UI.
   interface ResponsibleDepartment extends Doc {
     name: string
@@ -71,14 +92,19 @@
       departments = docs.flatMap((doc) => h.asIf(doc, departmentAccess) ?? [])
     })
   }
-  $: responsibleTypes = new Set(departments.flatMap((department) =>
-    !department.archived && (department.administrators?.includes(me.uuid) === true || department.supervisors?.includes(me.uuid) === true)
-      ? department.applicationTypes ?? []
-      : []))
+  $: responsibleTypes = new Set(
+    departments.flatMap((department) =>
+      !department.archived &&
+      (department.administrators?.includes(me.uuid) === true || department.supervisors?.includes(me.uuid) === true)
+        ? (department.applicationTypes ?? [])
+        : []
+    )
+  )
   $: departmentForms = forms.filter((form) => responsibleTypes.has(form._id))
   $: if (departmentForms.length === 0 && tab === 'department') tab = 'mine'
-  $: departmentClasses = [...new Set(departmentForms.flatMap((form) =>
-    [form._id, ...h.getDescendants(form._id)]))] as Array<Ref<Class<Card>>>
+  $: departmentClasses = [
+    ...new Set(departmentForms.flatMap((form) => [form._id, ...h.getDescendants(form._id)]))
+  ] as Array<Ref<Class<Card>>>
 
   let departmentCards: Card[] = []
   const departmentCardQuery = createQuery()
@@ -86,8 +112,14 @@
     departmentCardQuery.unsubscribe()
     departmentCards = []
   } else {
-    departmentCardQuery.query(card.class.Card, { _class: { $in: departmentClasses } },
-      (docs) => { departmentCards = docs }, { sort: { createdOn: SortingOrder.Descending } })
+    departmentCardQuery.query(
+      card.class.Card,
+      { _class: { $in: departmentClasses } },
+      (docs) => {
+        departmentCards = docs
+      },
+      { sort: { createdOn: SortingOrder.Descending } }
+    )
   }
   let departmentExecutions: Execution[] = []
   const departmentExecutionQuery = createQuery()
@@ -95,8 +127,13 @@
     departmentExecutionQuery.unsubscribe()
     departmentExecutions = []
   } else {
-    departmentExecutionQuery.query(plugin.class.Execution, { card: { $in: departmentCards.map((doc) => doc._id) } },
-      (docs) => { departmentExecutions = docs })
+    departmentExecutionQuery.query(
+      plugin.class.Execution,
+      { card: { $in: departmentCards.map((doc) => doc._id) } },
+      (docs) => {
+        departmentExecutions = docs
+      }
+    )
   }
 
   type DepartmentStatus = 'all' | 'active' | 'done' | 'cancelled'
@@ -111,19 +148,23 @@
     cancelled: plugin.string.DepartmentApplicationsCancelled
   }
   const departmentStatusOptions = Object.entries(departmentStatuses).map(([id, label]) => ({ id, label }))
-  $: departmentExecutionByCard = new Map([...departmentExecutions]
-    .sort((a, b) => (a.createdOn ?? a.modifiedOn) - (b.createdOn ?? b.modifiedOn))
-    .map((execution) => [execution.card, execution]))
+  $: departmentExecutionByCard = new Map(
+    [...departmentExecutions]
+      .sort((a, b) => (a.createdOn ?? a.modifiedOn) - (b.createdOn ?? b.modifiedOn))
+      .map((execution) => [execution.card, execution])
+  )
   function departmentStatusOf (execution: Execution | undefined): Exclude<DepartmentStatus, 'all'> {
     if (execution?.status === 'done') return 'done'
     if (execution?.status === 'cancelled') return 'cancelled'
     return 'active'
   }
 
-  $: filteredDepartmentCards = departmentCards.map((doc) => ({
-    doc,
-    status: departmentStatusOf(departmentExecutionByCard.get(doc._id))
-  })).filter(({ status }) => departmentStatus === 'all' || departmentStatus === status)
+  $: filteredDepartmentCards = departmentCards
+    .map((doc) => ({
+      doc,
+      status: departmentStatusOf(departmentExecutionByCard.get(doc._id))
+    }))
+    .filter(({ status }) => departmentStatus === 'all' || departmentStatus === status)
 
   let spaces: CardSpace[] = []
   const spaceQuery = createQuery()
@@ -245,7 +286,9 @@
     const state = stateList.find((it) => it._id === exec.currentState)?.title ?? ''
     const rejected = reqs.find((it) => it.card === doc._id && it.execution === exec._id && it.approved === false)
     const note = rejected?.reason !== undefined && rejected.reason !== '' ? rejected.reason : undefined
-    if (exec.error != null && exec.error.length > 0) return { text: zh ? '出错，请联系管理员' : 'Error, ask an admin', tone: 'bad' }
+    if (exec.error != null && exec.error.length > 0) {
+      return { text: zh ? '出错，请联系管理员' : 'Error, ask an admin', tone: 'bad' }
+    }
     if (exec.status === 'cancelled') {
       const wasApproved = reqs.some((it) => it.execution === exec._id && it.approved === true)
       const why = (exec as any).cancelReason
@@ -327,10 +370,14 @@
 
   // Auraplex: form options live in a small menu on the card (admins), not as a checkbox on every card.
   function formMenu (event: MouseEvent, form: MasterTag, enabled: boolean): void {
-    const items = [{
-      id: 'hr',
-      text: enabled ? L('✓ 批准后记入人事日历（已开启）', '✓ Added to the HR calendar after approval') : L('批准后记入人事日历（请假用）', 'Add to the HR calendar after approval (leave)')
-    }]
+    const items = [
+      {
+        id: 'hr',
+        text: enabled
+          ? L('✓ 批准后记入人事日历（已开启）', '✓ Added to the HR calendar after approval')
+          : L('批准后记入人事日历（请假用）', 'Add to the HR calendar after approval (leave)')
+      }
+    ]
     showPopup(SelectPopup, { value: items }, eventToHTMLElement(event), (result: string | undefined) => {
       if (result === 'hr' && !enabled) void enableHrCalendar(form)
     })
@@ -425,13 +472,26 @@
         {#each forms as form (form._id)}
           {@const space = spaceFor(form._id, spaces)}
           <div class="form work-panel" class:off={space === undefined}>
-            <button class="form-main" disabled={space === undefined} on:click={() => { apply(form) }}>
+            <button
+              class="form-main"
+              disabled={space === undefined}
+              on:click={() => {
+                apply(form)
+              }}
+            >
               <span class="form-icon"><Icon icon={form.icon ?? card.icon.MasterTag} size="medium" /></span>
               <span class="form-name"><Label label={form.label} /></span>
             </button>
             {#if canBuildForms}
-              <button class="form-more" title={L('表单设置', 'Form settings')} aria-label={L('表单设置', 'Form settings')}
-                disabled={calendarSaving === form._id} on:click={(event) => { formMenu(event, form, hasHrCalendar(form, processes)) }}>⋯</button>
+              <button
+                class="form-more"
+                title={L('表单设置', 'Form settings')}
+                aria-label={L('表单设置', 'Form settings')}
+                disabled={calendarSaving === form._id}
+                on:click={(event) => {
+                  formMenu(event, form, hasHrCalendar(form, processes))
+                }}>⋯</button
+              >
             {/if}
             {#if hasHrCalendar(form, processes)}<div class="form-tag">{L('进人事日历', 'HR calendar')}</div>{/if}
             {#if canBuildForms}
@@ -442,7 +502,8 @@
             {#if space === undefined}
               <div class="form-off">
                 {#if isOwner && adminSpace(spaces) !== undefined}
-                  <button class="link" on:click={() => openForm(form)}>{L('一键开放给大家', 'Open to everyone')}</button>
+                  <button class="link" on:click={() => openForm(form)}>{L('一键开放给大家', 'Open to everyone')}</button
+                  >
                 {:else}
                   {L('还没开放，请联系管理员', 'Not open yet, ask an admin')}
                 {/if}
@@ -461,16 +522,26 @@
           {#if todoGroups.length > 0}<span class="badge">{todoGroups.length}</span>{/if}
         </button>
         {#if departmentForms.length > 0}
-          <Button label={plugin.string.DepartmentApplications} selected={tab === 'department'}
-            on:click={() => { tab = 'department' }} />
+          <Button
+            label={plugin.string.DepartmentApplications}
+            selected={tab === 'department'}
+            on:click={() => {
+              tab = 'department'
+            }}
+          />
         {/if}
       </div>
 
       {#if tab === 'department'}
         <div class="section-head">
-          <DropdownLabelsIntl label={plugin.string.DepartmentApplicationsStatus}
-            items={departmentStatusOptions} selected={departmentStatus}
-            on:selected={(event) => { selectDepartmentStatus(event.detail) }} />
+          <DropdownLabelsIntl
+            label={plugin.string.DepartmentApplicationsStatus}
+            items={departmentStatusOptions}
+            selected={departmentStatus}
+            on:selected={(event) => {
+              selectDepartmentStatus(event.detail)
+            }}
+          />
         </div>
         {#each departmentForms as form (form._id)}
           <div class="section-title work-section-title"><Label label={form.label} /></div>
@@ -478,7 +549,12 @@
             <div class="row">
               <span class="row-title">{doc.title}</span>
               <PersonIdPresenter value={doc.createdBy} />
-              <span class="status" class:done={status === 'done'} class:bad={status === 'cancelled'} class:wait={status === 'active'}>
+              <span
+                class="status"
+                class:done={status === 'done'}
+                class:bad={status === 'cancelled'}
+                class:wait={status === 'active'}
+              >
                 <Label label={departmentStatuses[status]} />
               </span>
               <span class="row-when">{when(doc)}</span>
@@ -504,10 +580,25 @@
             </button>
             <span class="row-actions">
               {#if can === 'open'}
-                <button class="small" on:click={() => { change(doc) }}>{L('修改', 'Change')}</button>
-                <button class="small" on:click={() => { stop(doc, false) }}>{L('撤回', 'Withdraw')}</button>
+                <button
+                  class="small"
+                  on:click={() => {
+                    change(doc)
+                  }}>{L('修改', 'Change')}</button
+                >
+                <button
+                  class="small"
+                  on:click={() => {
+                    stop(doc, false)
+                  }}>{L('撤回', 'Withdraw')}</button
+                >
               {:else if can === 'approved'}
-                <button class="small" on:click={() => { stop(doc, true) }}>{L('申请取消', 'Cancel')}</button>
+                <button
+                  class="small"
+                  on:click={() => {
+                    stop(doc, true)
+                  }}>{L('申请取消', 'Cancel')}</button
+                >
               {/if}
             </span>
           </div>
@@ -537,7 +628,9 @@
               <div class="todo-actions">
                 {#if isOwn(doc)}
                   <span class="own-hint">{L('这是你自己的申请：', 'This is your own application:')}</span>
-                  <button class="pass" on:click={() => passDirectly(reqs)}>{L('无需审批，直接通过', 'No approval needed')}</button>
+                  <button class="pass" on:click={() => passDirectly(reqs)}
+                    >{L('无需审批，直接通过', 'No approval needed')}</button
+                  >
                   <UserBox
                     _class={contact.mixin.Employee}
                     label={getEmbeddedLabel(L('换人审批', 'Hand to someone'))}
@@ -553,9 +646,17 @@
                   <Button
                     label={req.actionType === 'review' ? plugin.string.Review : plugin.string.Approve}
                     kind="positive"
-                    on:click={(ev) => { decide(ev, reqs, false) }}
+                    on:click={(ev) => {
+                      decide(ev, reqs, false)
+                    }}
                   />
-                  <Button label={plugin.string.Reject} kind="negative" on:click={(ev) => { decide(ev, reqs, true) }} />
+                  <Button
+                    label={plugin.string.Reject}
+                    kind="negative"
+                    on:click={(ev) => {
+                      decide(ev, reqs, true)
+                    }}
+                  />
                 {/if}
               </div>
             </div>
@@ -835,9 +936,20 @@
     }
   }
 
-  .form, .todo { border-radius: var(--theme-card-radius); }
-  .new-form { min-height: var(--theme-control-height); }
-  .tabs button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; }
-  .tabs button.selected { border-bottom-color: var(--theme-accent); color: var(--theme-accent); }
-
+  .form,
+  .todo {
+    border-radius: var(--theme-card-radius);
+  }
+  .new-form {
+    min-height: var(--theme-control-height);
+  }
+  .tabs button {
+    border: 0;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+  }
+  .tabs button.selected {
+    border-bottom-color: var(--theme-accent);
+    color: var(--theme-accent);
+  }
 </style>

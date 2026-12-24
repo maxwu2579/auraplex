@@ -117,7 +117,11 @@ export default plugin(whatsappId, {
   integrationType: { Whatsapp: '' as Ref<IntegrationType>, WeCom: '' as Ref<IntegrationType> },
   metadata: { WhatsappURL: '' as Metadata<string> },
   app: { Workspace: '' as Ref<Doc> },
-  ids: { Connections: '' as Ref<Doc>, NotificationGroup: '' as Ref<NotificationGroup>, NewMessageNotification: '' as Ref<NotificationType> },
+  ids: {
+    Connections: '' as Ref<Doc>,
+    NotificationGroup: '' as Ref<NotificationGroup>,
+    NewMessageNotification: '' as Ref<NotificationType>
+  },
   component: {
     WorkspaceAdministration: '' as AnyComponent,
     Workspace: '' as AnyComponent,

@@ -15,7 +15,8 @@ export function phoneKey (value: string | undefined): string {
 
 /** Lower case without spaces and punctuation; also drops common company endings. */
 export function textKey (value: string | undefined): string {
-  return (value ?? '').toLowerCase()
+  return (value ?? '')
+    .toLowerCase()
     .replace(/(co\.?,?\s*ltd\.?|pte\.?\s*ltd\.?|limited|inc\.?|corp\.?|有限公司|股份|公司)/g, '')
     .replace(/[\s\p{P}\p{S}]/gu, '')
 }
@@ -39,7 +40,9 @@ export function duplicateWhy (a: CardLike, b: CardLike): DuplicateWhy | undefine
   if (a.normalizedEmail !== '' && a.normalizedEmail === b.normalizedEmail) return 'email'
   const phones = new Set([phoneKey(a.mobile), phoneKey(a.phone)].filter(Boolean))
   if ([phoneKey(b.mobile), phoneKey(b.phone)].some((key) => key !== '' && phones.has(key))) return 'phone'
-  if (textKey(a.company) !== '' && textKey(a.company) === textKey(b.company) && similarNames(a.name, b.name)) return 'name'
+  if (textKey(a.company) !== '' && textKey(a.company) === textKey(b.company) && similarNames(a.name, b.name)) {
+    return 'name'
+  }
 }
 
 /** All pairs of possible duplicates; groups by email, phone and company first so 1000s of cards stay fast. */
@@ -80,7 +83,8 @@ export function duplicatePairs<T extends CardLike> (cards: readonly T[]): Array<
 /** Why a freshly recognized card should wait for a person (empty = save as confirmed-by-AI). */
 export function reviewReasons (
   draft: Pick<Prospect, 'name' | 'company' | 'mobile' | 'phone' | 'email'> & { normalizedEmail: string },
-  unsure: readonly string[], others: readonly CardLike[]
+  unsure: readonly string[],
+  others: readonly CardLike[]
 ): ReviewReason[] {
   const reasons = new Set<ReviewReason>(unsure.map((key) => 'field:' + key))
   const me = { ...draft, _id: '' as Ref<Prospect> }
@@ -100,4 +104,9 @@ export function mergedStatus (a: ProspectStatus, b: ProspectStatus): ProspectSta
   return order.find((status) => status === a || status === b) ?? a
 }
 
-export interface MergeRecord { name: string, company: string, by: AccountUuid, on: number }
+export interface MergeRecord {
+  name: string
+  company: string
+  by: AccountUuid
+  on: number
+}

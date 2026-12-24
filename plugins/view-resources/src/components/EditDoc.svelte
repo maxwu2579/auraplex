@@ -14,12 +14,8 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { departmentModuleLevel } from '@hcengineering/presentation'
-  import { Class, Doc, Hierarchy, Mixin, Ref } from '@hcengineering/core'
-  import notification from '@hcengineering/notification'
-  import { Panel } from '@hcengineering/panel'
-  import { getResource } from '@hcengineering/platform'
   import {
+    departmentModuleLevel,
     ActionContext,
     AttributesBar,
     ComponentExtensions,
@@ -29,6 +25,10 @@
     hasResource,
     reduceCalls
   } from '@hcengineering/presentation'
+  import { Class, Doc, Hierarchy, Mixin, Ref } from '@hcengineering/core'
+  import notification from '@hcengineering/notification'
+  import { Panel } from '@hcengineering/panel'
+  import { getResource } from '@hcengineering/platform'
   import { AnyComponent, Button, Component, IconMixin, IconMoreH } from '@hcengineering/ui'
   import view, { AttributeCategory } from '@hcengineering/view'
   import { createEventDispatcher, onDestroy } from 'svelte'
@@ -365,13 +365,19 @@
 
     {#if editorFooter}
       <div class="step-tb-6">
-        <Component is={editorFooter.footer} props={{ object, _class, ...editorFooter.props, readonly: effectiveReadonly }} />
+        <Component
+          is={editorFooter.footer}
+          props={{ object, _class, ...editorFooter.props, readonly: effectiveReadonly }}
+        />
       </div>
     {/if}
 
     <svelte:fragment slot="panel-footer">
       {#if panelFooter}
-        <Component is={panelFooter.footer} props={{ object, _class, ...panelFooter.props, readonly: effectiveReadonly }} />
+        <Component
+          is={panelFooter.footer}
+          props={{ object, _class, ...panelFooter.props, readonly: effectiveReadonly }}
+        />
       {/if}
     </svelte:fragment>
   </Panel>

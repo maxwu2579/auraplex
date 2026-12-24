@@ -21,7 +21,18 @@
 </WorkSurface>
 
 <style>
-  .popup { width: min(28rem, 90vw); box-sizing: border-box; max-height: 80vh; overflow: auto; padding: var(--theme-card-padding); }
-  h3 { margin: 0 0 .45rem; color: var(--theme-heading); }
-  .close { margin-top: .65rem; }
+  .popup {
+    width: min(28rem, 90vw);
+    box-sizing: border-box;
+    max-height: 80vh;
+    overflow: auto;
+    padding: var(--theme-card-padding);
+  }
+  h3 {
+    margin: 0 0 0.45rem;
+    color: var(--theme-heading);
+  }
+  .close {
+    margin-top: 0.65rem;
+  }
 </style>

@@ -39,9 +39,13 @@
   let replacedPanel: HTMLElement
 
   let board = false
-  try { board = localStorage.getItem('auraplex.planner.view') === 'board' } catch {}
+  try {
+    board = localStorage.getItem('auraplex.planner.view') === 'board'
+  } catch {}
   $: {
-    try { localStorage.setItem('auraplex.planner.view', board ? 'board' : 'calendar') } catch {}
+    try {
+      localStorage.setItem('auraplex.planner.view', board ? 'board' : 'calendar')
+    } catch {}
   }
 
   let currentDate: Date = new Date()
@@ -100,8 +104,18 @@
 >
   {#if !$deviceInfo.navigator.visible}
     <div class="flex gap-2 p-2">
-      <button aria-pressed={!board} on:click={() => { board = false }}><Label label={time.string.PlannerCalendar} /></button>
-      <button aria-pressed={board} on:click={() => { board = true }}><Label label={time.string.PlannerBoard} /></button>
+      <button
+        aria-pressed={!board}
+        on:click={() => {
+          board = false
+        }}><Label label={time.string.PlannerCalendar} /></button
+      >
+      <button
+        aria-pressed={board}
+        on:click={() => {
+          board = true
+        }}><Label label={time.string.PlannerBoard} /></button
+      >
     </div>
   {/if}
   {#if board}<PlannerBoard />{:else}<ToDos {mode} {tag} bind:currentDate />{/if}

@@ -7,7 +7,9 @@
 </script>
 
 {#if $lkSessionConnected && $isRecording}
-  <div class="recording-notice" role="status"><span aria-hidden="true"></span><Label label={love.string.RecordingInProgress} /></div>
+  <div class="recording-notice" role="status">
+    <span aria-hidden="true"></span><Label label={love.string.RecordingInProgress} />
+  </div>
 {/if}
 
 <style>
@@ -15,13 +17,18 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: .55rem;
+    gap: 0.55rem;
     width: 100%;
-    padding: .4rem .75rem;
+    padding: 0.4rem 0.75rem;
     background: var(--theme-surface);
     border-bottom: 1px solid var(--theme-danger);
     color: var(--theme-danger);
     font-weight: 600;
   }
-  span { width: .65rem; height: .65rem; border-radius: 50%; background: currentColor; }
+  span {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
 </style>

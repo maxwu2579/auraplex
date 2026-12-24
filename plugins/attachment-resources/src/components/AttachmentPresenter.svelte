@@ -182,60 +182,60 @@
         {/await}
       {:else}
         {@const src = getFileUrl(value.file, value.name)}
-          <a
-            class="no-line no-underline"
-            style:flex-shrink={0}
-            href={src}
-            download={value.name}
-            on:click={clickHandler}
-            on:mousedown={middleClickHandler}
-            on:dragstart={dragStart}
-          >
-            {#if showPreview && canShowImage}
-              <img
-                use:authenticatedImage={{ file: value.file, width: sizeToWidth('large') }}
-                data-id={value.file}
-                class="flex-center icon image"
-                class:svg={value.type === 'image/svg+xml'}
-                alt={value.name}
-              />
-            {:else}
-              <div class="flex-center icon">
-                {iconLabel(value.name)}
-              </div>
-            {/if}
-          </a>
-          <div class="flex-col info-container">
-            <div class="name">
-              <a href={src} download={value.name} on:click={clickHandler} on:mousedown={middleClickHandler}>
-                {trimFilename(value.name)}
-              </a>
+        <a
+          class="no-line no-underline"
+          style:flex-shrink={0}
+          href={src}
+          download={value.name}
+          on:click={clickHandler}
+          on:mousedown={middleClickHandler}
+          on:dragstart={dragStart}
+        >
+          {#if showPreview && canShowImage}
+            <img
+              use:authenticatedImage={{ file: value.file, width: sizeToWidth('large') }}
+              data-id={value.file}
+              class="flex-center icon image"
+              class:svg={value.type === 'image/svg+xml'}
+              alt={value.name}
+            />
+          {:else}
+            <div class="flex-center icon">
+              {iconLabel(value.name)}
             </div>
-            <div class="info-content flex-row-center">
-              {#if value.size != null && value.size !== 0}{filesize(value.size, { spacer: '' })}{/if}
-              <span class="actions inline-flex clear-mins ml-1 gap-1">
-                <span>•</span>
-                <a class="no-line colorInherit" href={src} download={value.name} bind:this={download}>
-                  <Label label={presentation.string.Download} />
-                </a>
-                {#if canRemove}
-                  <span>•</span>
-                  <!-- svelte-ignore a11y-click-events-have-key-events -->
-                  <!-- svelte-ignore a11y-no-static-element-interactions -->
-                  <span
-                    class="remove-link"
-                    on:click={(ev) => {
-                      ev.stopPropagation()
-                      ev.preventDefault()
-                      dispatch('remove', value)
-                    }}
-                  >
-                    <Label label={presentation.string.Delete} />
-                  </span>
-                {/if}
-              </span>
-            </div>
+          {/if}
+        </a>
+        <div class="flex-col info-container">
+          <div class="name">
+            <a href={src} download={value.name} on:click={clickHandler} on:mousedown={middleClickHandler}>
+              {trimFilename(value.name)}
+            </a>
           </div>
+          <div class="info-content flex-row-center">
+            {#if value.size != null && value.size !== 0}{filesize(value.size, { spacer: '' })}{/if}
+            <span class="actions inline-flex clear-mins ml-1 gap-1">
+              <span>•</span>
+              <a class="no-line colorInherit" href={src} download={value.name} bind:this={download}>
+                <Label label={presentation.string.Download} />
+              </a>
+              {#if canRemove}
+                <span>•</span>
+                <!-- svelte-ignore a11y-click-events-have-key-events -->
+                <!-- svelte-ignore a11y-no-static-element-interactions -->
+                <span
+                  class="remove-link"
+                  on:click={(ev) => {
+                    ev.stopPropagation()
+                    ev.preventDefault()
+                    dispatch('remove', value)
+                  }}
+                >
+                  <Label label={presentation.string.Delete} />
+                </span>
+              {/if}
+            </span>
+          </div>
+        </div>
       {/if}
     {/if}
   </div>

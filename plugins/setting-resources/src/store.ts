@@ -13,16 +13,15 @@
 // limitations under the License.
 //
 
-import { type ComponentType } from 'svelte'
 import { writable } from 'svelte/store'
-import type { AnyComponent } from '@hcengineering/ui'
+import type { AnyComponent, AnySvelteComponent } from '@hcengineering/ui'
 
 /**
  * @public
  */
 export interface SettingsStore {
   id?: any | undefined
-  component?: ComponentType | AnyComponent | undefined
+  component?: AnySvelteComponent | AnyComponent | undefined
   props?: object | undefined
 }
 

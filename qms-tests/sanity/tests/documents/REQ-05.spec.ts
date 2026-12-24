@@ -1,5 +1,5 @@
 import { test } from '@playwright/test'
-import { attachScreenshot, generateId, HomepageURI, PlatformSetting, PlatformURI } from '../utils'
+import { attachScreenshot, generateId, getSecondPage, HomepageURI, PlatformSetting, PlatformURI } from '../utils'
 import { allure } from 'allure-playwright'
 import { DocumentContentPage } from '../model/documents/document-content-page'
 import { faker } from '@faker-js/faker'
@@ -71,12 +71,15 @@ test.describe('ISO 13485, 4.2.4 Control of documents', () => {
     await attachScreenshot('TESTS-406_user_cant_see_workspace.png', page)
   })
 
-  test('TESTS-342. As a workspace owner, I can create roles and setup permissions', async ({ page }) => {
+  test('TESTS-342. As a workspace owner, I can create roles and setup permissions', async ({ browser }) => {
     await allure.description(
       'Requirement\nUser is the owner of the workspace and can create roles and setup permissions'
     )
     await allure.tms('TESTS-342', 'https://tracex.hc.engineering/workbench/platform/tracker/TESTS-342')
     await test.step('2. Check user role and if the update permission is disabled', async () => {
+      // Space types are open to workspace owners only: user2 is one
+      const page = await getSecondPage(browser)
+      await (await page.goto(`${PlatformURI}/${HomepageURI}`))?.finished()
       const settingsPage = new SettingsPage(page)
       await settingsPage.openProfileMenu()
       await settingsPage.clickSettings()

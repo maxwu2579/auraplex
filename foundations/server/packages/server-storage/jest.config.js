@@ -5,5 +5,6 @@ module.exports = {
   roots: ['./src'],
   collectCoverage: true,
   coverageReporters: ['text-summary', 'html', 'lcov'],
-  coverageDirectory: 'coverage'
+  coverageDirectory: 'coverage',
+  ...require('@hcengineering/platform-rig/profiles/node/jest-esm.js')
 }

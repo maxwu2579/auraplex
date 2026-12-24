@@ -157,27 +157,48 @@ export class OutgoingService {
           throw new SendError('NOT_CONNECTED', 'WhatsApp 已断开，请重新扫码。')
         }
         const settings = runtimeConfig(this.config, await this.store.serviceSettings(workspace))
-        wamid = await this.store.wahaRequest(integration, settings, this.request,
-          async (scoped) => {
-            const api = new WahaClient(scoped, this.request)
-            return await withinNewChatQuota(new WahaClient(settings, this.request), api, session, phone + '@c.us',
-              async () => await api.send(session, phone, message.content))
-          })
+        wamid = await this.store.wahaRequest(integration, settings, this.request, async (scoped) => {
+          const api = new WahaClient(scoped, this.request)
+          return await withinNewChatQuota(
+            new WahaClient(settings, this.request),
+            api,
+            session,
+            phone + '@c.us',
+            async () => await api.send(session, phone, message.content)
+          )
+        })
       } else {
         const meta = new MetaProvider(this.config, this.store, this.request)
-        wamid = await meta.send({
-          workspace, socialId: integration.socialId, phoneNumberId, token: await this.store.accessToken(integration)
-        }, phone, message.content, message.templateName === undefined ? undefined : {
-          name: message.templateName,
-          language: message.templateLanguage ?? '',
-          parameters: message.templateParameters ?? []
-        })
+        wamid = await meta.send(
+          {
+            workspace,
+            socialId: integration.socialId,
+            phoneNumberId,
+            token: await this.store.accessToken(integration)
+          },
+          phone,
+          message.content,
+          message.templateName === undefined
+            ? undefined
+            : {
+                name: message.templateName,
+                language: message.templateLanguage ?? '',
+                parameters: message.templateParameters ?? []
+              }
+        )
       }
     } catch (err) {
       failure =
-        err instanceof SendError ? err : err instanceof FeatureError && ['NewChatQuota', 'NewChatLocked'].includes(err.code)
-          ? new SendError(err.code, err.code === 'NewChatLocked' ? '主动联系已锁定 / New conversations are locked' : '主动联系额度已用完 / New conversation quota exhausted')
-          : new SendError('SERVICE_UNAVAILABLE', '发送服务暂时不可用，请稍后重新发送。')
+        err instanceof SendError
+          ? err
+          : err instanceof FeatureError && ['NewChatQuota', 'NewChatLocked'].includes(err.code)
+            ? new SendError(
+              err.code,
+              err.code === 'NewChatLocked'
+                ? '主动联系已锁定 / New conversations are locked'
+                : '主动联系额度已用完 / New conversation quota exhausted'
+            )
+            : new SendError('SERVICE_UNAVAILABLE', '发送服务暂时不可用，请稍后重新发送。')
     }
     // Keep a failed persistence write in 'sending'. Recovery marks it uncertain instead of sending again.
     const finish = client.apply('whatsapp-send-result')
@@ -189,7 +210,13 @@ export class OutgoingService {
         : { status: 'failed', errorCode: failure.code, errorMessage: failure.message }
     )
     if (failure === undefined && message.owner !== undefined) {
-      await recordWhatsappExchange(client, finish, message.owner, this.config.provider === 'waha' ? '•••• ' + message.phone.slice(-4) : message.phone, Date.now())
+      await recordWhatsappExchange(
+        client,
+        finish,
+        message.owner,
+        this.config.provider === 'waha' ? '•••• ' + message.phone.slice(-4) : message.phone,
+        Date.now()
+      )
     }
     if (!(await finish.commit()).result) throw new Error('Send result could not be saved')
   }

@@ -5,10 +5,18 @@ import type { AccountClient, IntegrationSecretKey } from '@hcengineering/account
 import type { IntegrationKind, PersonId, WorkspaceUuid } from '@hcengineering/core'
 
 export class ScheduledRecords {
-  constructor (private readonly workspace: WorkspaceUuid, private readonly account: AccountClient) {}
+  constructor (
+    private readonly workspace: WorkspaceUuid,
+    private readonly account: AccountClient
+  ) {}
 
   private key (key: string): IntegrationSecretKey {
-    return { workspaceUuid: this.workspace, kind: 'auraplex-service-settings' as IntegrationKind, socialId: '0' as PersonId, key }
+    return {
+      workspaceUuid: this.workspace,
+      kind: 'auraplex-service-settings' as IntegrationKind,
+      socialId: '0' as PersonId,
+      key
+    }
   }
 
   async getDigest (): Promise<DigestSettings> {
@@ -22,19 +30,21 @@ export class ScheduledRecords {
   async setDigest (settings: DigestSettings): Promise<void> {
     const key = this.key('task-mail:settings')
     const record = { ...key, secret: JSON.stringify(settings) }
-    if (await this.account.getIntegrationSecret(key) == null) {
+    if ((await this.account.getIntegrationSecret(key)) == null) {
       try {
         await this.account.addIntegrationSecret(record)
         return
       } catch (err) {
-        if (await this.account.getIntegrationSecret(key) == null) throw err
+        if ((await this.account.getIntegrationSecret(key)) == null) throw err
       }
     }
     await this.account.updateIntegrationSecret(record)
   }
 
   private claimKey (kind: string, date: string, parts: string[]): IntegrationSecretKey {
-    const hash = createHash('sha256').update(JSON.stringify([kind, date, ...parts])).digest('hex')
+    const hash = createHash('sha256')
+      .update(JSON.stringify([kind, date, ...parts]))
+      .digest('hex')
     return this.key('task-mail:claim:' + hash)
   }
 
@@ -48,12 +58,12 @@ export class ScheduledRecords {
   /** The account database's unique key arbitrates sends even across separate workers. */
   async claim (kind: string, date: string, ...parts: string[]): Promise<boolean> {
     const key = this.claimKey(kind, date, parts)
-    if (await this.account.getIntegrationSecret(key) != null) return false
+    if ((await this.account.getIntegrationSecret(key)) != null) return false
     try {
       await this.account.addIntegrationSecret({ ...key, secret: String(Date.now()) })
       return true
     } catch (err) {
-      if (await this.account.getIntegrationSecret(key) != null) return false
+      if ((await this.account.getIntegrationSecret(key)) != null) return false
       throw err
     }
   }

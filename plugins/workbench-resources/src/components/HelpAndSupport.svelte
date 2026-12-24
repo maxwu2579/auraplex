@@ -210,25 +210,25 @@
   {/if}
   <div class="footer">
     {#if privacyLink !== ''}
-    <a href={privacyLink} target="_blank">
-      <Button id="privacy-policy" kind={'ghost'} label={support.string.PrivacyPolicy} stopPropagation={false} />
-    </a>
+      <a href={privacyLink} target="_blank">
+        <Button id="privacy-policy" kind={'ghost'} label={support.string.PrivacyPolicy} stopPropagation={false} />
+      </a>
     {/if}
     {#if bugLink !== ''}
-    <a href={bugLink} target="_blank">
-      <Button id="report-a-bug" kind={'primary'} label={support.string.ReportBug} stopPropagation={false} />
-    </a>
+      <a href={bugLink} target="_blank">
+        <Button id="report-a-bug" kind={'primary'} label={support.string.ReportBug} stopPropagation={false} />
+      </a>
     {/if}
     {#if contactLink !== ''}
-    <a href={contactLink} target="_blank">
-      <Button
-        id="contact-us"
-        icon={support.icon.Support}
-        kind={'ghost'}
-        label={support.string.ContactUs}
-        stopPropagation={false}
-      />
-    </a>
+      <a href={contactLink} target="_blank">
+        <Button
+          id="contact-us"
+          icon={support.icon.Support}
+          kind={'ghost'}
+          label={support.string.ContactUs}
+          stopPropagation={false}
+        />
+      </a>
     {/if}
   </div>
 </div>

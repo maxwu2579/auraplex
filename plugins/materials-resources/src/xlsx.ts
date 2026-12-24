@@ -49,7 +49,7 @@ function column (n: number): string {
 function worksheet (sheet: Sheet): string {
   const contents = sheet.rows
     .map((row, i) => {
-      const style = i === 0 ? 1 : (styleIndex as Record<string, number>)[sheet.styles?.[i] ?? ''] ?? 0
+      const style = i === 0 ? 1 : ((styleIndex as Record<string, number>)[sheet.styles?.[i] ?? ''] ?? 0)
       const s = style === 0 ? '' : ` s="${style}"`
       return `<row r="${i + 1}">${row
         .map((value, j) => {

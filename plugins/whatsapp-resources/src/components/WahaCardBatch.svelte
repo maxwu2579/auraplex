@@ -6,7 +6,13 @@
   import { onDestroy } from 'svelte'
   import { request } from '../api'
   export let initialCard = ''
-  type Card = Doc & { name: string, whatsappExists?: boolean, whatsappCheckedOn?: number, phone: string, mobile: string }
+  type Card = Doc & {
+    name: string
+    whatsappExists?: boolean
+    whatsappCheckedOn?: number
+    phone: string
+    mobile: string
+  }
   const query = createQuery()
   let cards: Card[] = []
   let selected = new Set<string>()
@@ -15,11 +21,19 @@
   let failed = 0
   let busy = false
   let stopped = false
-  $: L = (zh: string, en: string): string => $languageStore === 'zh' ? zh : en
+  $: L = (zh: string, en: string): string => ($languageStore === 'zh' ? zh : en)
   $: if (initialCard) selected = new Set(initialCard.split(',').filter(Boolean).slice(0, 50))
-  $: query.query('prospects:class:Prospect' as Ref<Class<Card>>, search === '' ? {} : { $search: search },
-    (rows) => { cards = rows }, { limit: 100, sort: { name: SortingOrder.Ascending } })
-  onDestroy(() => { stopped = true })
+  $: query.query(
+    'prospects:class:Prospect' as Ref<Class<Card>>,
+    search === '' ? {} : { $search: search },
+    (rows) => {
+      cards = rows
+    },
+    { limit: 100, sort: { name: SortingOrder.Ascending } }
+  )
+  onDestroy(() => {
+    stopped = true
+  })
   function select (id: string, value: boolean): void {
     if (value && selected.size < 100) selected.add(id)
     else if (!value) selected.delete(id)
@@ -32,10 +46,17 @@
     try {
       for (const card of selected) {
         if (stopped) break
-        try { await request('workspace-feature', 'POST', { op: 'checkCard', card }); checked++ } catch { failed++ }
+        try {
+          await request('workspace-feature', 'POST', { op: 'checkCard', card })
+          checked++
+        } catch {
+          failed++
+        }
         await new Promise<void>((resolve) => setTimeout(resolve, 1050))
       }
-    } finally { busy = false }
+    } finally {
+      busy = false
+    }
   }
 </script>
 
@@ -48,13 +69,37 @@
   <p role="status">{L('成功', 'Checked')} {checked} · {L('失败', 'Failed')} {failed}</p>
   <ul>
     {#each cards as card (card._id)}
-      <li><label><input type="checkbox" disabled={busy || (!selected.has(card._id) && selected.size >= 100)} checked={selected.has(card._id)}
-        on:change={(event) => select(card._id, event.currentTarget.checked)} />
-        {card.name} · {card.mobile || card.phone || '—'} · {
-          card.whatsappExists === undefined ? L('未查询', 'Unchecked') : card.whatsappExists ? L('有', 'Yes') : L('没有', 'No')
-        }{#if card.whatsappCheckedOn} · {new Date(card.whatsappCheckedOn).toLocaleString()}{/if}
-      </label></li>
+      <li>
+        <label
+          ><input
+            type="checkbox"
+            disabled={busy || (!selected.has(card._id) && selected.size >= 100)}
+            checked={selected.has(card._id)}
+            on:change={(event) => {
+              select(card._id, event.currentTarget.checked)
+            }}
+          />
+          {card.name} · {card.mobile || card.phone || '—'} · {card.whatsappExists === undefined
+            ? L('未查询', 'Unchecked')
+            : card.whatsappExists
+              ? L('有', 'Yes')
+              : L('没有', 'No')}{#if card.whatsappCheckedOn}
+            · {new Date(card.whatsappCheckedOn).toLocaleString()}{/if}
+        </label>
+      </li>
     {:else}<li>{L('没有可查看的名片', 'No visible business cards')}</li>{/each}
   </ul>
 </section>
-<style>.batch { padding: var(--theme-card-padding); } ul { display: grid; gap: .5rem; } input { max-width: 100%; }</style>
+
+<style>
+  .batch {
+    padding: var(--theme-card-padding);
+  }
+  ul {
+    display: grid;
+    gap: 0.5rem;
+  }
+  input {
+    max-width: 100%;
+  }
+</style>

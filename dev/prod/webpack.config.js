@@ -310,7 +310,7 @@ module.exports = [
                 },
                 emitCss: true,
                 hotReload: !prod,
-                preprocess: [require('../../common/scripts/svelte-typescript')(require('typescript')), require('svelte-preprocess')({
+                preprocess: [require('@hcengineering/platform-rig/profiles/ui/svelte-typescript.js')(require('typescript')), require('svelte-preprocess')({
                   postcss: true,
                   sourceMap: true,
                   scss: {

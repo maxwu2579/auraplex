@@ -1,7 +1,14 @@
 // Copyright © 2026 Auraplex. Licensed under EPL-2.0.
 import { createHash } from 'crypto'
 import { type AccountUuid, type Ref, type TxOperations } from '@hcengineering/core'
-import prospects, { canSendMail, prospectMailStatus, prospectWriteScope, updateProspectMailStatus, type Prospect, type ProspectMail } from '@hcengineering/prospects'
+import prospects, {
+  canSendMail,
+  prospectMailStatus,
+  prospectWriteScope,
+  updateProspectMailStatus,
+  type Prospect,
+  type ProspectMail
+} from '@hcengineering/prospects'
 import type { Transporter } from 'nodemailer'
 import { MailUserError } from './errors'
 
@@ -19,7 +26,14 @@ export class Sender {
     private readonly address: string
   ) {}
 
-  async send (actor: AccountUuid, prospectId: string, requestId: string, subject: string, body: string, automatic?: { kind: 'intro' | 'campaign', campaign?: string, revision: number }): Promise<void> {
+  async send (
+    actor: AccountUuid,
+    prospectId: string,
+    requestId: string,
+    subject: string,
+    body: string,
+    automatic?: { kind: 'intro' | 'campaign', campaign?: string, revision: number }
+  ): Promise<void> {
     const id = stableMailId('out', requestId)
     const existing = await this.client.findOne(prospects.class.ProspectMail, { _id: id })
     if (existing !== undefined) {
@@ -38,7 +52,9 @@ export class Sender {
     if (automatic !== undefined) {
       ops.match(prospects.class.MailAutomation, { _id: prospects.ids.MailAutomation, modifiedOn: automatic.revision })
     }
-    if (automatic?.kind === 'intro') ops.notMatch(prospects.class.ProspectMail, { attachedTo: prospect._id, direction: 'outgoing' })
+    if (automatic?.kind === 'intro') {
+      ops.notMatch(prospects.class.ProspectMail, { attachedTo: prospect._id, direction: 'outgoing' })
+    }
     // An unresolved SMTP result may have been delivered. Never start another
     // attempt for this customer until that result has been investigated.
     ops.notMatch(prospects.class.ProspectMail, {

@@ -16,7 +16,6 @@
 -->
 
 <script lang="ts">
-  import type { ComponentType } from 'svelte'
   import { fade } from 'svelte/transition'
   import Button from './Button.svelte'
   import Icon from './Icon.svelte'
@@ -24,12 +23,13 @@
   import Close from './icons/Close.svelte'
   import Info from './icons/Info.svelte'
   import { NotificationSeverity } from './notifications/NotificationSeverity'
+  import type { AnySvelteComponent } from '../types'
 
   export let onClose: (() => void) | undefined = undefined
   export let severity: NotificationSeverity | undefined = undefined
   export let title: string
 
-  const getIcon = (): ComponentType | undefined => {
+  const getIcon = (): AnySvelteComponent | undefined => {
     switch (severity) {
       case NotificationSeverity.Success:
         return CheckCircle

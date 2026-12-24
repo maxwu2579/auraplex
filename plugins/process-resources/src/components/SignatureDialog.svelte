@@ -146,23 +146,23 @@
 >
   <div class="flex-col flex-gap-2">
     {#if requirePassword}
-    <StylishEdit
-      label={login.string.Email}
-      name={login.string.Email}
-      password={false}
-      bind:value={object.email}
-      on:input={validate}
-      on:blur={() => object.email.trim()}
-      disabled={disableEmailField}
-    />
-    <StylishEdit
-      label={login.string.Password}
-      name={login.string.Password}
-      password={true}
-      bind:value={object.password}
-      on:input={validate}
-      on:blur={() => object.email.trim()}
-    />
+      <StylishEdit
+        label={login.string.Email}
+        name={login.string.Email}
+        password={false}
+        bind:value={object.email}
+        on:input={validate}
+        on:blur={() => object.email.trim()}
+        disabled={disableEmailField}
+      />
+      <StylishEdit
+        label={login.string.Password}
+        name={login.string.Password}
+        password={true}
+        bind:value={object.password}
+        on:input={validate}
+        on:blur={() => object.email.trim()}
+      />
     {/if}
     {#if isRejection}
       <div class="mt-2">

@@ -15,11 +15,11 @@
 //
 
 import { getResource } from '@hcengineering/platform'
-import { type AnyComponent } from '@hcengineering/ui'
-import type { ComponentType, SvelteComponent } from 'svelte'
+import { type AnyComponent, type AnySvelteComponent } from '@hcengineering/ui'
+import type { SvelteComponent } from 'svelte'
 import { createClassComponent } from 'svelte/legacy'
 
-export type SvelteRendererComponent = typeof SvelteComponent | ComponentType | AnyComponent
+export type SvelteRendererComponent = typeof SvelteComponent | AnySvelteComponent | AnyComponent
 
 export interface SvelteRendererOptions {
   element: HTMLElement
@@ -46,7 +46,11 @@ export class SvelteRenderer {
       void getResource(component)
         .then((resource) => {
           if (resource == null || this.destroyed) return
-          this.component = createClassComponent({ ...options, component: resource as any, props: this.props }) as unknown as SvelteComponent
+          this.component = createClassComponent({
+            ...options,
+            component: resource as any,
+            props: this.props
+          }) as unknown as SvelteComponent
         })
         .catch((error) => {
           console.error(`Failed to load Svelte component ${component}`, error)

@@ -154,7 +154,9 @@
     // Password managers can set both DOM values without dispatching any input event.
     if (!fields.some((field) => field.id === 'current-password')) return
     const timer = window.setInterval(syncCredentials, 500)
-    return () => window.clearInterval(timer)
+    return () => {
+      window.clearInterval(timer)
+    }
   })
 
   function trim (field: string): void {

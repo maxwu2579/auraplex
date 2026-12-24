@@ -109,7 +109,8 @@
         <div class="error" role="alert">
           <strong><Label label={materials.string.PageCantIssue} /></strong>
           {#each plan.blocked as row}<p>
-              {row.code}：需要 {row.required ?? $t('未知')}，库存 {row.stock ?? $t('未知')}，缺 {row.shortage ?? $t('未知')}
+              {row.code}：需要 {row.required ?? $t('未知')}，库存 {row.stock ?? $t('未知')}，缺 {row.shortage ??
+                $t('未知')}
             </p>{/each}
         </div>
       {/if}
@@ -118,7 +119,13 @@
         <div class="table-wrap">
           <table>
             <thead
-              ><tr><th><Label label={materials.string.PageCode} /></th><th><Label label={materials.string.PageName} /></th><th><Label label={materials.string.PageShortLocation} /></th><th><Label label={materials.string.PageIssueQuantity} /></th><th><Label label={materials.string.PageCurrentStock} /></th><th><Label label={materials.string.PageStockAfter} /></th></tr
+              ><tr
+                ><th><Label label={materials.string.PageCode} /></th><th><Label label={materials.string.PageName} /></th
+                ><th><Label label={materials.string.PageShortLocation} /></th><th
+                  ><Label label={materials.string.PageIssueQuantity} /></th
+                ><th><Label label={materials.string.PageCurrentStock} /></th><th
+                  ><Label label={materials.string.PageStockAfter} /></th
+                ></tr
               ></thead
             ><tbody>
               {#each plan.items as item}<tr
@@ -143,7 +150,8 @@
       {#if error !== ''}<p class="error" role="alert">{error}</p>{/if}
     {/if}
     <div class="actions">
-      <button on:click={close} disabled={busy}><Label label={materials.string.PageClose} /></button>{#if !completed}<button
+      <button on:click={close} disabled={busy}><Label label={materials.string.PageClose} /></button
+      >{#if !completed}<button
           class="primary"
           on:click={submit}
           disabled={busy || locked || plan.blocked.length > 0 || plan.items.length === 0}

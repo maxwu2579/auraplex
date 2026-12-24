@@ -6,7 +6,11 @@ import type { Prospect, ProspectFieldDef } from './index'
 import { normalizeEmail } from './rules'
 import { reviewReasons } from './review'
 
-export interface ImportColumn { key: string, label: string, field?: ProspectFieldDef }
+export interface ImportColumn {
+  key: string
+  label: string
+  field?: ProspectFieldDef
+}
 /** Extra column for the card owner, matched by the person's email in the company. */
 export const ownerColumn = 'owner'
 
@@ -28,7 +32,11 @@ export interface ImportPlan {
   matched: string[]
 }
 
-const fold = (value: string): string => value.trim().toLowerCase().replace(/[\s:：*（）()]/g, '')
+const fold = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s:：*（）()]/g, '')
 const emailPattern = /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/
 
 /** Which template field each header cell belongs to (by display name or field key). */
@@ -67,7 +75,9 @@ function customValue (field: ProspectFieldDef, text: string): string | number | 
  * another card is added but put on the review list.
  */
 export function planImport (
-  sheet: ReadonlyArray<readonly string[]>, columns: readonly ImportColumn[], existing: readonly Prospect[]
+  sheet: ReadonlyArray<readonly string[]>,
+  columns: readonly ImportColumn[],
+  existing: readonly Prospect[]
 ): ImportPlan {
   const [header = [], ...rows] = sheet
   const keys = matchHeaders(header, columns)
@@ -119,8 +129,12 @@ export function planImport (
     }
     if (normalizedEmail !== '') seen.add(normalizedEmail)
     const draft = {
-      name: values.name ?? '', company: values.company ?? '', mobile: values.mobile ?? '',
-      phone: values.phone ?? '', email, normalizedEmail
+      name: values.name ?? '',
+      company: values.company ?? '',
+      mobile: values.mobile ?? '',
+      phone: values.phone ?? '',
+      email,
+      normalizedEmail
     }
     // Only real conflicts go to review; old records often have just a switchboard number.
     const review = reviewReasons(draft, [], others).filter((reason) => reason.startsWith('dup:'))

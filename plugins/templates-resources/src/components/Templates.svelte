@@ -37,14 +37,18 @@
   let templatesLoaded = false
   let categoriesLoaded = false
   $: searchTerm = search?.trim().toLocaleLowerCase() ?? ''
-  $: filteredTemplates = searchTerm === ''
-    ? templates
-    : templates.filter((template) =>
-      template.title.toLocaleLowerCase().includes(searchTerm) ||
-    markupToText(template.message).toLocaleLowerCase().includes(searchTerm))
-  $: visibleSpaces = searchTerm === ''
-    ? spaces
-    : spaces.filter((category) => filteredTemplates.some((template) => template.space === category._id))
+  $: filteredTemplates =
+    searchTerm === ''
+      ? templates
+      : templates.filter(
+        (template) =>
+          template.title.toLocaleLowerCase().includes(searchTerm) ||
+            markupToText(template.message).toLocaleLowerCase().includes(searchTerm)
+      )
+  $: visibleSpaces =
+    searchTerm === ''
+      ? spaces
+      : spaces.filter((category) => filteredTemplates.some((template) => template.space === category._id))
 
   let selected: Ref<MessageTemplate> | undefined
 
@@ -189,7 +193,9 @@
           kind="primary"
           disabled={!categoriesLoaded}
           icon={templatesPlugin.icon.Template}
-          label={spaces.length === 0 ? templatesPlugin.string.CreateTemplateCategory : templatesPlugin.string.CreateTemplate}
+          label={spaces.length === 0
+            ? templatesPlugin.string.CreateTemplateCategory
+            : templatesPlugin.string.CreateTemplate}
           justify={'left'}
           width={'100%'}
           on:click={spaces.length === 0 ? addCategory : addTemplate}
@@ -307,7 +313,9 @@
             <Button
               kind="primary"
               icon={IconAdd}
-              label={spaces.length === 0 ? templatesPlugin.string.CreateTemplateCategory : templatesPlugin.string.CreateTemplate}
+              label={spaces.length === 0
+                ? templatesPlugin.string.CreateTemplateCategory
+                : templatesPlugin.string.CreateTemplate}
               on:click={spaces.length === 0 ? addCategory : addTemplate}
             />
           {:else if templatesLoaded && categoriesLoaded && searchTerm !== '' && visibleSpaces.length === 0}

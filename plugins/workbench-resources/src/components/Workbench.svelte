@@ -168,7 +168,9 @@
 
   const account = getCurrentAccount()
   useAccountTheme(account.uuid)
-  onDestroy(() => useAccountTheme(undefined))
+  onDestroy(() => {
+    useAccountTheme(undefined)
+  })
 
   migrateViewOpttions()
 
@@ -183,7 +185,9 @@
     .findAllSync<Application>(workbench.class.Application, { hidden: false, _id: { $nin: excludedApps } })
     .filter((it) => isAllowedToRole(it.accessLevel, account))
 
-  const settingsClass = departmentModuleSettingsClass as Ref<Class<Doc & { enabled: boolean, companyDefaults?: CompanyModuleDefaults }>>
+  const settingsClass = departmentModuleSettingsClass as Ref<
+  Class<Doc & { enabled: boolean, companyDefaults?: CompanyModuleDefaults }>
+  >
   const grantClass = departmentModuleGrantClass as Ref<Class<Doc & DepartmentModuleException>>
   const departmentClass = 'hr:class:Department' as Ref<Class<Doc>>
   const departmentMixin = 'departments:mixin:DepartmentAccess' as Ref<Class<Doc>>
@@ -196,14 +200,22 @@
   let grantLoaded = false
   const moduleControl = account.role !== AccountRole.Owner && client.getHierarchy().hasClass(settingsClass)
   if (moduleControl) {
-    createQuery().query(settingsClass, { _id: departmentModuleSettingsId as Ref<Doc> }, (items) => {
-      moduleSettings = items[0]
-      settingsLoaded = true
-    })
-    createQuery().query(grantClass, { _id: ('departments:module-grant:' + account.uuid) as Ref<Doc> }, (items) => {
-      moduleGrant = items[0]
-      grantLoaded = true
-    })
+    createQuery().query(
+      settingsClass,
+      { _id: departmentModuleSettingsId as Ref<NonNullable<typeof moduleSettings>> },
+      (items) => {
+        moduleSettings = items[0]
+        settingsLoaded = true
+      }
+    )
+    createQuery().query(
+      grantClass,
+      { _id: ('departments:module-grant:' + account.uuid) as Ref<NonNullable<typeof moduleGrant>> },
+      (items) => {
+        moduleGrant = items[0]
+        grantLoaded = true
+      }
+    )
     createQuery().query(departmentClass, {}, (items) => {
       departmentDocs = items
       defaultsLoaded = true
@@ -214,21 +226,32 @@
     return docs.flatMap((doc) => {
       const department = (doc as unknown as Record<string, any>)[departmentMixin]
       if (department === undefined) return []
-      return [{
-        members: {
-          admin: department.administrators ?? [], supervisor: department.supervisors ?? [],
-          employee: department.employees ?? [], reader: department.readers ?? []
-        },
-        archived: department.archived === true,
-        modules: department.modules,
-        moduleAccess: department.moduleAccess
-      }]
+      return [
+        {
+          members: {
+            admin: department.administrators ?? [],
+            supervisor: department.supervisors ?? [],
+            employee: department.employees ?? [],
+            reader: department.readers ?? []
+          },
+          archived: department.archived === true,
+          modules: department.modules,
+          moduleAccess: department.moduleAccess
+        }
+      ]
     })
   }
 
-  $: moduleReady = !moduleControl || (settingsLoaded && (moduleSettings?.enabled !== true || (defaultsLoaded && grantLoaded)))
-  $: available = effectiveDepartmentModules(account.uuid, !moduleControl, moduleSettings?.enabled === true,
-    moduleDefaults(departmentDocs), moduleGrant, companyModuleDefault(moduleSettings?.companyDefaults, account.role))
+  $: moduleReady =
+    !moduleControl || (settingsLoaded && (moduleSettings?.enabled !== true || (defaultsLoaded && grantLoaded)))
+  $: available = effectiveDepartmentModules(
+    account.uuid,
+    !moduleControl,
+    moduleSettings?.enabled === true,
+    moduleDefaults(departmentDocs),
+    moduleGrant,
+    companyModuleDefault(moduleSettings?.companyDefaults, account.role)
+  )
   $: if (moduleReady) departmentModuleLevel.set(available)
   // A permission refresh must not restart navigation while the current application remains available.
   // Auraplex tracking widget, loaded by id so the workbench does not depend on the departments plugin.
@@ -611,10 +634,16 @@
         }
       }
       // Auraplex: the first tab fills the page on desktop and for Orders on a floating navigator.
-      const first = space === undefined && (app === 'orders' || !$deviceInfo.navigator.float)
-        ? navigatorModel?.specials?.find((it) => it.position !== 'bottom' && it.visibleIf === undefined &&
-            it.checkIsDisabled === undefined && (it.accessLevel === undefined || hasAccountRole(account, it.accessLevel)))
-        : undefined
+      const first =
+        space === undefined && (app === 'orders' || !$deviceInfo.navigator.float)
+          ? navigatorModel?.specials?.find(
+            (it) =>
+              it.position !== 'bottom' &&
+                it.visibleIf === undefined &&
+                it.checkIsDisabled === undefined &&
+                (it.accessLevel === undefined || hasAccountRole(account, it.accessLevel))
+          )
+          : undefined
       if (first !== undefined && fragment === undefined) {
         loc.path[3] = first.id
         loc.path.length = 4
@@ -918,7 +947,12 @@
   $: nothingSelected =
     currentApplication?.component === undefined && specialComponent === undefined && currentSpace === undefined
   $: if (phone && !nothingSelected) navAutoOpenedFor = undefined
-  $: if ($deviceInfo.navigator.float && navigatorModel !== undefined && nothingSelected && currentAppAlias !== navAutoOpenedFor) {
+  $: if (
+    $deviceInfo.navigator.float &&
+    navigatorModel !== undefined &&
+    nothingSelected &&
+    currentAppAlias !== navAutoOpenedFor
+  ) {
     navAutoOpenedFor = currentAppAlias
     setTimeout(() => {
       if (nothingSelected && $deviceInfo.navigator.float) $deviceInfo.navigator.visible = true
@@ -982,120 +1016,134 @@
         class:landscape={$deviceInfo.navigator.direction === 'vertical'}
       >
         <div class="phone-header" class:portraitBar={phone}>
-        <!-- svelte-ignore a11y-click-events-have-key-events -->
-        <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <div
-          class="logo-container clear-mins"
-          class:mini={appsMini}
-          on:click={() => {
-            showPopup(SelectWorkspaceMenu, {}, popupSpacePosition)
-          }}
-        >
-          <Logo mini={appsMini} workspace={windowWorkspaceName ?? $resolvedLocationStore.path[1]} />
-        </div>
-        <div class="topmenu-container clear-mins flex-no-shrink" class:mini={appsMini}>
-          {#if phone && currentAppAlias === 'chunter' && $location.path[3] && !$deviceInfo.navigator.visible}
-            <button class="chat-back" on:click={toggleNav}>‹ {$languageStore === 'zh' ? '返回' : 'Back'}</button>
-          {:else}
-          <AppItem
-            icon={TopMenu}
-            label={$deviceInfo.navigator.visible ? workbench.string.HideMenu : workbench.string.ShowMenu}
-            selected={!$deviceInfo.navigator.visible}
-            size={appsMini ? 'small' : 'medium'}
-            on:click={toggleNav}
-          />
-          {/if}
-          {#if $deviceInfo.navigator.direction === 'vertical' && !appsMini}
-            <!-- Auraplex: show or hide the names of the apps in the left bar. -->
-            <AppItem
-              icon={$appBarLabels ? IconChevronLeft : IconChevronRight}
-              label={$appBarLabels ? workbench.string.HideAppNames : workbench.string.ShowAppNames}
-              size="medium"
-              showLabel={$appBarLabels}
-              on:click={() => appBarLabels.update((value) => !value)}
-            />
-          {/if}
-        </div>
-        {#if phone}<strong class="phone-title">{#if currentApplication}<Label label={currentApplication.label} />{/if}</strong>{/if}
-        {#if !isExcludedApp(activeInboxId)}
-          {#if !isCommunicationEnabled}
-            <NavLink
-              app={notificationId}
-              shrink={0}
-              disabled={!$deviceInfo.navigator.visible &&
-                $deviceInfo.navigator.float &&
-                currentAppAlias === notificationId}
-            >
+          <!-- svelte-ignore a11y-click-events-have-key-events -->
+          <!-- svelte-ignore a11y-no-static-element-interactions -->
+          <div
+            class="logo-container clear-mins"
+            class:mini={appsMini}
+            on:click={() => {
+              showPopup(SelectWorkspaceMenu, {}, popupSpacePosition)
+            }}
+          >
+            <Logo mini={appsMini} workspace={windowWorkspaceName ?? $resolvedLocationStore.path[1]} />
+          </div>
+          <div class="topmenu-container clear-mins flex-no-shrink" class:mini={appsMini}>
+            {#if phone && currentAppAlias === 'chunter' && $location.path[3] && !$deviceInfo.navigator.visible}
+              <button class="chat-back" on:click={toggleNav}>‹ {$languageStore === 'zh' ? '返回' : 'Back'}</button>
+            {:else}
               <AppItem
-                icon={notification.icon.Notifications}
-                label={notification.string.Inbox}
-                {...inboxProps}
-                on:click={inboxProps.onClick}
+                icon={TopMenu}
+                label={$deviceInfo.navigator.visible ? workbench.string.HideMenu : workbench.string.ShowMenu}
+                selected={!$deviceInfo.navigator.visible}
+                size={appsMini ? 'small' : 'medium'}
+                on:click={toggleNav}
               />
-            </NavLink>
-          {:else}
-            <NavLink
-              app={inboxId}
-              shrink={0}
-              disabled={!$deviceInfo.navigator.visible && $deviceInfo.navigator.float && currentAppAlias === inboxId}
-            >
+            {/if}
+            {#if $deviceInfo.navigator.direction === 'vertical' && !appsMini}
+              <!-- Auraplex: show or hide the names of the apps in the left bar. -->
               <AppItem
-                icon={inbox.icon.Inbox}
-                label={inbox.string.Inbox}
-                {...inboxProps}
-                on:click={inboxProps.onClick}
+                icon={$appBarLabels ? IconChevronLeft : IconChevronRight}
+                label={$appBarLabels ? workbench.string.HideAppNames : workbench.string.ShowAppNames}
+                size="medium"
+                showLabel={$appBarLabels}
+                on:click={() => {
+                  appBarLabels.update((value) => !value)
+                }}
               />
-            </NavLink>
+            {/if}
+          </div>
+          {#if phone}<strong class="phone-title"
+              >{#if currentApplication}<Label label={currentApplication.label} />{/if}</strong
+            >{/if}
+          {#if !isExcludedApp(activeInboxId)}
+            {#if !isCommunicationEnabled}
+              <NavLink
+                app={notificationId}
+                shrink={0}
+                disabled={!$deviceInfo.navigator.visible &&
+                  $deviceInfo.navigator.float &&
+                  currentAppAlias === notificationId}
+              >
+                <AppItem
+                  icon={notification.icon.Notifications}
+                  label={notification.string.Inbox}
+                  {...inboxProps}
+                  on:click={inboxProps.onClick}
+                />
+              </NavLink>
+            {:else}
+              <NavLink
+                app={inboxId}
+                shrink={0}
+                disabled={!$deviceInfo.navigator.visible && $deviceInfo.navigator.float && currentAppAlias === inboxId}
+              >
+                <AppItem
+                  icon={inbox.icon.Inbox}
+                  label={inbox.string.Inbox}
+                  {...inboxProps}
+                  on:click={inboxProps.onClick}
+                />
+              </NavLink>
+            {/if}
           {/if}
-        {/if}
-      </div>
-      <Applications bind:open={modulesOpen}
+        </div>
+        <Applications
+          bind:open={modulesOpen}
           {apps}
           active={currentApplication?._id}
           direction={$deviceInfo.navigator.direction}
           {customAppProps}
           on:toggleNav={toggleNav}
         >
-        {#if moduleReady && available('tracking') !== 'none'}
-          <Component is={todayActivity} props={{ compact: true, app: $location.path[2], panelDoc }} />
-        {/if}
-        {#if phone && $sidebarStore.variant === SidebarVariant.MINI}<WidgetsBar />{/if}
-        <AppItem icon={IconSettings} label={setting.string.Customize} on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)} />
-        {#if contactLink !== ''}<a href={contactLink} target="_blank" rel="noopener noreferrer"><AppItem icon={support.icon.Support} label={support.string.ContactUs} /></a>{/if}
-        {#if account.role === AccountRole.Owner}<Component is={joinBadge} />{/if}
-        <button class="mobile-account" on:click={() => showPopup(AccountPopup, {}, popupPosition)}>
-          <Component is={contact.component.Avatar} props={{ person: $myEmployeeStore, name: $myEmployeeStore?.name, size: 'small', showStatus: true }} />
-          <Label label={setting.string.Settings} />
-        </button>
-      </Applications>
+          {#if moduleReady && available('tracking') !== 'none'}
+            <Component is={todayActivity} props={{ compact: true, app: $location.path[2], panelDoc }} />
+          {/if}
+          {#if phone && $sidebarStore.variant === SidebarVariant.MINI}<WidgetsBar />{/if}
+          <AppItem
+            icon={IconSettings}
+            label={setting.string.Customize}
+            on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)}
+          />
+          {#if contactLink !== ''}<a href={contactLink} target="_blank" rel="noopener noreferrer"
+              ><AppItem icon={support.icon.Support} label={support.string.ContactUs} /></a
+            >{/if}
+          {#if account.role === AccountRole.Owner}<Component is={joinBadge} />{/if}
+          <button class="mobile-account" on:click={() => showPopup(AccountPopup, {}, popupPosition)}>
+            <Component
+              is={contact.component.Avatar}
+              props={{ person: $myEmployeeStore, name: $myEmployeeStore?.name, size: 'small', showStatus: true }}
+            />
+            <Label label={setting.string.Settings} />
+          </button>
+        </Applications>
       </div>
       {#if !phone}
-      <div
-        class="info-box {$deviceInfo.navigator.direction}"
-        class:vertical-mobile={$deviceInfo.navigator.direction === 'vertical'}
-        class:mini={appsMini}
-      >
-        {#if account.role === AccountRole.Owner}<Component is={joinBadge} />{/if}
-        <AppItem
-          icon={IconSettings}
-          label={setting.string.Customize}
-          dataId="workbench-app-customize"
-          size={appsMini ? 'small' : 'large'}
-          on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)}
-        />
-        {#if contactLink !== ''}
-        <a href={contactLink} target="_blank" rel="noopener noreferrer">
+        <div
+          class="info-box {$deviceInfo.navigator.direction}"
+          class:vertical-mobile={$deviceInfo.navigator.direction === 'vertical'}
+          class:mini={appsMini}
+        >
+          {#if account.role === AccountRole.Owner}<Component is={joinBadge} />{/if}
           <AppItem
-            icon={support.icon.Support}
-            label={support.string.ContactUs}
+            icon={IconSettings}
+            label={setting.string.Customize}
+            dataId="workbench-app-customize"
             size={appsMini ? 'small' : 'large'}
-            notify={supportStatus?.hasUnreadMessages}
-            selected={supportStatus?.visible}
-            loading={supportWidgetLoading}
+            on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)}
           />
-        </a>
-        {/if}
-        <!-- {#await supportClient then client}
+          {#if contactLink !== ''}
+            <a href={contactLink} target="_blank" rel="noopener noreferrer">
+              <AppItem
+                icon={support.icon.Support}
+                label={support.string.ContactUs}
+                size={appsMini ? 'small' : 'large'}
+                notify={supportStatus?.hasUnreadMessages}
+                selected={supportStatus?.visible}
+                loading={supportWidgetLoading}
+              />
+            </a>
+          {/if}
+          <!-- {#await supportClient then client}
           {#if client}
             <AppItem
               icon={support.icon.Support}
@@ -1110,25 +1158,25 @@
             />
           {/if}
         {/await} -->
-        <div
-          class="flex-center"
-          class:mt-3={$deviceInfo.navigator.direction === 'vertical'}
-          class:ml-2={$deviceInfo.navigator.direction === 'horizontal'}
-        >
-          <!-- svelte-ignore a11y-click-events-have-key-events -->
-          <!-- svelte-ignore a11y-no-static-element-interactions -->
           <div
-            id="profile-button"
-            class="cursor-pointer"
-            on:click|stopPropagation={() => showPopup(AccountPopup, {}, popupPosition)}
+            class="flex-center"
+            class:mt-3={$deviceInfo.navigator.direction === 'vertical'}
+            class:ml-2={$deviceInfo.navigator.direction === 'horizontal'}
           >
-            <Component
-              is={contact.component.Avatar}
-              props={{ person: $myEmployeeStore, name: $myEmployeeStore?.name, size: 'small', showStatus: true }}
-            />
+            <!-- svelte-ignore a11y-click-events-have-key-events -->
+            <!-- svelte-ignore a11y-no-static-element-interactions -->
+            <div
+              id="profile-button"
+              class="cursor-pointer"
+              on:click|stopPropagation={() => showPopup(AccountPopup, {}, popupPosition)}
+            >
+              <Component
+                is={contact.component.Avatar}
+                props={{ person: $myEmployeeStore, name: $myEmployeeStore?.name, size: 'small', showStatus: true }}
+              />
+            </div>
           </div>
         </div>
-      </div>
       {/if}
     </div>
     <ActionContext
@@ -1258,7 +1306,13 @@
               props={{ ...currentView.componentProps, currentSpace, currentView, workbenchWidth }}
             />
           {:else if blockedModule}
-            <div class="flex-center h-full"><h2>{$languageStore === 'zh' ? '没有权限使用这个模块，请联系部门管理员' : 'You do not have access to this module. Please ask your department admin.'}</h2></div>
+            <div class="flex-center h-full">
+              <h2>
+                {$languageStore === 'zh'
+                  ? '没有权限使用这个模块，请联系部门管理员'
+                  : 'You do not have access to this module. Please ask your department admin.'}
+              </h2>
+            </div>
           {:else if $accessDeniedStore}
             <div class="flex-center h-full">
               <h2><Label label={workbench.string.AccessDenied} /></h2>
@@ -1476,32 +1530,91 @@
       display: none;
     }
   }
-  .mobile-account { display: flex; gap: var(--theme-work-gap); align-items: center; color: var(--theme-text); }
-  .phone-header { display: contents; }
+  .mobile-account {
+    display: flex;
+    gap: var(--theme-work-gap);
+    align-items: center;
+    color: var(--theme-text);
+  }
+  .phone-header {
+    display: contents;
+  }
   .phone-header.portraitBar {
-    display: flex; align-items: center; position: fixed; z-index: 472; inset: 0 calc(2 * var(--theme-control-height) + var(--theme-work-gap-lg)) auto 0;
-    height: var(--status-bar-height); margin: 0;
-    box-sizing: border-box; padding-top: var(--phone-safe-top);
-    .logo-container, .topmenu-container, :global(button.app), .chat-back {
-      min-width: var(--theme-control-height); min-height: var(--theme-control-height); margin: 0;
+    display: flex;
+    align-items: center;
+    position: fixed;
+    z-index: 472;
+    inset: 0 calc(2 * var(--theme-control-height) + var(--theme-work-gap-lg)) auto 0;
+    height: var(--status-bar-height);
+    margin: 0;
+    box-sizing: border-box;
+    padding-top: var(--phone-safe-top);
+    .logo-container,
+    .topmenu-container,
+    :global(button.app),
+    .chat-back {
+      min-width: var(--theme-control-height);
+      min-height: var(--theme-control-height);
+      margin: 0;
     }
-    .phone-title { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; text-align: center; font-size: var(--theme-body-size); color: var(--theme-heading); }
-    .chat-back { color: var(--theme-accent); white-space: nowrap; }
+    .phone-title {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      line-height: 1.15;
+      text-align: center;
+      font-size: var(--theme-body-size);
+      color: var(--theme-heading);
+    }
+    .chat-back {
+      color: var(--theme-accent);
+      white-space: nowrap;
+    }
   }
   .hamburger-container.portrait {
-    width: 100%; margin: 0; position: static; z-index: auto;
-    .phone-header .logo-container, .phone-header .topmenu-container {
-      position: static; margin: 0; display: flex; align-items: center; justify-content: center;
+    width: 100%;
+    margin: 0;
+    position: static;
+    z-index: auto;
+    .phone-header .logo-container,
+    .phone-header .topmenu-container {
+      position: static;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
   }
-  .apps-horizontal .antiPanel-application.horizontal { padding-bottom: var(--phone-safe-bottom); }
-  .apps-horizontal .cover.shown { top: var(--status-bar-height); bottom: var(--phone-bottom-bar-height); height: auto; }
+  .apps-horizontal .antiPanel-application.horizontal {
+    padding-bottom: var(--phone-safe-bottom);
+  }
+  .apps-horizontal .cover.shown {
+    top: var(--status-bar-height);
+    bottom: var(--phone-bottom-bar-height);
+    height: auto;
+  }
   .apps-horizontal :global(.sheet.bottom) {
     bottom: var(--phone-bottom-bar-height);
     max-height: calc(100dvh - var(--phone-bottom-bar-height) - var(--status-bar-height));
   }
-  .hamburger-container.portrait :global(.sheet .today-ball) { position: static; width: auto; border-radius: var(--theme-card-radius); padding-inline: var(--theme-work-gap); }
-  .hamburger-container.portrait :global(#sidebar.mini) { width: 100% !important; max-width: none !important; height: auto; }
-  .hamburger-container.portrait :global(#sidebar .root:has(> .block)) { width: 100%; max-width: none; }
-  .hamburger-container.portrait :global(#sidebar .block) { flex-direction: row; flex-wrap: wrap; gap: var(--theme-work-gap); }
+  .hamburger-container.portrait :global(.sheet .today-ball) {
+    position: static;
+    width: auto;
+    border-radius: var(--theme-card-radius);
+    padding-inline: var(--theme-work-gap);
+  }
+  .hamburger-container.portrait :global(#sidebar.mini) {
+    width: 100% !important;
+    max-width: none !important;
+    height: auto;
+  }
+  .hamburger-container.portrait :global(#sidebar .root:has(> .block)) {
+    width: 100%;
+    max-width: none;
+  }
+  .hamburger-container.portrait :global(#sidebar .block) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--theme-work-gap);
+  }
 </style>

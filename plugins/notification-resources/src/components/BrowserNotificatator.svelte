@@ -16,7 +16,13 @@
   import { AccountRole, Class, Doc, getCurrentAccount, Ref } from '@hcengineering/core'
   import notification, { BrowserNotification, type CommonInboxNotification } from '@hcengineering/notification'
   import { createQuery, getClient } from '@hcengineering/presentation'
-  import { addNotification, getCurrentResolvedLocation, languageStore, Location, NotificationSeverity } from '@hcengineering/ui'
+  import {
+    addNotification,
+    getCurrentResolvedLocation,
+    languageStore,
+    Location,
+    NotificationSeverity
+  } from '@hcengineering/ui'
   import view from '@hcengineering/view'
   import { parseLinkId } from '@hcengineering/view-resources'
   import { Analytics } from '@hcengineering/analytics'
@@ -99,8 +105,12 @@
 
   /** The server writes the title in English; the inbox message has the same title for every language. */
   async function localTitle (value: BrowserNotification): Promise<string> {
-    const message = await client.findOne(notification.class.CommonInboxNotification, { _id: value.tag as Ref<CommonInboxNotification> })
-    if (message?.header === undefined || !/^(departments|materials):/.test(message.header)) return await localize(value.title)
+    const message = await client.findOne(notification.class.CommonInboxNotification, {
+      _id: value.tag as Ref<CommonInboxNotification>
+    })
+    if (message?.header === undefined || !/^(departments|materials):/.test(message.header)) {
+      return await localize(value.title)
+    }
     return await translate(message.header, { ...message.intlParams, ...message.props }, get(languageStore))
   }
 
@@ -148,9 +158,16 @@
   if (canAskPopups() && account.role !== AccountRole.ReadOnlyGuest && localStorage.getItem(askedKey) === null) {
     localStorage.setItem(askedKey, '1')
     const zh = get(languageStore) === 'zh'
-    addNotification(zh ? '要不要打开电脑提醒？' : 'Show pop-ups on this computer?',
-      zh ? '有新消息、新任务时，电脑右下角会弹出来。这个网页要开着，可以放在后台。' : 'New messages and tasks pop up on your screen while this page is open, even in the background.',
-      PopupPermission, undefined, NotificationSeverity.Info, 'popup-permission')
+    addNotification(
+      zh ? '要不要打开电脑提醒？' : 'Show pop-ups on this computer?',
+      zh
+        ? '有新消息、新任务时，电脑右下角会弹出来。这个网页要开着，可以放在后台。'
+        : 'New messages and tasks pop up on your screen while this page is open, even in the background.',
+      PopupPermission,
+      undefined,
+      NotificationSeverity.Info,
+      'popup-permission'
+    )
   }
 
   $: void check($pushAllowed)

@@ -2,12 +2,23 @@
 import type { WahaClient } from './waha'
 
 export class FeatureError extends Error {
-  constructor (readonly status: number, readonly code: string) { super(code) }
+  constructor (
+    readonly status: number,
+    readonly code: string
+  ) {
+    super(code)
+  }
 }
 
-export const invalid = (): never => { throw new FeatureError(400, 'InvalidParameters') }
-export const denied = (): never => { throw new FeatureError(403, 'Forbidden') }
-export const unsupported = (): never => { throw new FeatureError(422, 'Unsupported') }
+export const invalid = (): never => {
+  throw new FeatureError(400, 'InvalidParameters')
+}
+export const denied = (): never => {
+  throw new FeatureError(403, 'Forbidden')
+}
+export const unsupported = (): never => {
+  throw new FeatureError(422, 'Unsupported')
+}
 
 export function field (value: unknown, max = 160): string {
   if (typeof value !== 'string' || value.trim() === '' || value.length > max) return invalid()
@@ -29,10 +40,15 @@ const engineMatrix: Record<string, readonly string[]> = {
   serviceStatus: ['WEBJS', 'NOWEB', 'WPP', 'GOWS'],
   joinInvite: ['WEBJS', 'NOWEB', 'WPP', 'GOWS'],
   block: ['WEBJS', 'WPP'],
-  quota: ['WEBJS', 'WPP', 'NOWEB', 'GOWS'], timelock: ['WEBJS', 'NOWEB', 'GOWS'],
-  forward: ['WEBJS', 'WPP', 'NOWEB'], star: ['WEBJS', 'WPP', 'NOWEB'],
-  event: ['GOWS'], archive: ['WEBJS', 'WPP', 'NOWEB'], pin: ['WEBJS', 'NOWEB'],
-  about: ['WEBJS', 'WPP'], saveContact: ['WEBJS', 'NOWEB', 'GOWS']
+  quota: ['WEBJS', 'WPP', 'NOWEB', 'GOWS'],
+  timelock: ['WEBJS', 'NOWEB', 'GOWS'],
+  forward: ['WEBJS', 'WPP', 'NOWEB'],
+  star: ['WEBJS', 'WPP', 'NOWEB'],
+  event: ['GOWS'],
+  archive: ['WEBJS', 'WPP', 'NOWEB'],
+  pin: ['WEBJS', 'NOWEB'],
+  about: ['WEBJS', 'WPP'],
+  saveContact: ['WEBJS', 'NOWEB', 'GOWS']
 }
 const engines = ['WEBJS', 'WPP', 'NOWEB', 'GOWS', 'MOCK']
 const engineCache = new Map<string, { value: string, expires: number }>()

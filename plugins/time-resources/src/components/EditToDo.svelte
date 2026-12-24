@@ -20,7 +20,17 @@
   import tags from '@hcengineering/tags'
   import task from '@hcengineering/task'
   import { StyledTextBox } from '@hcengineering/text-editor-resources'
-  import { ModernEditbox, CheckBox, Component, IconClose, Label, Modal, Spinner, ButtonIcon, WorkPrioritySelect } from '@hcengineering/ui'
+  import {
+    ModernEditbox,
+    CheckBox,
+    Component,
+    IconClose,
+    Label,
+    Modal,
+    Spinner,
+    ButtonIcon,
+    WorkPrioritySelect
+  } from '@hcengineering/ui'
   import { type ToDo, type ToDoPriority, plannerPriority, plannerPriorityValue } from '@hcengineering/time'
   import { createEventDispatcher } from 'svelte'
   import time from '../plugin'
@@ -111,9 +121,12 @@
   </svelte:fragment>
   <svelte:fragment slot="title">
     {#if object}
-      <WorkPrioritySelect value={plannerPriority(object.priority)} on:change={(event) => {
-        if (event.detail) void priorityChange(plannerPriorityValue[event.detail])
-      }} />
+      <WorkPrioritySelect
+        value={plannerPriority(object.priority)}
+        on:change={(event) => {
+          if (event.detail) void priorityChange(plannerPriorityValue[event.detail])
+        }}
+      />
       <Component
         is={tags.component.DocTagsEditor}
         props={{ object, targetClass: time.class.ToDo, type: 'type-button-only' }}

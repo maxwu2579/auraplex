@@ -22,7 +22,9 @@
     file = undefined
   }
   function release (): void {
-    stream?.getTracks().forEach((track) => track.stop())
+    stream?.getTracks().forEach((track) => {
+      track.stop()
+    })
     stream = undefined
     if (timer !== undefined) clearTimeout(timer)
   }
@@ -33,10 +35,15 @@
     error = false
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      if (gone) { release(); return }
+      if (gone) {
+        release()
+        return
+      }
       recorder = new MediaRecorder(stream)
       const chunks: BlobPart[] = []
-      recorder.ondataavailable = ({ data }) => { if (data.size > 0) chunks.push(data) }
+      recorder.ondataavailable = ({ data }) => {
+        if (data.size > 0) chunks.push(data)
+      }
       recorder.onstop = () => {
         release()
         recording = false
@@ -54,25 +61,54 @@
       error = true
     }
   }
-  onDestroy(() => { gone = true; stop(); release(); clear() })
+  onDestroy(() => {
+    gone = true
+    stop()
+    release()
+    clear()
+  })
 </script>
 
 <div class="voice">
   {#if recording}
-    <button class="work-surface-button waha-icon" type="button" on:click={stop}><IconStop size="small" /><span class="waha-sr-only"><Label label={whatsapp.string.AuraplexStopRecording} /></span></button>
+    <button class="work-surface-button waha-icon" type="button" on:click={stop}
+      ><IconStop size="small" /><span class="waha-sr-only"><Label label={whatsapp.string.AuraplexStopRecording} /></span
+      ></button
+    >
   {:else if preview}
     <audio controls src={preview} />
-    <button class="work-surface-button" type="button" {disabled} on:click={() => { if (file) dispatch('file', file); clear() }}><Label label={whatsapp.string.AuraplexSendRecording} /></button>
-    <button class="work-surface-button" type="button" on:click={clear}><Label label={whatsapp.string.AuraplexDiscardRecording} /></button>
+    <button
+      class="work-surface-button"
+      type="button"
+      {disabled}
+      on:click={() => {
+        if (file) dispatch('file', file)
+        clear()
+      }}><Label label={whatsapp.string.AuraplexSendRecording} /></button
+    >
+    <button class="work-surface-button" type="button" on:click={clear}
+      ><Label label={whatsapp.string.AuraplexDiscardRecording} /></button
+    >
   {:else}
-    <button class="work-surface-button waha-icon" type="button" {disabled} on:click={start}><MicIcon /><span class="waha-sr-only"><Label label={whatsapp.string.AuraplexRecord} /></span></button>
+    <button class="work-surface-button waha-icon" type="button" {disabled} on:click={start}
+      ><MicIcon /><span class="waha-sr-only"><Label label={whatsapp.string.AuraplexRecord} /></span></button
+    >
   {/if}
   {#if error}<span role="alert"><Label label={whatsapp.string.AuraplexMicError} /></span>{/if}
 </div>
 
 <style>
-  .voice { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+  .voice {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
 
-  audio { max-width: 100%; }
-  [role='alert'] { color: var(--theme-error-color); }
+  audio {
+    max-width: 100%;
+  }
+  [role='alert'] {
+    color: var(--theme-error-color);
+  }
 </style>

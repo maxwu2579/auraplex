@@ -933,8 +933,11 @@ export async function selectWorkspace (
   }
   let account = await db.account.findOne({ uuid: accountUuid })
 
-  if ((role == null || account == null) && workspace.allowReadOnlyGuest &&
-    workspace.uuid !== getMetadata(accountPlugin.metadata.JoinRequestWorkspace)) {
+  if (
+    (role == null || account == null) &&
+    workspace.allowReadOnlyGuest &&
+    workspace.uuid !== getMetadata(accountPlugin.metadata.JoinRequestWorkspace)
+  ) {
     accountUuid = readOnlyGuestAccountUuid
     role = await db.getWorkspaceRole(accountUuid, workspace.uuid)
     account = await db.account.findOne({ uuid: accountUuid })

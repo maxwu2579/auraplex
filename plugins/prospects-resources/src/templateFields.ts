@@ -3,7 +3,12 @@
 import core from '@hcengineering/core'
 import type { IntlString } from '@hcengineering/platform'
 import { createQuery } from '@hcengineering/presentation'
-import prospects, { isBuiltinProspectField, type BuiltinProspectField, type ProspectFieldDef, type ProspectTemplate } from '@hcengineering/prospects'
+import prospects, {
+  isBuiltinProspectField,
+  type BuiltinProspectField,
+  type ProspectFieldDef,
+  type ProspectTemplate
+} from '@hcengineering/prospects'
 
 const builtinLabels: Record<BuiltinProspectField, IntlString> = {
   name: prospects.string.PageName,
@@ -26,6 +31,11 @@ export function prospectFieldLabel (field: ProspectFieldDef, local: (label: Intl
 }
 
 export function watchProspectTemplate (update: (template: ProspectTemplate | undefined) => void): void {
-  createQuery().query(prospects.class.ProspectTemplate, { _id: prospects.template.Default, space: core.space.Workspace },
-    (docs) => { update(docs[0]) })
+  createQuery().query(
+    prospects.class.ProspectTemplate,
+    { _id: prospects.template.Default, space: core.space.Workspace },
+    (docs) => {
+      update(docs[0])
+    }
+  )
 }

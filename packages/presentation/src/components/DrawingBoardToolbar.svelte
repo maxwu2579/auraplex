@@ -24,9 +24,10 @@
     SelectPopup,
     SelectPopupValueType,
     eventToHTMLElement,
-    showPopup
+    showPopup,
+    type AnySvelteComponent
   } from '@hcengineering/ui'
-  import { ComponentType, createEventDispatcher, onMount } from 'svelte'
+  import { createEventDispatcher, onMount } from 'svelte'
   import IconEraser from './icons/Eraser.svelte'
   import IconMove from './icons/Move.svelte'
   import IconText from './icons/Text.svelte'
@@ -44,7 +45,7 @@
 
   interface ToolPresentation {
     label: IntlString
-    icon: ComponentType
+    icon: AnySvelteComponent
     tool: DrawingTool
   }
 

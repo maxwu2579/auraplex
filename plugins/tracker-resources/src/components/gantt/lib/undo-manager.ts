@@ -334,8 +334,7 @@ export class UndoManager {
       }
       case 'relation-edit': {
         const rel = (await this.client.findOne(this.relationClass, { _id: entry.relationId })) as
-          | IssueRelation
-          | undefined
+          IssueRelation | undefined
         if (rel === undefined) throw new Error('Undo: relation not found')
         await ops.update(rel, { ...entry.before })
         affected.push(String(entry.relationId))
@@ -407,8 +406,7 @@ export class UndoManager {
       }
       case 'relation-edit': {
         const rel = (await this.client.findOne(this.relationClass, { _id: entry.relationId })) as
-          | IssueRelation
-          | undefined
+          IssueRelation | undefined
         if (rel === undefined) throw new Error('Redo: relation not found')
         await ops.update(rel, { ...entry.after })
         affected.push(String(entry.relationId))
@@ -457,8 +455,7 @@ export class UndoManager {
         // mode='undo' (we want to remove it): the relation must still exist.
         // mode='redo' (we want to re-create it): it must currently be absent.
         const existing = (await this.client.findOne(this.relationClass, { _id: entry.relation._id })) as
-          | IssueRelation
-          | undefined
+          IssueRelation | undefined
         if (mode === 'undo') return existing === undefined
         return existing !== undefined
       }
@@ -467,8 +464,7 @@ export class UndoManager {
         // form a cycle in the current graph.
         // mode='redo' (delete again): must still be present.
         const existing = (await this.client.findOne(this.relationClass, { _id: entry.relation._id })) as
-          | IssueRelation
-          | undefined
+          IssueRelation | undefined
         if (mode === 'undo') {
           if (existing !== undefined) return true
           const allRels = (await this.client.findAll(this.relationClass, {
@@ -482,8 +478,7 @@ export class UndoManager {
       case 'relation-edit': {
         const expected = mode === 'undo' ? entry.after : entry.before
         const rel = (await this.client.findOne(this.relationClass, { _id: entry.relationId })) as
-          | IssueRelation
-          | undefined
+          IssueRelation | undefined
         if (rel === undefined) return true
         return rel.kind !== expected.kind || rel.lag !== expected.lag
       }

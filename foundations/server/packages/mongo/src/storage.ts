@@ -1253,15 +1253,21 @@ class MongoAdapter extends MongoAdapterBase {
   }
 
   async tx (ctx: MeasureContext, ...txes: Tx[]): Promise<TxResult[]> {
-    if (txes.length > 1 && txes.some((tx) => {
-      const { objectClass, objectId } = tx as TxCUD<Doc>
-      return objectClass === 'materials:class:PurchaseOrder' ||
-        (objectClass === 'departments:class:AuditEvent' && objectId.startsWith('materials-price-import:')) ||
-        (tx._class === core.class.TxRemoveDoc && objectClass === 'materials:class:Material')
-    })) {
+    if (
+      txes.length > 1 &&
+      txes.some((tx) => {
+        const { objectClass, objectId } = tx as TxCUD<Doc>
+        return (
+          objectClass === 'materials:class:PurchaseOrder' ||
+          (objectClass === 'departments:class:AuditEvent' && objectId.startsWith('materials-price-import:')) ||
+          (tx._class === core.class.TxRemoveDoc && objectClass === 'materials:class:Material')
+        )
+      })
+    ) {
       const client = await this.client.getClient()
-      return await client.withSession(async (session) =>
-        await session.withTransaction(async () => await this.writeTransactions(ctx, txes, session)))
+      return await client.withSession(
+        async (session) => await session.withTransaction(async () => await this.writeTransactions(ctx, txes, session))
+      )
     }
     return await this.writeTransactions(ctx, txes)
   }
@@ -1342,26 +1348,26 @@ class MongoAdapter extends MongoAdapterBase {
         const coll = this.db.collection<Doc>(domain)
 
         const write = addOperation(ctx, 'bulk-write', { domain, operations: ops.length }, (ctx) =>
-            ctx.with(
-              'bulk-write',
-              { domain },
-              async () => {
-                try {
-                  const written = await coll.bulkWrite(ops, { ordered: session !== undefined, session })
-                  if (session !== undefined && written.matchedCount < domainBulk.update.size) {
-                    throw new Error('A document changed during the purchase transaction')
-                  }
-                } catch (err: any) {
-                  ctx.error('failed to perform bulk write', { error: err, txes: cutObjectArray(ops) })
-                  if (session !== undefined) throw err
+          ctx.with(
+            'bulk-write',
+            { domain },
+            async () => {
+              try {
+                const written = await coll.bulkWrite(ops, { ordered: session !== undefined, session })
+                if (session !== undefined && written.matchedCount < domainBulk.update.size) {
+                  throw new Error('A document changed during the purchase transaction')
                 }
-              },
-              {
-                domain,
-                operations: ops.length
+              } catch (err: any) {
+                ctx.error('failed to perform bulk write', { error: err, txes: cutObjectArray(ops) })
+                if (session !== undefined) throw err
               }
-            )
+            },
+            {
+              domain,
+              operations: ops.length
+            }
           )
+        )
         if (session !== undefined) await write
         else promises.push(write)
       }

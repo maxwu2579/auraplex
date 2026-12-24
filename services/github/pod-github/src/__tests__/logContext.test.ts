@@ -1,10 +1,5 @@
+/* eslint-disable @typescript-eslint/unbound-method */
 import type { PersonId, WorkspaceUuid } from '@hcengineering/core'
-
-jest.mock('@hcengineering/analytics', () => ({
-  Analytics: {
-    handleError: jest.fn()
-  }
-}))
 
 import { Analytics } from '@hcengineering/analytics'
 import {
@@ -13,6 +8,12 @@ import {
   githubLogErrorCategory,
   reportGithubCredentialError
 } from '../logContext'
+
+jest.mock('@hcengineering/analytics', () => ({
+  Analytics: {
+    handleError: jest.fn()
+  }
+}))
 
 const workspace = '00000000-0000-0000-0000-000000000001' as WorkspaceUuid
 const accountId = '00000000-0000-0000-0000-000000000002' as PersonId
@@ -62,11 +63,7 @@ describe('log contexts', () => {
     try {
       throw original
     } catch {
-      reportGithubCredentialError(
-        logger,
-        'failed to request github access token',
-        githubLogErrorCategory.oauthCallback
-      )
+      reportGithubCredentialError(logger, 'failed to request github access token', githubLogErrorCategory.oauthCallback)
     }
 
     const analyticsError = (Analytics.handleError as jest.Mock).mock.calls[0][0] as Error

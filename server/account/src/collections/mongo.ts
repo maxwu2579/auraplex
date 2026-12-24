@@ -78,8 +78,10 @@ function getFilteredQuery<T> (query: Query<T>): Query<T> {
   }, {})
 }
 
-export class MongoDbCollection<T extends Record<string, any>, K extends keyof T | undefined = undefined>
-implements DbCollection<T> {
+export class MongoDbCollection<
+  T extends Record<string, any>,
+  K extends keyof T | undefined = undefined
+> implements DbCollection<T> {
   constructor (
     readonly name: string,
     readonly db: Db,
@@ -445,9 +447,12 @@ export class MongoAccountDB implements AccountDB {
       await this.migrate(migration)
     }
 
-    await this.joinRequest.ensureIndices([{
-      key: { accountUuid: 1, workspaceUuid: 1 }, options: { unique: true, name: 'join_requests_pk' }
-    }])
+    await this.joinRequest.ensureIndices([
+      {
+        key: { accountUuid: 1, workspaceUuid: 1 },
+        options: { unique: true, name: 'join_requests_pk' }
+      }
+    ])
     await this.account.ensureIndices([
       {
         key: { uuid: 1 },
@@ -616,31 +621,52 @@ export class MongoAccountDB implements AccountDB {
     const { accountUuid, workspaceUuid } = request
     const key = { accountUuid, workspaceUuid }
     const rows = this.joinRequest.collection
-    await rows.updateOne(key, [{
-      $replaceWith: {
-        $cond: [
-          { $or: [
-            { $eq: [{ $type: '$status' }, 'missing'] },
-            { $eq: ['$status', 'approved'] },
-            { $and: [{ $eq: ['$status', 'rejected'] }, { $lte: ['$decidedOn', cutoff] }] }
-          ] },
-          { $literal: request }, '$$ROOT'
-        ]
-      }
-    }], { upsert: true })
+    await rows.updateOne(
+      key,
+      [
+        {
+          $replaceWith: {
+            $cond: [
+              {
+                $or: [
+                  { $eq: [{ $type: '$status' }, 'missing'] },
+                  { $eq: ['$status', 'approved'] },
+                  { $and: [{ $eq: ['$status', 'rejected'] }, { $lte: ['$decidedOn', cutoff] }] }
+                ]
+              },
+              { $literal: request },
+              '$$ROOT'
+            ]
+          }
+        }
+      ],
+      { upsert: true }
+    )
   }
 
-  async decideJoinRequest (accountUuid: AccountUuid, workspaceUuid: WorkspaceUuid, actor: AccountUuid,
-    status: 'approved' | 'rejected', role?: AccountRole): Promise<boolean> {
+  async decideJoinRequest (
+    accountUuid: AccountUuid,
+    workspaceUuid: WorkspaceUuid,
+    actor: AccountUuid,
+    status: 'approved' | 'rejected',
+    role?: AccountRole
+  ): Promise<boolean> {
     const key = { accountUuid, workspaceUuid }
     const session = this.db.client.startSession()
     try {
       return await session.withTransaction(async () => {
-        const result = await this.joinRequest.collection.updateOne({ ...key, status: 'pending' },
-          { $set: { status, decidedBy: actor, decidedOn: Date.now() } }, { session })
+        const result = await this.joinRequest.collection.updateOne(
+          { ...key, status: 'pending' },
+          { $set: { status, decidedBy: actor, decidedOn: Date.now() } },
+          { session }
+        )
         if (result.modifiedCount === 0) return false
         if (status === 'approved' && role !== undefined) {
-          await this.workspaceMembers.collection.updateOne(key, { $setOnInsert: { ...key, role } }, { session, upsert: true })
+          await this.workspaceMembers.collection.updateOne(
+            key,
+            { $setOnInsert: { ...key, role } },
+            { session, upsert: true }
+          )
         }
         return true
       })

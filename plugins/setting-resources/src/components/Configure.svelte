@@ -86,21 +86,34 @@
         <Button
           label={it.label}
           kind={filter === it.id ? 'primary' : 'regular'}
-          on:click={() => { filter = it.id }}
+          on:click={() => {
+            filter = it.id
+          }}
         />
       {/each}
       <div class="flex-grow" />
       {#if pending.size > 0}
         <span class="hint"><Label label={setting.string.MemberPagePending} params={{ count: pending.size }} /></span>
-        <Button label={setting.string.MemberPageCancel} kind={'regular'} disabled={saving} on:click={() => { pending = new Map() }} />
+        <Button
+          label={setting.string.MemberPageCancel}
+          kind={'regular'}
+          disabled={saving}
+          on:click={() => {
+            pending = new Map()
+          }}
+        />
       {/if}
-      <Button label={setting.string.MemberPageSave} kind={'primary'} disabled={saving || pending.size === 0} on:click={save} />
+      <Button
+        label={setting.string.MemberPageSave}
+        kind={'primary'}
+        disabled={saving || pending.size === 0}
+        on:click={save}
+      />
     </div>
     <Scroller padding={'var(--spacing-3)'} bottomPadding={'var(--spacing-3)'}>
       <div class="modules-grid">
         {#each $pluginConfigurationStore.list as config}
-          {#if config.hidden !== true && config.system !== true && !isDisabled(config.pluginId) &&
-            (filter === 'all' || (filter === 'on') === isOn(config, pending))}
+          {#if config.hidden !== true && config.system !== true && !isDisabled(config.pluginId) && (filter === 'all' || (filter === 'on') === isOn(config, pending))}
             {@const pluginRating = getRaiting(totalVisible, sysRating, [config])}
             {@const ratingSuffix = hasResource(ratingPlugin.component.RatingRing) ? `${pluginRating}%` : undefined}
             <PluginConfigurationCard
@@ -110,7 +123,9 @@
               enabled={isOn(config, pending)}
               beta={config.beta}
               suffix={ratingSuffix}
-              on:toggle={(e) => change(config, e.detail.enabled)}
+              on:toggle={(e) => {
+                change(config, e.detail.enabled)
+              }}
             />
           {/if}
         {/each}

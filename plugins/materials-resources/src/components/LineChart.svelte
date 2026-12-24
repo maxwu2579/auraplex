@@ -32,7 +32,8 @@
   $: rightSeries = series.filter((line) => line.axis === 'right')
   $: rightMax = ceiling(rightSeries.flatMap((line) => line.values))
   $: labelInterval = Math.max(1, Math.ceil(labels.length / 11))
-  const x = (index: number, length: number): number => length < 2 ? (left + right) / 2 : left + index * (right - left) / (length - 1)
+  const x = (index: number, length: number): number =>
+    length < 2 ? (left + right) / 2 : left + (index * (right - left)) / (length - 1)
   const y = (value: number, max: number): number => bottom - (value / max) * (bottom - top)
 
   function segments (values: LineSeries['values'], length: number, max: number): string {
@@ -89,13 +90,44 @@
 </div>
 
 <style>
-  .chart { width: 100%; overflow-x: auto; }
-  svg { display: block; min-width: 31rem; width: 100%; }
-  text { fill: var(--theme-caption-color); font-size: 12px; }
-  .grid { stroke: var(--theme-divider-color); }
-  .axis { stroke: var(--theme-caption-color); fill: none; }
-  circle:hover { stroke: currentColor; stroke-width: 2; }
-  .legend { display: flex; gap: 0.85rem; justify-content: center; flex-wrap: wrap; }
-  .legend span { display: inline-flex; gap: 0.3rem; align-items: center; }
-  .legend i { width: 0.7rem; height: 0.7rem; border-radius: 50%; }
+  .chart {
+    width: 100%;
+    overflow-x: auto;
+  }
+  svg {
+    display: block;
+    min-width: 31rem;
+    width: 100%;
+  }
+  text {
+    fill: var(--theme-caption-color);
+    font-size: 12px;
+  }
+  .grid {
+    stroke: var(--theme-divider-color);
+  }
+  .axis {
+    stroke: var(--theme-caption-color);
+    fill: none;
+  }
+  circle:hover {
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  .legend {
+    display: flex;
+    gap: 0.85rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .legend span {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+  }
+  .legend i {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+  }
 </style>

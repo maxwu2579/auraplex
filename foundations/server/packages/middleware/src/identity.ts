@@ -60,7 +60,12 @@ export class IdentityMiddleware extends BaseMiddleware implements Middleware {
     function checkTx (tx: Tx): void {
       const mxAccount = ctx.contextData.socialStringsToUsers.get(tx.modifiedBy)?.accontUuid
       if (mxAccount === undefined || mxAccount !== account.uuid) {
-        ctx.warn('transaction of another account', { account: account.uuid, modifiedBy: tx.modifiedBy, _class: tx._class, objectClass: (tx as TxCUD<Doc>).objectClass })
+        ctx.warn('transaction of another account', {
+          account: account.uuid,
+          modifiedBy: tx.modifiedBy,
+          _class: tx._class,
+          objectClass: (tx as TxCUD<Doc>).objectClass
+        })
         throw new PlatformError(
           new Status(Severity.ERROR, platform.status.AccountMismatch, {
             account: account.uuid,

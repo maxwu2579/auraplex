@@ -22,11 +22,18 @@ export class Forwarder {
       type: SocialIdType.EMAIL
     })
     const available = ids.filter((it) => it.isDeleted !== true)
-    const id = available.find((it) => it.verifiedOn != null && it.verifiedOn > 0) ?? (requireVerified ? undefined : available[0])
+    const id =
+      available.find((it) => it.verifiedOn != null && it.verifiedOn > 0) ?? (requireVerified ? undefined : available[0])
     return id?.value
   }
 
-  async forward (actor: AccountUuid, prospectId: string, replyId: string, requestId: string, automaticRecipient?: AccountUuid): Promise<void> {
+  async forward (
+    actor: AccountUuid,
+    prospectId: string,
+    replyId: string,
+    requestId: string,
+    automaticRecipient?: AccountUuid
+  ): Promise<void> {
     const id = stableMailId('fwd', requestId)
     const existing = await this.client.findOne(prospects.class.ProspectMail, { _id: id })
     if (existing !== undefined) {

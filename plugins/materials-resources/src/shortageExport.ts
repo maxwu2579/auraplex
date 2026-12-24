@@ -8,7 +8,17 @@ import { tt } from './tr'
 type Stock = Pick<Material, 'normalizedCode' | 'name' | 'stock' | 'rack' | 'level'>
 const names: Record<ShortageRow['status'], string> = { shortage: tt('缺料'), problem: tt('有问题'), enough: tt('够用') }
 const colours: Record<ShortageRow['status'], RowStyle> = { shortage: 'red', problem: 'yellow', enough: undefined }
-const headings = [tt('状态'), tt('编号'), tt('名称'), tt('需要'), tt('库存'), tt('缺多少'), tt('位置（货架 / 层）'), tt('用于产品和装配段'), tt('问题')]
+const headings = [
+  tt('状态'),
+  tt('编号'),
+  tt('名称'),
+  tt('需要'),
+  tt('库存'),
+  tt('缺多少'),
+  tt('位置（货架 / 层）'),
+  tt('用于产品和装配段'),
+  tt('问题')
+]
 function sheetFor (name: string, rows: ShortageRow[]): Sheet {
   return {
     name,

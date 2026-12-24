@@ -12,12 +12,22 @@ test('a Friday callback is due at the end of Monday in Singapore', () => {
 test('only supervisors of the WhatsApp account’s department see an unassigned reply', async () => {
   const data: Record<string, any[]> = {
     'departments:class:CustomerWork': [],
-    'whatsapp:class:Message': [{ owner: 'sender', attachedTo: 'channel', content: 'Hello\nSecond line', sendOn: 1, wamid: 'yes' }],
+    'whatsapp:class:Message': [
+      { owner: 'sender', attachedTo: 'channel', content: 'Hello\nSecond line', sendOn: 1, wamid: 'yes' }
+    ],
     'contact:class:Channel': [{ _id: 'channel', attachedTo: 'contact' }],
     'contact:class:Contact': [{ _id: 'contact', _class: 'contact:class:Person', name: 'Example' }]
   }
-  const options = { find: async (cls: string) => data[cls] ?? [], owner: false, employees: new Set(['sender']), mail: false, whatsapp: true,
-    teams: [{ members: new Set(['sender', 'boss']), managers: ['boss'], prospects: false }] }
+  const options = {
+    find: async (cls: string) => data[cls] ?? [],
+    owner: false,
+    employees: new Set(['sender']),
+    mail: false,
+    whatsapp: true,
+    teams: [{ members: new Set(['sender', 'boss']), managers: ['boss'], prospects: false }]
+  }
   expect(await unownedReplies({ ...options, actor: 'employee' })).toEqual([])
-  expect(await unownedReplies({ ...options, actor: 'boss' })).toEqual([expect.objectContaining({ customer: 'contact', message: 'Hello' })])
+  expect(await unownedReplies({ ...options, actor: 'boss' })).toEqual([
+    expect.objectContaining({ customer: 'contact', message: 'Hello' })
+  ])
 })

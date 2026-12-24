@@ -34,7 +34,9 @@
   function requiredKeys (_type: Ref<MasterTag> | null): KeyedAttribute[] {
     if (_type == null) return []
     return [...hierarchy.getAllAttributes(_type, card.class.Card).entries()]
-      .filter(([key, attr]) => attr.required === true && attr.hidden !== true && attr.readonly !== true && !skip.has(key))
+      .filter(
+        ([key, attr]) => attr.required === true && attr.hidden !== true && attr.readonly !== true && !skip.has(key)
+      )
       .map(([key, attr]) => ({ key, attr }))
   }
 
@@ -60,7 +62,7 @@
     {#each keys as key (key.key)}
       <AttributeBarEditor
         {key}
-        _class={type}
+        _class={type ?? card.class.Card}
         object={data}
         draft
         kind="regular"

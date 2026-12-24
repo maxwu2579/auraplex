@@ -98,7 +98,9 @@
     const chosen = candidates.filter((item) => checked.has(item.normalizedName))
     try {
       for (const item of chosen) {
-        progress = ($chinese ? `正在保存产品 ${done + 1} / ${chosen.length}` : `Saving product ${done + 1} / ${chosen.length}`)
+        progress = $chinese
+          ? `正在保存产品 ${done + 1} / ${chosen.length}`
+          : `Saving product ${done + 1} / ${chosen.length}`
         await tick()
         const old = existingFor(item)
         const oldItems = oldLines(item)
@@ -136,13 +138,19 @@
             generateId<BomLine>()
           )
         }
-        if (!(await ops.commit()).result) throw new Error(($chinese ? `产品 ${item.name} 已变化，请重新预览。` : `Product ${item.name} changed; please preview again.`))
+        if (!(await ops.commit()).result) {
+          throw new Error(
+            $chinese ? `产品 ${item.name} 已变化，请重新预览。` : `Product ${item.name} changed; please preview again.`
+          )
+        }
         done++
       }
-      message = ($chinese ? `已保存 ${done} 个产品。` : `${done} products saved.`)
+      message = $chinese ? `已保存 ${done} 个产品。` : `${done} products saved.`
       candidates = []
     } catch (e) {
-      error = ($chinese ? `已保存 ${done} 个产品。${e instanceof Error ? e.message : '保存失败'} 其余产品未处理，请重新预览。` : `${done} products saved. ${e instanceof Error ? e.message : 'Could not save'} The rest were not processed; please preview again.`)
+      error = $chinese
+        ? `已保存 ${done} 个产品。${e instanceof Error ? e.message : '保存失败'} 其余产品未处理，请重新预览。`
+        : `${done} products saved. ${e instanceof Error ? e.message : 'Could not save'} The rest were not processed; please preview again.`
       candidates = []
     } finally {
       busy = false
@@ -173,10 +181,22 @@
         {product.description}
       </p>{:else}<p><Label label={materials.string.PageNoProducts} /></p>{/each}
   {:else}
-    <p><button on:click={back}><Label label={materials.string.PageBackProducts} /></button> <strong>{selected.name}</strong></p>
+    <p>
+      <button on:click={back}><Label label={materials.string.PageBackProducts} /></button>
+      <strong>{selected.name}</strong>
+    </p>
     <div class="table">
       <table>
-        <thead><tr><th><Label label={materials.string.PageCode} /></th><th><Label label={materials.string.PageDescription} /></th><th><Label label={materials.string.PagePerUnit} /></th><th><Label label={materials.string.PageAssembly} /></th><th><Label label={materials.string.PageCurrentStock} /></th><th><Label label={materials.string.PageSource} /></th></tr></thead
+        <thead
+          ><tr
+            ><th><Label label={materials.string.PageCode} /></th><th
+              ><Label label={materials.string.PageDescription} /></th
+            ><th><Label label={materials.string.PagePerUnit} /></th><th
+              ><Label label={materials.string.PageAssembly} /></th
+            ><th><Label label={materials.string.PageCurrentStock} /></th><th
+              ><Label label={materials.string.PageSource} /></th
+            ></tr
+          ></thead
         ><tbody>
           {#each lines as line (line._id)}<tr
               ><td>{line.code !== '' ? line.code : '—'}</td><td>{line.description}</td><td
@@ -205,7 +225,9 @@
         >
       </header>
       <p>
-        {$t('先预览，再确认。每张工作表是一个产品；再次导入会替换该产品全部\n        BOM，不会新建库存物料。变化按编号和装配段比较，重复行按顺序匹配。')}
+        {$t(
+          '先预览，再确认。每张工作表是一个产品；再次导入会替换该产品全部\n        BOM，不会新建库存物料。变化按编号和装配段比较，重复行按顺序匹配。'
+        )}
       </p>
       <input type="file" accept=".xlsx,.xlsm" on:change={choose} disabled={busy} aria-label={$t('选择 BOM Excel')} />
       {#if busy}<p role="status">{progress}</p>{/if}
@@ -215,7 +237,11 @@
           <table>
             <thead
               ><tr
-                ><th><Label label={materials.string.PageImport} /></th><th><Label label={materials.string.PageProduct} /></th><th><Label label={materials.string.PageLines} /></th><th><Label label={materials.string.PageUnknownCodes} /></th><th><Label label={materials.string.PageInvalidQuantities} /></th><th
+                ><th><Label label={materials.string.PageImport} /></th><th
+                  ><Label label={materials.string.PageProduct} /></th
+                ><th><Label label={materials.string.PageLines} /></th><th
+                  ><Label label={materials.string.PageUnknownCodes} /></th
+                ><th><Label label={materials.string.PageInvalidQuantities} /></th><th
                   ><Label label={materials.string.PageChangeTypes} /></th
                 ></tr
               ></thead
@@ -243,12 +269,14 @@
                 {#each item.lines.filter((line) => line.quantityProblem || line.codeProblem || !stock.has(line.code)) as line}
                   <tr
                     ><td></td><td colspan="5"
-                      >第 {line.sourceRow} 行 · {line.code !== '' ? line.code : $t('编号空白')} · {line.description} · 数量 {line.quantityRaw !==
-                      ''
-                        ? line.quantityRaw
-                        : $t('空白')}
+                      >第 {line.sourceRow} 行 · {line.code !== '' ? line.code : $t('编号空白')} · {line.description} · 数量
+                      {line.quantityRaw !== '' ? line.quantityRaw : $t('空白')}
                       {line.quantityProblem ? $t('（数量有问题）') : ''}
-                      {line.codeProblem ? $t('（编号有问题）') : !stock.has(line.code) ? $t('（库存中找不到）') : ''}</td
+                      {line.codeProblem
+                        ? $t('（编号有问题）')
+                        : !stock.has(line.code)
+                            ? $t('（库存中找不到）')
+                            : ''}</td
                     ></tr
                   >
                 {/each}
@@ -257,7 +285,9 @@
           </table>
         </div>
         <div class="footer">
-          <button class="primary" disabled={busy || checked.size === 0} on:click={submit}><Label label={materials.string.PageReplaceBom} /></button>
+          <button class="primary" disabled={busy || checked.size === 0} on:click={submit}
+            ><Label label={materials.string.PageReplaceBom} /></button
+          >
         </div>
       {/if}
     </section>

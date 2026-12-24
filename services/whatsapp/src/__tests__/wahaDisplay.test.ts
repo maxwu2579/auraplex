@@ -2,8 +2,12 @@
 import { readWahaDisplay, updateGroupDisplay } from '../wahaDisplay'
 
 it('keeps only display-safe quoted text and recognizes poll and revoke messages', () => {
-  expect(readWahaDisplay({ replyTo: { body: 'Sample quote', media: { url: 'https://example.test/file' } }, type: 'poll_creation' }))
-    .toEqual({ quote: 'Sample quote', poll: true })
+  expect(
+    readWahaDisplay({
+      replyTo: { body: 'Sample quote', media: { url: 'https://example.test/file' } },
+      type: 'poll_creation'
+    })
+  ).toEqual({ quote: 'Sample quote', poll: true })
   expect(readWahaDisplay({ _data: { message: { pollCreationMessageV3: {} } } })).toEqual({ poll: true })
   expect(readWahaDisplay({ type: 'revoked', replyTo: null })).toEqual({ revoked: true })
   expect(readWahaDisplay({ body: 'Ordinary message' })).toEqual({})

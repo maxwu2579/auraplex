@@ -5,7 +5,7 @@ export const en: Record<string, string> = {
   '导入 Excel': 'Import Excel',
   '需要名片编辑权限才能修改模板。': 'Editing the template requires business card edit access.',
   '暂时无法读取名片模板，请刷新后再试。': 'The business card template is unavailable. Reload and try again.',
-  '有改动还没保存': 'Unsaved changes',
+  有改动还没保存: 'Unsaved changes',
   保存: 'Save',
   放弃: 'Discard',
   显示名字: 'Display name',
@@ -21,12 +21,14 @@ export const en: Record<string, string> = {
   新加格子: 'Add field',
   恢复已删除的格子: 'Restore deleted fields',
   恢复: 'Restore',
-  '模板已被其他人修改，请放弃本次改动后重试。': 'Someone else changed the template. Discard your changes and try again.',
+  '模板已被其他人修改，请放弃本次改动后重试。':
+    'Someone else changed the template. Discard your changes and try again.',
   '请填写新格子的名字，并为下拉格子填写有效选项。': 'Name each new field and enter valid dropdown options.',
   未填写: 'Not filled in',
   '删除失败，请检查权限后重试。': 'Could not delete. Check your permissions and try again.',
   '没有符合条件的记录。': 'No matching records.',
-  '还没有名片。点右上角"手动新增"拍照或上传名片正面，可以一次选多张。': 'No business cards yet. Use "Add manually" or upload card fronts at the top right; you can pick several at once.',
+  '还没有名片。点右上角"手动新增"拍照或上传名片正面，可以一次选多张。':
+    'No business cards yet. Use "Add manually" or upload card fronts at the top right; you can pick several at once.',
   '正在检查识别服务…': 'Checking the recognition service…',
   识别服务连不上: 'Cannot reach the recognition service',
   名片字段清单不符合限制: 'The business card fields exceed the recognition limits.',
@@ -49,8 +51,10 @@ export const en: Record<string, string> = {
   更换照片: 'Change photo',
   已有照片: 'Photo saved',
   还没选: 'Not chosen yet',
-  '要先在 设置 → 集成 → 名片 AI 填好服务地址，才能自动识别。': 'Set up the card AI in Settings → Integrations first to read cards automatically.',
-  '批量上传后自动识别并存入（不用一张张核对，只用正面）': 'After batch upload, read and save cards automatically (no one-by-one check, front only)',
+  '要先在 设置 → 集成 → 名片 AI 填好服务地址，才能自动识别。':
+    'Set up the card AI in Settings → Integrations first to read cards automatically.',
+  '批量上传后自动识别并存入（不用一张张核对，只用正面）':
+    'After batch upload, read and save cards automatically (no one-by-one check, front only)',
   '名片 AI 还没接，暂时不能用': 'Card AI is not set up yet',
   正在自动存入: 'Saving automatically',
   查看背面: 'View back',
@@ -87,7 +91,7 @@ export const en: Record<string, string> = {
   请先选择负责人: 'Please choose an owner first'
 }
 
-export const pick = (lang: string, zh: string): string => (lang === 'zh' || lang === '' ? zh : en[zh] ?? zh)
+export const pick = (lang: string, zh: string): string => (lang === 'zh' || lang === '' ? zh : (en[zh] ?? zh))
 
 /** The app language as saved by the theme; tests and early code have none and keep Chinese. */
 function savedLanguage (): string {

@@ -28,5 +28,8 @@ test('counts distinct products per normalized BOM code and ignores unusable code
     { attachedTo: second, code: 'invalid', codeProblem: true },
     { attachedTo: second, code: ' ', codeProblem: false }
   ])
-  expect([...result]).toEqual([['A-1', 2], ['B-2', 1]])
+  expect([...result]).toEqual([
+    ['A-1', 2],
+    ['B-2', 1]
+  ])
 })

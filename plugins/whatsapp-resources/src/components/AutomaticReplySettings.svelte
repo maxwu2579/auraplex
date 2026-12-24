@@ -11,13 +11,15 @@
   let busy = false
   let error = false
   let saved = false
-  $: L = (zh: string, en: string): string => $languageStore === 'zh' ? zh : en
+  $: L = (zh: string, en: string): string => ($languageStore === 'zh' ? zh : en)
 
   onMount(async () => {
     try {
       if (company) hours = await request<WhatsappHours>('automation-hours')
       else reply = await request<WhatsappReply>('automatic-reply')
-    } catch { error = true }
+    } catch {
+      error = true
+    }
   })
   async function save (): Promise<void> {
     error = false
@@ -27,7 +29,11 @@
       if (company && hours !== undefined) hours = await request<WhatsappHours>('automation-hours', 'POST', hours)
       if (!company && reply !== undefined) reply = await request<WhatsappReply>('automatic-reply', 'POST', reply)
       saved = true
-    } catch { error = true } finally { busy = false }
+    } catch {
+      error = true
+    } finally {
+      busy = false
+    }
   }
 </script>
 
@@ -44,23 +50,46 @@
       <h3>{L('下班自动回复', 'After-hours automatic reply')}</h3>
       {#if reply}
         <label><input type="checkbox" bind:checked={reply.enabled} /> {L('启用', 'Enabled')}</label>
-        <label>{L('回复内容', 'Reply text')}
+        <label
+          >{L('回复内容', 'Reply text')}
           <textarea bind:value={reply.text} maxlength="500" required={reply.enabled} />
         </label>
         <p>{L('可用 {客户名}、{员工名}', 'Use {customer} and {employee}')}</p>
       {/if}
     {/if}
-    <button class="work-surface-button work-surface-primary" disabled={busy || (!hours && !reply)}>{L('保存', 'Save')}</button>
-    {#if error}<p role="alert">{L('无法读取或保存设置，请检查设置。', 'Could not load or save the settings. Check the values.')}</p>{/if}
+    <button class="work-surface-button work-surface-primary" disabled={busy || (!hours && !reply)}
+      >{L('保存', 'Save')}</button
+    >
+    {#if error}<p role="alert">
+        {L('无法读取或保存设置，请检查设置。', 'Could not load or save the settings. Check the values.')}
+      </p>{/if}
     {#if saved}<p role="status">{L('已保存', 'Saved')}</p>{/if}
   </form>
 </WorkSurface>
 
 <style>
   /* Sits directly in the settings page column: never shrink (it overlapped the service settings) and keep a side gap. */
-  form { flex-shrink: 0; max-width: 38rem; padding: .75rem; margin: .75rem var(--spacing-3, .75rem); }
-  label { display: block; margin: .4rem 0; }
-  input, textarea { color: var(--theme-caption-color); background: var(--theme-button-default); }
-  textarea { display: block; width: 100%; min-height: 3rem; }
-  [role='alert'] { color: var(--theme-error-color); }
+  form {
+    flex-shrink: 0;
+    max-width: 38rem;
+    padding: 0.75rem;
+    margin: 0.75rem var(--spacing-3, 0.75rem);
+  }
+  label {
+    display: block;
+    margin: 0.4rem 0;
+  }
+  input,
+  textarea {
+    color: var(--theme-caption-color);
+    background: var(--theme-button-default);
+  }
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+  }
+  [role='alert'] {
+    color: var(--theme-error-color);
+  }
 </style>

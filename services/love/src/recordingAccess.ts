@@ -9,7 +9,9 @@ export function recordingKey (workspace: string, meeting: string, id: string): s
 }
 
 function signature (room: string, account: string, secret: string): Buffer {
-  return createHmac('sha256', secret).update(JSON.stringify(['office-recording', room, account])).digest()
+  return createHmac('sha256', secret)
+    .update(JSON.stringify(['office-recording', room, account]))
+    .digest()
 }
 
 export function attendanceMarker (room: string, account: string, secret: string): string {
@@ -26,7 +28,9 @@ export function attendingAccount (room: string, marker: string | undefined, secr
 }
 
 export async function canViewRecording (
-  owner: boolean, account: string, wasPresent: (account: string) => Promise<boolean>
+  owner: boolean,
+  account: string,
+  wasPresent: (account: string) => Promise<boolean>
 ): Promise<boolean> {
   if (owner) return true
   if (!idPattern.test(account)) return false

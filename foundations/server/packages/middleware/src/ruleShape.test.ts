@@ -13,7 +13,9 @@ test('rule shape', () => {
   expect(validRule(rule)).toBe(true)
   expect(validRule({ ...rule, trigger: { kind: 'delete-everything' } })).toBe(false)
   expect(validRule({ ...rule, action: { ...rule.action, target: 'applicant' } })).toBe(false)
-  expect(validRule({ ...rule, trigger: { kind: 'appApproved' }, action: { ...rule.action, target: 'applicant' } })).toBe(true)
+  expect(
+    validRule({ ...rule, trigger: { kind: 'appApproved' }, action: { ...rule.action, target: 'applicant' } })
+  ).toBe(true)
   expect(validRule({ ...rule, action: { ...rule.action, target: 'person' } })).toBe(false)
   expect(validRule({ ...rule, action: { ...rule.action, dueDays: 1.5 } })).toBe(false)
   expect(validRule({ ...rule, enabled: 'yes' as any })).toBe(false)
