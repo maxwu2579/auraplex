@@ -522,7 +522,10 @@
    *
    * PNPM documentation: https://pnpm.io/package_json#pnpmpatcheddependencies
    */
-  "globalPatchedDependencies": {},
+  "globalPatchedDependencies": {
+    // minio asks for "Parser.js"; stream-json 3 names it "parser.js", which only fails on Linux
+    "minio@8.0.7": "patches/minio@8.0.7.patch"
+  },
 
   /**
    * (USE AT YOUR OWN RISK)  This is a free-form property bag that will be copied into

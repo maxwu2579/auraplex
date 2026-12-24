@@ -118,6 +118,9 @@ overrides:
 
 pnpmfileChecksum: sha256-o9NWnyJr1q7uvZDA/GBXqzQXKe/uhkwf3RRQVbdXP+4=
 
+patchedDependencies:
+  minio@8.0.7: 934e355a562620224c5a14ed720a994743c718ad450c96dc76e33ecf0d229d39
+
 importers:
 
   .: {}
@@ -5300,7 +5303,7 @@ importers:
         version: link:../core
       minio:
         specifier: ^8.0.5
-        version: 8.0.7
+        version: 8.0.7(patch_hash=934e355a562620224c5a14ed720a994743c718ad450c96dc76e33ecf0d229d39)
     devDependencies:
       '@hcengineering/platform-rig':
         specifier: workspace:^0.7.21
@@ -63255,7 +63258,7 @@ snapshots:
       - webpack-cli
       - webpack-dev-server
 
-  minio@8.0.7:
+  minio@8.0.7(patch_hash=934e355a562620224c5a14ed720a994743c718ad450c96dc76e33ecf0d229d39):
     dependencies:
       async: 3.2.6
       block-stream2: 2.1.0

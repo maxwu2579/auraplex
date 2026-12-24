@@ -10,6 +10,15 @@ for arg in "$@"; do
   fi
 done
 
+# The base images of this version are not published: build them once when they are missing.
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+BASE_VERSION="$(grep -rhoE '^FROM hardcoreeng/base-slim:[^ ]+' "$ROOT/pods" --include=Dockerfile | head -1 | sed 's/.*://' | tr -d '\r')"
+if [ -n "$BASE_VERSION" ] && ! docker image inspect "hardcoreeng/base-slim:$BASE_VERSION" > /dev/null 2>&1 &&
+  ! docker manifest inspect "hardcoreeng/base-slim:$BASE_VERSION" > /dev/null 2>&1; then
+  echo "Building base images $BASE_VERSION..."
+  (cd "$ROOT/dev/base-image" && VERSION="$BASE_VERSION" bash build.sh) || exit 1
+fi
+
 if [ "$MINIFIED" = true ]; then
   echo "Building minified docker images (excluding optional services)..."
   rush docker:build -p 20 \

@@ -47,8 +47,19 @@ function ses (config: SesConfig): Transporter {
     }
   })
 
+  // nodemailer writes its command for the SES v2 API: pass the same message to the v1 client in use here
+  class SendEmailCommand extends aws.SendRawEmailCommand {
+    constructor (input: any) {
+      super({
+        Source: input.FromEmailAddress,
+        Destinations: input.Destination?.ToAddresses,
+        RawMessage: input.Content.Raw
+      })
+    }
+  }
+
   return nodemailer.createTransport({
-    SES: { ses, aws }
+    SES: { sesClient: ses as any, SendEmailCommand }
   })
 }
 

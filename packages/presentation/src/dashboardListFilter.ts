@@ -7,7 +7,7 @@ import { getClient } from './utils'
 interface Result { active: boolean, ids?: ReadonlySet<string>, failed?: boolean }
 
 export function dashboardListFilter (alias: string, page: string): Readable<Result> {
-  return readable({ active: false }, (set) => {
+  return readable<Result>({ active: false }, (set) => {
     let serial = 0
     const unsubscribe = location.subscribe((loc) => {
       const version = ++serial

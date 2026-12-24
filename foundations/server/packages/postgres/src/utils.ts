@@ -152,7 +152,7 @@ function parseDataType (type: string): DataType {
   return 'text'
 }
 
-async function createTable (client: postgres.Sql, domain: string): Promise<void> {
+async function createTable (client: postgres.Sql | postgres.TransactionSql, domain: string): Promise<void> {
   const schema = getSchema(domain)
   const fields: string[] = []
   for (const key in schema) {

@@ -68,7 +68,7 @@ test('rolls back reference price updates if the import audit cannot be inserted'
     '00000000-0000-4000-8000-000000000001' as WorkspaceUuid, hierarchy, {} as ModelDb, 'fixture')
   const factory = new TxFactory(systemAccount.primarySocialId)
   await expect(adapter.tx(new MeasureMetricsContext('fixture', {}),
-    factory.createTxUpdateDoc(material, core.space.Workspace, 'fixture-material' as Ref<Doc>, { referencePrice: 12 }),
+    factory.createTxUpdateDoc<Doc & { referencePrice: number }>(material, core.space.Workspace, 'fixture-material' as Ref<Doc & { referencePrice: number }>, { referencePrice: 12 }),
     factory.createTxCreateDoc(audit, core.space.Workspace, {}, 'materials-price-import:fixture:run' as Ref<Doc>)))
     .rejects.toThrow(failure)
   expect(execute.mock.calls.map(([sql]) => sql.split(' ')[0].replace(';', ''))).toEqual([

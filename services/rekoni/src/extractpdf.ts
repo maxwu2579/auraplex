@@ -49,7 +49,6 @@ export async function extractData (data: string | TypedArray): Promise<RekoniMod
   }
 
   const imageOps = [
-    OPS.paintJpegXObject,
     OPS.paintImageMaskXObject,
     OPS.paintImageMaskXObjectGroup,
     OPS.paintImageXObject,

@@ -218,7 +218,7 @@ const AttachmentUpdateDataSchema = z.object({
 })
 
 // Find params
-const DateOrRecordSchema = z.union([DateSchema, z.record(DateSchema)])
+const DateOrRecordSchema = z.union([DateSchema, z.record(z.string(), DateSchema)])
 
 const FindParamsSchema = z
   .object({
@@ -278,7 +278,7 @@ const FindCollaboratorsParamsSchema = FindParamsSchema.extend({
 const BaseEventSchema = z
   .object({
     _id: z.string().optional(),
-    _eventExtra: z.record(z.any()).optional()
+    _eventExtra: z.record(z.string(), z.any()).optional()
   })
   .strict()
 
@@ -314,7 +314,7 @@ const UpdatePatchEventSchema = BaseEventSchema.extend({
   messageId: MessageIDSchema.optional(),
 
   content: MarkdownSchema.optional(),
-  extra: z.record(z.any()).optional(),
+  extra: z.record(z.string(), z.any()).optional(),
   language: z.string().optional(),
 
   socialId: SocialIDSchema,
@@ -457,7 +457,7 @@ const CreatePeerEventSchema = BaseEventSchema.extend({
   cardId: CardIDSchema,
   kind: z.string().nonempty(),
   value: z.string().nonempty(),
-  extra: z.record(z.any()).optional(),
+  extra: z.record(z.string(), z.any()).optional(),
   options: z
     .object({
       newValue: z.boolean().optional()
