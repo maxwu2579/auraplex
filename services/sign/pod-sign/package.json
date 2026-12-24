@@ -72,7 +72,7 @@
     "@signpdf/utils": "^3.2.4",
     "node-forge": "^1.4.4",
     "pdf-lib": "^1.12.0",
-    "mongodb": "^7.8.0",
+    "mongodb": "^7.9.0",
     "@hcengineering/analytics-service": "workspace:^0.7.19"
   }
 }

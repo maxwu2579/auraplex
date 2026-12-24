@@ -89,10 +89,10 @@
     "fast-equals": "^5.2.2",
     "form-data": "^4.0.6",
     "js-tiktoken": "^1.0.14",
-    "mongodb": "^7.8.0",
+    "mongodb": "^7.9.0",
     "openai": "^4.56.0",
-    "uuid": "^8.3.2",
-    "ws": "^8.21.0"
+    "uuid": "^11.1.1",
+    "ws": "^8.23.0"
   },
   "bashScripts": {
     "run-local": "cross-env APP_ID=$(cat ../../../../uberflow_private/appid) PRIVATE_KEY=\"$(cat ../../../../uberflow_private/private-key.pem)\" CLIENT_ID=$(cat ../../../../uberflow_private/client-id) CLIENT_SECRET=$(cat ../../../../uberflow_private/client-secret) SERVER_SECRET=secret ACCOUNTS_URL=http://localhost:3000/ COLLABORATOR_URL=http://localhost:3078 MINIO_ACCESS_KEY=minioadmin MINIO_SECRET_KEY=minioadmin MINIO_ENDPOINT=localhost ts-node src/index.ts"

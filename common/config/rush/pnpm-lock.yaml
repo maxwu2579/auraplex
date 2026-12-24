@@ -19845,10 +19845,10 @@ importers:
         specifier: workspace:^0.7.0
         version: link:../departments
       '@hcengineering/document':
-        specifier: workspace:*
+        specifier: workspace:^0.7.0
         version: link:../document
       '@hcengineering/drive':
-        specifier: workspace:*
+        specifier: workspace:^0.7.0
         version: link:../drive
       '@hcengineering/hr':
         specifier: workspace:^0.7.0
@@ -19863,7 +19863,7 @@ importers:
         specifier: workspace:^0.7.0
         version: link:../process
       '@hcengineering/rank':
-        specifier: workspace:*
+        specifier: workspace:^0.7.18
         version: link:../../foundations/core/packages/rank
       '@hcengineering/task':
         specifier: workspace:^0.7.0
@@ -19884,7 +19884,7 @@ importers:
         specifier: 1.4.0
         version: 1.4.0
       qrcode:
-        specifier: 1.5.4
+        specifier: ^1.5.4
         version: 1.5.4
       svelte:
         specifier: ^5.55.7
@@ -19900,7 +19900,7 @@ importers:
         specifier: ^22.18.1
         version: 22.20.8
       '@types/qrcode':
-        specifier: 1.5.5
+        specifier: ^1.5.5
         version: 1.5.5
       sass:
         specifier: ^1.80.0
@@ -38072,7 +38072,7 @@ importers:
         specifier: ^1.12.1
         version: 1.12.1
       qrcode:
-        specifier: 1.5.4
+        specifier: ^1.5.4
         version: 1.5.4
       sharp:
         specifier: ^0.35.5
@@ -43601,7 +43601,7 @@ importers:
         specifier: workspace:^0.7.26
         version: link:../../foundations/core/packages/core
       '@hcengineering/kafka':
-        specifier: workspace:^0.7.20
+        specifier: workspace:^0.7.18
         version: link:../../foundations/server/packages/kafka
       '@hcengineering/notification':
         specifier: workspace:^0.7.0

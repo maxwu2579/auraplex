@@ -63,10 +63,10 @@
     "@hcengineering/server-storage": "workspace:^0.7.16",
     "image-size": "^2.0.3",
     "kafkajs": "^2.2.4",
-    "markdown-it": "^14.3.2",
-    "sanitize-html": "^2.15.0",
+    "markdown-it": "^14.3.3",
+    "sanitize-html": "^2.18.0",
     "turndown": "^7.2.0",
-    "uuid": "^8.3.2",
+    "uuid": "^11.1.1",
     "striptags": "^3.2.0"
   }
 }

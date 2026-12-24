@@ -38,7 +38,7 @@
   "dependencies": {
     "@hcengineering/mongo": "workspace:^0.7.16",
     "@hcengineering/postgres": "workspace:^0.7.22",
-    "mongodb": "^7.8.0",
+    "mongodb": "^7.9.0",
     "postgres": "^3.4.7",
     "@hcengineering/platform": "workspace:^0.7.20",
     "@hcengineering/core": "workspace:^0.7.26",
