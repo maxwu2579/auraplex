@@ -24,7 +24,8 @@ test.describe('workbench tests', () => {
   })
   test('check-for-last-loc', async ({ page }) => {
     await page.click('[id="app-recruit\\:string\\:RecruitApplication"]')
-    await expect(page).toHaveURL(`${PlatformURI}/workbench/sanity-ws/recruit`)
+    // An app opens on its first page
+    await expect(page).toHaveURL(`${PlatformURI}/workbench/sanity-ws/recruit/vacancies`)
     const urlToCheck = page.url()
     await page.goto(`${PlatformURI}`)
     await expect(page).toHaveURL(urlToCheck)

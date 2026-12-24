@@ -108,8 +108,10 @@ export class ChannelPage extends CommonPage {
   async sendMention (message: string, categoryName?: string): Promise<void> {
     for (let i = 0; i < 3; i++) {
       try {
+        await this.inputMessage().fill('')
         await this.inputMessage().fill(`@${message}`)
-        await this.selectMention(message, categoryName)
+        // A person who has just joined is found once the search index has them: ask again after a while
+        await this.selectMention(message, categoryName, 8000)
         break
       } catch (error: any) {
         if (i === 2) {

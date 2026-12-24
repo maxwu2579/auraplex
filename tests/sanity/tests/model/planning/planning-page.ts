@@ -27,7 +27,7 @@ export class PlanningPage extends CalendarPage {
   readonly buttonPopupCreateDueDate = (): Locator => this.popup().locator('button#dueDateButton')
   readonly buttonPanelCreateDueDate = (): Locator => this.panel().locator('button#dueDateButton')
   readonly buttonPopupCreatePriority = (): Locator => this.popup().locator('button#priorityButton')
-  readonly buttonPanelCreatePriority = (): Locator => this.panel().locator('button#priorityButton')
+  readonly selectPanelPriority = (): Locator => this.panel().getByLabel('Priority', { exact: true })
   readonly buttonPopupCreateVisible = (): Locator => this.popup().locator('button#visibleButton')
   readonly buttonPanelCreateVisible = (): Locator => this.panel().locator('button#visibleButton')
   readonly buttonPopupVisibleToEveryone = (): Locator =>
@@ -64,7 +64,6 @@ export class PlanningPage extends CalendarPage {
       'div.slots-content div.flex-row-top.justify-between div.flex-row-center .hulyButton:first-child span'
     )
 
-  readonly textPanelPriority = (): Locator => this.panel().locator('button#priorityButton svg')
   readonly textPanelVisible = (): Locator =>
     this.panel().locator('div.hulyHeader-titleGroup > button:nth-child(3) > span')
 
@@ -206,8 +205,12 @@ export class PlanningPage extends CalendarPage {
       }
     }
     if (data.priority != null) {
-      await (popup ? this.buttonPopupCreatePriority().click() : this.buttonPanelCreatePriority().click())
-      await this.selectListItem(data.priority)
+      if (popup) {
+        await this.buttonPopupCreatePriority().click()
+        await this.selectListItem(data.priority)
+      } else {
+        await this.selectPanelPriority().selectOption({ label: data.priority })
+      }
     }
     if (data.visible != null) {
       await (popup ? this.buttonPopupCreateVisible().click() : this.buttonPanelCreateVisible().click())
@@ -335,8 +338,7 @@ export class PlanningPage extends CalendarPage {
       await expect(this.textPanelDueDate()).toHaveText(data.duedate)
     }
     if (data.priority != null) {
-      const classAttribute = await this.textPanelPriority().getAttribute('class')
-      expect(classAttribute).toContain(data.priority)
+      await expect(this.selectPanelPriority()).toHaveValue(data.priority.toLowerCase())
     }
     if (data.visible != null) {
       await expect(this.textPanelVisible()).toHaveText(data.visible)

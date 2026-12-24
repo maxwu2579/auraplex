@@ -44,7 +44,10 @@
   let selectedItem: string | undefined = type
 
   const dispatch = createEventDispatcher()
-  $: {
+  // Report real changes only: a change on opening makes the project form drop its saved default status
+  let reportedItem = selectedItem
+  $: if (selectedItem !== reportedItem) {
+    reportedItem = selectedItem
     type = selectedItem === undefined ? undefined : (selectedItem as Ref<ProjectType>)
     dispatch('change', type)
   }

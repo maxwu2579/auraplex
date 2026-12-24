@@ -8,20 +8,20 @@ export class OwnersPage {
   }
 
   owner = (ownerName: string): Locator => this.page.getByRole('link', { name: ownerName })
-  spacesAdminText = (): Locator => this.page.getByText('Admin Members')
+  spacesAdminText = (): Locator => this.page.getByText('Space administrators')
   // Sidebar "Members" nav item clashes with Spaces role pickers (label "Members"). Scope to settings content
-  // and the "Admin" role row — Spaces.svelte renders one AccountArrayEditor per role.
+  // and the "Administrator" role row — Spaces.svelte renders one AccountArrayEditor per role.
   addMemberButton = (): Locator =>
     this.page
       .locator('.antiPanel-component.filledNav')
       .locator('.antiGrid-row')
-      .filter({ has: this.page.locator('.antiGrid-row__header', { hasText: /^Admin$/ }) })
+      .filter({ has: this.page.locator('.antiGrid-row__header', { hasText: /^\s*Administrator\s*$/ }) })
       .getByRole('button', { name: 'Members' })
 
   selectMember = (memberName: string): Locator => this.page.getByRole('button', { name: memberName })
   workspaceLogo = (): Locator => this.page.locator('.hulyComponent .hulyAvatar-container')
   publicTemplate = (): Locator => this.page.getByText('Public templates')
-  createTemplate = (): Locator => this.page.getByRole('button', { name: 'CREATE TEMPLATE' })
+  createTemplate = (): Locator => this.page.locator('#create-template').getByRole('button', { name: 'CREATE TEMPLATE' })
   saveTemplate = (): Locator => this.page.getByRole('button', { name: 'Save template' })
   newTemplateName = (): Locator => this.page.getByPlaceholder('New template')
   templateName = (name: string): Locator => this.page.locator('span').filter({ hasText: name })

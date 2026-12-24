@@ -74,7 +74,7 @@ test.describe('Planning ToDo tests', () => {
       title: 'ToDo For Edit',
       description: 'For Edit todo',
       duedate: 'today',
-      priority: 'Medium',
+      priority: 'High',
       visible: 'FreeBusy',
       createLabel: true,
       labels: `EDIT-TODO-${generateId()}`,
@@ -103,7 +103,6 @@ test.describe('Planning ToDo tests', () => {
     await planningPage.openToDoByName(editToDo.title)
     await planningPage.checkToDo({
       ...editToDo,
-      priority: 'medium',
       duedate: `${dateEnd.getMonth() + 1}/${dateEnd.getDate()}/${dateEnd.getFullYear()}`,
       slots: [
         {

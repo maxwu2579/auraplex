@@ -204,6 +204,9 @@ export function ToolbarControlPlugin (editor: Editor, options: ToolbarOptions): 
 
         if (tr.docChanged) {
           const prevCursor = prev.cursor
+          // A change that arrives while the user works elsewhere (an uploaded picture, another
+          // author) must not bring the toolbar up over that place
+          if (prevCursor === null && !editor.isFocused) return prev
           const source = prevCursor?.source ?? CursorSource.Selection
 
           const range: Range = {
@@ -384,6 +387,13 @@ export function ToolbarControlPlugin (editor: Editor, options: ToolbarOptions): 
 
       const tippyNode = tippy(view.dom, getTippyProps())
 
+      // The buttons are rendered after the toolbar is shown: place it again once its size is known,
+      // otherwise it moves away under the pointer on the first click
+      const resizeObserver = new ResizeObserver(() => {
+        void tippyNode.popperInstance?.update()
+      })
+      resizeObserver.observe(container)
+
       editor.on('transaction', ({ editor, transaction: tr }) => {
         const meta = tr.getMeta(toolbarPluginKey) as ToolbarControlTxMeta
         const loadingState = tr.getMeta('loadingState') as boolean | undefined
@@ -422,6 +432,7 @@ export function ToolbarControlPlugin (editor: Editor, options: ToolbarOptions): 
 
       return {
         destroy () {
+          resizeObserver.disconnect()
           tippyNode.destroy()
           window.removeEventListener('mousemove', mousemove)
           window.removeEventListener('mousedown', mousedown)

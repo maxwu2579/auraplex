@@ -104,6 +104,9 @@ services:
       retries: 10
   datalake:
     image: hardcoreeng/datalake
+    # Downloads are checked against the transactor, which is reached by this name
+    extra_hosts:
+      - 'huly.local:host-gateway'
     depends_on:
       minio:
         condition: service_healthy

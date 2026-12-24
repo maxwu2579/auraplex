@@ -33,8 +33,10 @@ function hasTooltip (options: LabelAndProps | undefined): options is LabelAndPro
 
 export function tooltip (node: HTMLElement, options?: LabelAndProps): any {
   let opt = options
-  const show = (): void => {
+  const show = (event: MouseEvent): void => {
     if (!hasTooltip(opt)) return
+    // A tooltip that opens while something is dragged covers the place to drop it
+    if (event.buttons !== 0 && opt.kind !== 'submenu') return
     const shown = !!(storedValue.label !== undefined || storedValue.component !== undefined)
     if (!shown) {
       if (opt?.kind !== 'submenu' || opt.timeout !== undefined) {

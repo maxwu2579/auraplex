@@ -299,7 +299,7 @@ test.describe('Planning ToDo tests', () => {
       title: `ToDo with label-${generateId()}`,
       description: 'Description for ToDo with label',
       duedate: 'today',
-      priority: 'Medium',
+      priority: 'High',
       visible: 'FreeBusy',
       labels: `TAG-${generateId()}`,
       createLabel: true
@@ -309,7 +309,7 @@ test.describe('Planning ToDo tests', () => {
       title: `ToDo without label-${generateId()}`,
       description: 'Description for ToDo without label',
       duedate: 'today',
-      priority: 'Medium',
+      priority: 'High',
       visible: 'FreeBusy'
     }
 

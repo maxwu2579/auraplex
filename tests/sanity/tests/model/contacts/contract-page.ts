@@ -66,7 +66,10 @@ export class ContractPage {
   readonly openNewMember = (member: string): Locator => this.page.locator(`.card a:has-text("${member}")`)
   readonly newMemberAdded = (): Locator => this.page.getByText('New Members: Chen Rosamund')
   readonly stateApplication = (role: string): Locator => this.page.getByRole('cell', { name: role })
-  readonly commentApplication = (): Locator => this.page.getByRole('button', { name: '1', exact: true })
+  // The count of today's tasks in the sidebar can be 1 too
+  readonly commentApplication = (): Locator =>
+    this.page.getByRole('button', { name: '1', exact: true }).and(this.page.locator('.antiButton'))
+
   readonly commentDescription = (): Locator => this.page.getByText('Test Application')
   readonly buttonClosePanel = (): Locator => this.page.locator('button#btnPClose')
 

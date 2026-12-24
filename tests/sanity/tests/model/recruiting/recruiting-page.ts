@@ -28,7 +28,7 @@ export class RecruitingPage {
   newTalentLastName = (): Locator => this.page.getByPlaceholder('Last name')
   newTalentModalPath = (): Locator => this.page.getByText('Person New Talent')
   recruitApplicationButton = (): Locator => this.page.locator('[id="app-recruit\\:string\\:RecruitApplication"]')
-  applicationsLink = (): Locator => this.page.locator('text=/^Applications/')
+  applicationsLink = (): Locator => this.page.getByRole('button', { name: 'Applications', exact: true })
   talentsLink = (): Locator => this.page.locator('.antiPanel-navigator').locator('text=Talents')
   vacanciesLink = (): Locator => this.page.locator('.antiPanel-navigator').locator('text=Vacancies')
   softwareEngineerLink = (): Locator => this.page.locator('text=Software Engineer')
@@ -37,7 +37,7 @@ export class RecruitingPage {
 
   generalChatLink = (): Locator => this.page.locator('.antiPanel-navigator').locator('text=general')
   contactsButton = (): Locator => this.page.locator('[id="app-contact\\:string\\:Contacts"]')
-  employeeSection = (): Locator => this.page.getByRole('button', { name: 'Employee' })
+  employeeSection = (): Locator => this.page.locator('.hulyNavItem-container', { hasText: 'Employee' })
   johnAppleseed = (): Locator => this.page.locator('text=Appleseed John')
 
   async clickRecruitApplication (): Promise<void> {
