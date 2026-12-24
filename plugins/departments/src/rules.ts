@@ -1,16 +1,48 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 // Automation rules: "when → if → do". Pure helpers shared by the settings page (dry run),
 // the server triggers and the scheduled overdue check, so all three decide the same way.
-import { matchesWhatsappEvent, validWhatsappCondition, type WhatsappCondition, type WhatsappEvent, type AccountUuid, type Doc, type Ref } from '@hcengineering/core'
+import {
+  matchesWhatsappEvent,
+  validWhatsappCondition,
+  type WhatsappCondition,
+  type WhatsappEvent,
+  type AccountUuid,
+  type Doc,
+  type Ref
+} from '@hcengineering/core'
 import type { Department } from '@hcengineering/hr'
 import type { DepartmentAccess, Order, OrderStage } from './index'
 
-export type RuleTriggerKind = 'stageDone' | 'stageStart' | 'paid' | 'stageOverdue' | 'appApproved' | 'appRejected' | 'waMessage'
-export const ruleTriggerKinds: RuleTriggerKind[] = ['stageDone', 'stageStart', 'paid', 'stageOverdue', 'appApproved', 'appRejected', 'waMessage']
+export type RuleTriggerKind =
+  'stageDone' | 'stageStart' | 'paid' | 'stageOverdue' | 'appApproved' | 'appRejected' | 'waMessage'
+export const ruleTriggerKinds: RuleTriggerKind[] = [
+  'stageDone',
+  'stageStart',
+  'paid',
+  'stageOverdue',
+  'appApproved',
+  'appRejected',
+  'waMessage'
+]
 export const orderTriggerKinds: RuleTriggerKind[] = ['stageDone', 'stageStart', 'paid', 'stageOverdue']
 
-export type RuleTarget = 'deptAdmins' | 'deptSupervisors' | 'deptLeads' | 'stageAssignee' | 'salesOwner' | 'applicant' | 'person' | 'customerOwner'
-export const orderTargets: RuleTarget[] = ['deptLeads', 'deptAdmins', 'deptSupervisors', 'stageAssignee', 'salesOwner', 'person']
+export type RuleTarget =
+  | 'deptAdmins'
+  | 'deptSupervisors'
+  | 'deptLeads'
+  | 'stageAssignee'
+  | 'salesOwner'
+  | 'applicant'
+  | 'person'
+  | 'customerOwner'
+export const orderTargets: RuleTarget[] = [
+  'deptLeads',
+  'deptAdmins',
+  'deptSupervisors',
+  'stageAssignee',
+  'salesOwner',
+  'person'
+]
 export const applicationTargets: RuleTarget[] = ['applicant', 'deptLeads', 'deptAdmins', 'deptSupervisors', 'person']
 
 export type RuleActionKind = 'todo' | 'notify' | 'mail' | 'waReply'
@@ -52,7 +84,11 @@ export interface OrderRule extends Doc {
 }
 
 export type RuleRunResult = 'done' | 'skipped' | 'failed'
-export interface RuleRunMail { to: AccountUuid[], subject: string, text: string }
+export interface RuleRunMail {
+  to: AccountUuid[]
+  subject: string
+  text: string
+}
 export interface RuleRun extends Doc {
   rule: Ref<OrderRule>
   target: Ref<Doc>
@@ -92,7 +128,10 @@ export interface RuleEvent {
   employeeName?: string
 }
 
-export interface TeamLeads { administrators: AccountUuid[], supervisors: AccountUuid[] }
+export interface TeamLeads {
+  administrators: AccountUuid[]
+  supervisors: AccountUuid[]
+}
 
 export type RuleCheck = { ok: true } | { ok: false, reason: string }
 
@@ -112,29 +151,52 @@ export function ruleApplies (rule: Pick<OrderRule, 'trigger' | 'condition'>, eve
   if (condition.department !== undefined && !event.departments.includes(condition.department)) {
     return { ok: false, reason: '部门不符合条件' }
   }
-  if (event.kind === 'waMessage') return event.whatsapp !== undefined && matchesWhatsappEvent(condition, event.whatsapp)
-    ? { ok: true } : { ok: false, reason: 'WhatsApp conditions did not match' }
+  if (event.kind === 'waMessage') {
+    return event.whatsapp !== undefined && matchesWhatsappEvent(condition, event.whatsapp)
+      ? { ok: true }
+      : { ok: false, reason: 'WhatsApp conditions did not match' }
+  }
   if (!contains(event.customer, condition.customer)) return { ok: false, reason: '客户名不含条件里的文字' }
-  if (!contains(event.orderTitle ?? event.appTitle, condition.title)) return { ok: false, reason: '名称不含条件里的文字' }
+  if (!contains(event.orderTitle ?? event.appTitle, condition.title)) {
+    return { ok: false, reason: '名称不含条件里的文字' }
+  }
   return { ok: true }
 }
 
 /** Who the action goes to. Departments come from the action, else from the event. */
 export function ruleRecipients (
-  action: RuleAction, event: RuleEvent, leadsOf: (department: string) => TeamLeads | undefined
+  action: RuleAction,
+  event: RuleEvent,
+  leadsOf: (department: string) => TeamLeads | undefined
 ): AccountUuid[] {
   const departments = action.department !== undefined ? [action.department] : event.departments
   const people: AccountUuid[] = []
   const leads = departments.map(leadsOf).filter((it): it is TeamLeads => it !== undefined)
   switch (action.target) {
-    case 'deptAdmins': leads.forEach((it) => people.push(...it.administrators)); break
-    case 'deptSupervisors': leads.forEach((it) => people.push(...it.supervisors)); break
-    case 'deptLeads': leads.forEach((it) => people.push(...it.administrators, ...it.supervisors)); break
-    case 'stageAssignee': if (event.stageAssignee !== undefined) people.push(event.stageAssignee); break
-    case 'salesOwner': if (event.salesOwner !== undefined) people.push(event.salesOwner); break
-    case 'applicant': if (event.applicant !== undefined) people.push(event.applicant); break
-    case 'customerOwner': if (event.waRecipient !== undefined) people.push(event.waRecipient); break
-    case 'person': if (action.person !== undefined) people.push(action.person); break
+    case 'deptAdmins':
+      leads.forEach((it) => people.push(...it.administrators))
+      break
+    case 'deptSupervisors':
+      leads.forEach((it) => people.push(...it.supervisors))
+      break
+    case 'deptLeads':
+      leads.forEach((it) => people.push(...it.administrators, ...it.supervisors))
+      break
+    case 'stageAssignee':
+      if (event.stageAssignee !== undefined) people.push(event.stageAssignee)
+      break
+    case 'salesOwner':
+      if (event.salesOwner !== undefined) people.push(event.salesOwner)
+      break
+    case 'applicant':
+      if (event.applicant !== undefined) people.push(event.applicant)
+      break
+    case 'customerOwner':
+      if (event.waRecipient !== undefined) people.push(event.waRecipient)
+      break
+    case 'person':
+      if (action.person !== undefined) people.push(action.person)
+      break
   }
   return [...new Set(people)]
 }
@@ -188,7 +250,9 @@ export function ruleRunId (rule: string, eventKey: string): string {
 
 /** Departments a rule is limited to; department admins may only manage rules inside their own. */
 export function ruleDepartments (rule: Pick<OrderRule, 'condition' | 'action'>): string[] {
-  return [rule.condition.department, rule.action.department].filter((it): it is Ref<Department> => it !== undefined && it !== '')
+  return [rule.condition.department, rule.action.department].filter(
+    (it): it is Ref<Department> => it !== undefined && it !== ''
+  )
 }
 
 /** Basic shape check, used by the page before saving and by the server guard. */
@@ -199,28 +263,46 @@ export function validRule (rule: Partial<OrderRule>): boolean {
   if (condition === undefined || condition === null || typeof condition !== 'object') return false
   if (action === undefined || !ruleActionKinds.includes(action.kind)) return false
   const wa = trigger.kind === 'waMessage'
-  if (wa) return ['todo', 'notify', 'waReply'].includes(action.kind) && action.target === 'customerOwner' &&
-    typeof action.title === 'string' && action.title.trim() !== '' && action.title.length <= 500 &&
-    (action.dueDays === undefined || Number.isSafeInteger(action.dueDays) && action.dueDays >= 0 && action.dueDays <= 60) &&
-    validWhatsappCondition(condition)
+  if (wa) {
+    return (
+      ['todo', 'notify', 'waReply'].includes(action.kind) &&
+      action.target === 'customerOwner' &&
+      typeof action.title === 'string' &&
+      action.title.trim() !== '' &&
+      action.title.length <= 500 &&
+      (action.dueDays === undefined ||
+        (Number.isSafeInteger(action.dueDays) && action.dueDays >= 0 && action.dueDays <= 60)) &&
+      validWhatsappCondition(condition)
+    )
+  }
   if (action.kind === 'waReply') return false
   const app = trigger.kind === 'appApproved' || trigger.kind === 'appRejected'
   if (!(app ? applicationTargets : orderTargets).includes(action.target)) return false
   if (action.target === 'person' && (action.person === undefined || action.person === '')) return false
   if (typeof action.title !== 'string' || action.title.trim() === '' || action.title.length > 500) return false
-  if (action.dueDays !== undefined && (!Number.isSafeInteger(action.dueDays) || action.dueDays < 0 || action.dueDays > 60)) return false
-  return [condition.customer, condition.title].every((it) => it === undefined || (typeof it === 'string' && it.length <= 200))
+  if (
+    action.dueDays !== undefined &&
+    (!Number.isSafeInteger(action.dueDays) || action.dueDays < 0 || action.dueDays > 60)
+  ) {
+    return false
+  }
+  return [condition.customer, condition.title].every(
+    (it) => it === undefined || (typeof it === 'string' && it.length <= 200)
+  )
 }
 
 /** An order event: the stage at `index` finished / started / went overdue, or the order was paid. */
 export function orderRuleEvent (
-  kind: RuleTriggerKind, order: Order, index: number, occurrence: string | number
+  kind: RuleTriggerKind,
+  order: Order,
+  index: number,
+  occurrence: string | number
 ): RuleEvent {
   const stage: OrderStage | undefined = order.stages[index]
   const stageId = stage?.id
   return {
     kind,
-    key: `${order._id}|${kind}|${kind === 'paid' ? '' : stageId ?? ''}|${occurrence}`,
+    key: `${order._id}|${kind}|${kind === 'paid' ? '' : (stageId ?? '')}|${occurrence}`,
     target: order,
     label: `${order.number} ${order.title}${stage !== undefined && kind !== 'paid' ? ' · ' + stage.name : ''}`,
     stageId,
@@ -236,8 +318,11 @@ export function orderRuleEvent (
 
 /** An application (card with an approval process) was approved or rejected. */
 export function applicationRuleEvent (
-  kind: 'appApproved' | 'appRejected', card: Doc & { title?: string }, applicant: AccountUuid | undefined,
-  applicantDepartments: string[], occurrence: string | number
+  kind: 'appApproved' | 'appRejected',
+  card: Doc & { title?: string },
+  applicant: AccountUuid | undefined,
+  applicantDepartments: string[],
+  occurrence: string | number
 ): RuleEvent {
   return {
     kind,
@@ -254,6 +339,11 @@ export function applicationRuleEvent (
 /** Departments where someone is a member (any role), used for the applicant's departments. */
 export function memberDepartments (teams: readonly DepartmentAccess[], who: AccountUuid | undefined): string[] {
   if (who === undefined) return []
-  return teams.filter((team) => !team.archived && [team.administrators, team.supervisors, team.employees, team.readers]
-    .some((list) => list.includes(who))).map((team) => team._id)
+  return teams
+    .filter(
+      (team) =>
+        !team.archived &&
+        [team.administrators, team.supervisors, team.employees, team.readers].some((list) => list.includes(who))
+    )
+    .map((team) => team._id)
 }

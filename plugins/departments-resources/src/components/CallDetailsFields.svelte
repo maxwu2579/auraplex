@@ -12,7 +12,16 @@
 <label><Label label={s.CustomerNextDate} /><input type="date" bind:value={next} /></label>
 
 <style>
-  label { display: grid; gap: .4rem; }
-  textarea, input { color: var(--theme-caption-color); background: var(--theme-button-default);
-    border: 1px solid var(--theme-divider-color); border-radius: .35rem; padding: .4rem; }
+  label {
+    display: grid;
+    gap: 0.4rem;
+  }
+  textarea,
+  input {
+    color: var(--theme-caption-color);
+    background: var(--theme-button-default);
+    border: 1px solid var(--theme-divider-color);
+    border-radius: 0.35rem;
+    padding: 0.4rem;
+  }
 </style>

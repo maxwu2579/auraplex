@@ -15,7 +15,10 @@ export interface TvSettings extends Doc {
   key?: string
 }
 
-export interface TvCardLine { label: string, value: string }
+export interface TvCardLine {
+  label: string
+  value: string
+}
 export type TvCardKind = 'pickup' | 'delivery' | 'notice' | 'custom'
 /** A card on the right of the TV: a truck, a notice or anything else. */
 export interface TvCard extends Doc {

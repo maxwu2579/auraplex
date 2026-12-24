@@ -73,7 +73,9 @@
   $: lines = [...peopleOf(visible)].map((who): Line => {
     const p = staff.find((it) => it.personUuid === who)
     const stages = orders.flatMap((o) => o.stages.filter((s) => s.assignee === who))
-    const finished = stages.filter((s) => s.status === 'done' && s.doneOn !== undefined && s.doneOn >= start && s.doneOn < end)
+    const finished = stages.filter(
+      (s) => s.status === 'done' && s.doneOn !== undefined && s.doneOn >= start && s.doneOn < end
+    )
     const used = finished
       .filter((s) => s.startedOn !== undefined)
       .map((s) => ((s.doneOn as number) - (s.startedOn as number)) / DAY)
@@ -105,14 +107,42 @@
   })
 
   function exportExcel (): void {
-    const head = [trackingText(departments.string.TrackingPagePerson), trackingText(departments.string.TrackingPageDepartment), trackingText(departments.string.TrackingPageStagesDone), trackingText(departments.string.TrackingPageAverageDays), trackingText(departments.string.TrackingPageStagesOpen), trackingText(departments.string.TrackingPageTasksDone), trackingText(departments.string.TrackingPageOverdueTasks)]
+    const head = [
+      trackingText(departments.string.TrackingPagePerson),
+      trackingText(departments.string.TrackingPageDepartment),
+      trackingText(departments.string.TrackingPageStagesDone),
+      trackingText(departments.string.TrackingPageAverageDays),
+      trackingText(departments.string.TrackingPageStagesOpen),
+      trackingText(departments.string.TrackingPageTasksDone),
+      trackingText(departments.string.TrackingPageOverdueTasks)
+    ]
     downloadWorkbook(
       createWorkbook([
-        { name: trackingText(departments.string.TrackingPagePerPerson), rows: [head, ...lines.map((it) => [it.name, it.depts, it.stagesDone, it.avgDays, it.stagesOpen, it.tasksDone, it.overdue])] },
+        {
+          name: trackingText(departments.string.TrackingPagePerPerson),
+          rows: [
+            head,
+            ...lines.map((it) => [
+              it.name,
+              it.depts,
+              it.stagesDone,
+              it.avgDays,
+              it.stagesOpen,
+              it.tasksDone,
+              it.overdue
+            ])
+          ]
+        },
         {
           name: trackingText(departments.string.TrackingPagePerDepartment),
           rows: [
-            [trackingText(departments.string.TrackingPageDepartment), trackingText(departments.string.TrackingPageStagesDone), trackingText(departments.string.TrackingPageStagesOpen), trackingText(departments.string.TrackingPageTasksDone), trackingText(departments.string.TrackingPageOverdueTasks)],
+            [
+              trackingText(departments.string.TrackingPageDepartment),
+              trackingText(departments.string.TrackingPageStagesDone),
+              trackingText(departments.string.TrackingPageStagesOpen),
+              trackingText(departments.string.TrackingPageTasksDone),
+              trackingText(departments.string.TrackingPageOverdueTasks)
+            ],
             ...totals.map((it) => [it.name, it.stagesDone, it.stagesOpen, it.tasksDone, it.overdue])
           ]
         }
@@ -123,35 +153,65 @@
   }
   function trackingText (id: IntlString, params: Record<string, string | number> = {}): string {
     let result: string = id
-    translateCB(id, params, $languageStore, (value) => { result = value })
+    translateCB(id, params, $languageStore, (value) => {
+      result = value
+    })
     return result
   }
 </script>
 
 <section class="workload">
-  <Header adaptive="disabled"><Breadcrumb label={departments.string.TrackingPageWorkload} size="large" isCurrent /></Header>
+  <Header adaptive="disabled"
+    ><Breadcrumb label={departments.string.TrackingPageWorkload} size="large" isCurrent /></Header
+  >
   {#if !owner && visible.length === 0}
     <p class="hint"><Label label={departments.string.TrackingPageWorkloadDenied} /></p>
   {:else}
     <div class="row">
-      <button class:on={period === 'week'} on:click={() => (period = 'week')}><Label label={departments.string.TrackingPageThisWeek} /></button>
-      <button class:on={period === 'lastweek'} on:click={() => (period = 'lastweek')}><Label label={departments.string.TrackingPageLastWeek} /></button>
-      <button class:on={period === 'month'} on:click={() => (period = 'month')}><Label label={departments.string.TrackingPageLastMonth} /></button>
+      <button class:on={period === 'week'} on:click={() => (period = 'week')}
+        ><Label label={departments.string.TrackingPageThisWeek} /></button
+      >
+      <button class:on={period === 'lastweek'} on:click={() => (period = 'lastweek')}
+        ><Label label={departments.string.TrackingPageLastWeek} /></button
+      >
+      <button class:on={period === 'month'} on:click={() => (period = 'month')}
+        ><Label label={departments.string.TrackingPageLastMonth} /></button
+      >
       <button on:click={exportExcel}><Label label={departments.string.TrackingPageExportExcel} /></button>
     </div>
     <h3><Label label={departments.string.TrackingPagePerDepartment} /></h3>
     <table>
-      <thead><tr><th><Label label={departments.string.TrackingPageDepartment} /></th><th><Label label={departments.string.TrackingPageStagesDone} /></th><th><Label label={departments.string.TrackingPageInProgress} /></th><th><Label label={departments.string.TrackingPageTasksDone} /></th><th><Label label={departments.string.TrackingPageOverdueTasks} /></th></tr></thead>
+      <thead
+        ><tr
+          ><th><Label label={departments.string.TrackingPageDepartment} /></th><th
+            ><Label label={departments.string.TrackingPageStagesDone} /></th
+          ><th><Label label={departments.string.TrackingPageInProgress} /></th><th
+            ><Label label={departments.string.TrackingPageTasksDone} /></th
+          ><th><Label label={departments.string.TrackingPageOverdueTasks} /></th></tr
+        ></thead
+      >
       <tbody>
         {#each totals as it (it.name)}
-          <tr><td>{it.name}</td><td>{it.stagesDone}</td><td>{it.stagesOpen}</td><td>{it.tasksDone}</td><td class:late={it.overdue > 0}>{it.overdue}</td></tr>
+          <tr
+            ><td>{it.name}</td><td>{it.stagesDone}</td><td>{it.stagesOpen}</td><td>{it.tasksDone}</td><td
+              class:late={it.overdue > 0}>{it.overdue}</td
+            ></tr
+          >
         {/each}
       </tbody>
     </table>
     <h3><Label label={departments.string.TrackingPageEachPerson} /></h3>
     <table>
       <thead
-        ><tr><th><Label label={departments.string.TrackingPagePerson} /></th><th><Label label={departments.string.TrackingPageDepartment} /></th><th><Label label={departments.string.TrackingPageStagesDone} /></th><th><Label label={departments.string.TrackingPageAverageDays} /></th><th><Label label={departments.string.TrackingPageInProgress} /></th><th><Label label={departments.string.TrackingPageTasksDone} /></th><th><Label label={departments.string.TrackingPageOverdueTasks} /></th></tr></thead
+        ><tr
+          ><th><Label label={departments.string.TrackingPagePerson} /></th><th
+            ><Label label={departments.string.TrackingPageDepartment} /></th
+          ><th><Label label={departments.string.TrackingPageStagesDone} /></th><th
+            ><Label label={departments.string.TrackingPageAverageDays} /></th
+          ><th><Label label={departments.string.TrackingPageInProgress} /></th><th
+            ><Label label={departments.string.TrackingPageTasksDone} /></th
+          ><th><Label label={departments.string.TrackingPageOverdueTasks} /></th></tr
+        ></thead
       >
       <tbody>
         {#each lines as it (it.who)}
@@ -167,9 +227,23 @@
 </section>
 
 <style>
-  .workload { display: flex; flex-direction: column; gap: 0.6rem; padding: 1rem 1.25rem; height: 100%; overflow: auto; }
-  h2, h3 { margin: 0; }
-  .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .workload {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem 1.25rem;
+    height: 100%;
+    overflow: auto;
+  }
+  h2,
+  h3 {
+    margin: 0;
+  }
+  .row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
   button {
     color: var(--theme-content-color);
     background: var(--theme-button-default);
@@ -179,9 +253,25 @@
     font: inherit;
     cursor: pointer;
   }
-  button.on { border-color: var(--theme-caption-color); }
-  table { border-collapse: collapse; }
-  th, td { text-align: left; padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--theme-divider-color); white-space: nowrap; }
-  td.late { color: var(--theme-error-color); font-weight: 600; }
-  .hint { color: var(--theme-dark-color); margin: 0; }
+  button.on {
+    border-color: var(--theme-caption-color);
+  }
+  table {
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 0.35rem 0.6rem;
+    border-bottom: 1px solid var(--theme-divider-color);
+    white-space: nowrap;
+  }
+  td.late {
+    color: var(--theme-error-color);
+    font-weight: 600;
+  }
+  .hint {
+    color: var(--theme-dark-color);
+    margin: 0;
+  }
 </style>

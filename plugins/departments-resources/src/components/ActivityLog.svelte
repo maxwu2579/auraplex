@@ -68,7 +68,7 @@
   $: choosable = staff.filter((it) => owner || peopleOf(visible).has(it.personUuid as AccountUuid))
 
   const accountOfPerson = (personRef: Ref<Doc>): AccountUuid | undefined =>
-    staff.find((it) => it._id === personRef)?.personUuid as AccountUuid | undefined
+    staff.find((it) => it._id === personRef)?.personUuid
   $: bySocial = new Map(socials.map((it) => [it._id as string, accountOfPerson(it.attachedTo)]))
   $: name = (id: AccountUuid | undefined): string => {
     const p = staff.find((it) => it.personUuid === id)
@@ -135,7 +135,16 @@
     return text
   }
   const comments = ['chunter:class:ChatMessage', 'chunter:class:ThreadMessage']
-  const auditText: Record<string, IntlString> = { update: departments.string.TrackingPageUpdate, delete: departments.string.TrackingPageRemove, login: departments.string.TrackingPageLogin, view: departments.string.TrackingPageOpen, export: departments.string.TrackingPageExport, search: departments.string.TrackingPageSearch, alert: departments.string.TrackingPageAlert, whatsapp: departments.string.TrackingPageWhatsapp }
+  const auditText: Record<string, IntlString> = {
+    update: departments.string.TrackingPageUpdate,
+    delete: departments.string.TrackingPageRemove,
+    login: departments.string.TrackingPageLogin,
+    view: departments.string.TrackingPageOpen,
+    export: departments.string.TrackingPageExport,
+    search: departments.string.TrackingPageSearch,
+    alert: departments.string.TrackingPageAlert,
+    whatsapp: departments.string.TrackingPageWhatsapp
+  }
   const labels = new Map<string, string>()
   async function classLabel (_class: Ref<Class<Doc>>): Promise<string> {
     const cached = labels.get(_class)
@@ -154,7 +163,7 @@
   }
   const titleOf = (doc: Record<string, unknown> | undefined): string => {
     for (const key of ['identifier', 'title', 'name', 'number', 'code']) {
-      if (typeof doc?.[key] === 'string' && doc[key] !== '') return doc[key] as string
+      if (typeof doc?.[key] === 'string' && doc[key] !== '') return doc[key]
     }
     return ''
   }
@@ -169,7 +178,9 @@
       const socialIds =
         people === undefined
           ? undefined
-          : socials.filter((it) => people?.has(accountOfPerson(it.attachedTo) as AccountUuid)).map((it) => it._id as PersonId)
+          : socials
+            .filter((it) => people?.has(accountOfPerson(it.attachedTo) as AccountUuid))
+            .map((it) => it._id as PersonId)
       const txes = await client.findAll(
         core.class.TxCUD,
         {
@@ -198,7 +209,9 @@
           const title = titleOf((tx as TxCreateDoc<Doc>).attributes as unknown as Record<string, unknown>)
           if (title !== '') titles.set(tx.objectId, title)
         }
-        if (!titles.has(tx.objectId)) byClass.set(tx.objectClass, (byClass.get(tx.objectClass) ?? new Set()).add(tx.objectId))
+        if (!titles.has(tx.objectId)) {
+          byClass.set(tx.objectClass, (byClass.get(tx.objectClass) ?? new Set()).add(tx.objectId))
+        }
       }
       for (const [_class, ids] of byClass) {
         try {
@@ -208,7 +221,10 @@
       }
       const next: Row[] = []
       for (const tx of work) {
-        const cls = tx.objectClass === departments.class.OrderAction ? trackingText(departments.string.TrackingPageOrderAction) : await classLabel(tx.objectClass)
+        const cls =
+          tx.objectClass === departments.class.OrderAction
+            ? trackingText(departments.string.TrackingPageOrderAction)
+            : await classLabel(tx.objectClass)
         const isComment = comments.includes(tx.objectClass)
         const k =
           tx._class === core.class.TxCreateDoc
@@ -226,7 +242,11 @@
               : (tx as TxMixin<Doc, Doc>).attributes
           const parts: string[] = []
           for (const [key, value] of Object.entries(ops as Record<string, unknown>)) {
-            parts.push(key.startsWith('$') ? `${key}: ${short(value)}` : `${await fieldLabel(tx.objectClass, key)}：${short(value)}`)
+            parts.push(
+              key.startsWith('$')
+                ? `${key}: ${short(value)}`
+                : `${await fieldLabel(tx.objectClass, key)}：${short(value)}`
+            )
           }
           detail = parts.join('；')
         } else if (isComment) {
@@ -239,7 +259,10 @@
         next.push({
           at: tx.modifiedOn,
           who: bySocial.get(tx.modifiedBy),
-          kind: tx.objectClass === departments.class.OrderAction ? trackingText(departments.string.TrackingPageOrderAction) : k,
+          kind:
+            tx.objectClass === departments.class.OrderAction
+              ? trackingText(departments.string.TrackingPageOrderAction)
+              : k,
           what: `${cls}${titles.get(tx.objectId) !== undefined && titles.get(tx.objectId) !== '' ? '：' + titles.get(tx.objectId) : ''}`,
           detail
         })
@@ -250,7 +273,13 @@
           who: ev.actor,
           kind: auditText[ev.kind] === undefined ? ev.kind : trackingText(auditText[ev.kind]),
           what: ev.label,
-          detail: ev.kind !== 'update' && ev.count > 1 ? trackingText(departments.string.TrackingPageRepeat, { count: ev.count, first: new Date(ev.firstOn).toLocaleTimeString() }) : ''
+          detail:
+            ev.kind !== 'update' && ev.count > 1
+              ? trackingText(departments.string.TrackingPageRepeat, {
+                count: ev.count,
+                first: new Date(ev.firstOn).toLocaleTimeString()
+              })
+              : ''
         })
       }
       rows = next.sort((a, b) => b.at - a.at)
@@ -263,53 +292,105 @@
   // Search in the loaded records: person, action, object and details.
   let search = ''
   $: needle = search.trim().toLowerCase()
-  $: shown = rows.filter((it) => (kind === '' || it.kind === kind) &&
-    (needle === '' || [name(it.who), it.kind, it.what, it.detail].some((text) => text.toLowerCase().includes(needle))))
+  $: shown = rows.filter(
+    (it) =>
+      (kind === '' || it.kind === kind) &&
+      (needle === '' || [name(it.who), it.kind, it.what, it.detail].some((text) => text.toLowerCase().includes(needle)))
+  )
 
   function exportExcel (): void {
     const sheet = [
-      [trackingText(departments.string.TrackingPageWhen), trackingText(departments.string.TrackingPageWho), trackingText(departments.string.TrackingPageAction), trackingText(departments.string.TrackingPageObject), trackingText(departments.string.TrackingPageChanges)],
+      [
+        trackingText(departments.string.TrackingPageWhen),
+        trackingText(departments.string.TrackingPageWho),
+        trackingText(departments.string.TrackingPageAction),
+        trackingText(departments.string.TrackingPageObject),
+        trackingText(departments.string.TrackingPageChanges)
+      ],
       ...shown.map((it) => [new Date(it.at).toLocaleString(), name(it.who), it.kind, it.what, it.detail])
     ]
-    downloadWorkbook(createWorkbook([{ name: trackingText(departments.string.TrackingPageActivity), rows: sheet }]), `${$languageStore === 'zh' ? '操作记录' : 'Activity'}_${from}_${to}.xlsx`)
+    downloadWorkbook(
+      createWorkbook([{ name: trackingText(departments.string.TrackingPageActivity), rows: sheet }]),
+      `${$languageStore === 'zh' ? '操作记录' : 'Activity'}_${from}_${to}.xlsx`
+    )
     void recordAudit('export', trackingText(departments.string.TrackingPageExportActivity, { count: shown.length }))
   }
   function trackingText (id: IntlString, params: Record<string, string | number> = {}): string {
     let result: string = id
-    translateCB(id, params, $languageStore, (value) => { result = value })
+    translateCB(id, params, $languageStore, (value) => {
+      result = value
+    })
     return result
   }
 </script>
 
 <section class="log">
-  <Header adaptive="disabled"><Breadcrumb label={departments.string.TrackingPageActivity} size="large" isCurrent /></Header>
+  <Header adaptive="disabled"
+    ><Breadcrumb label={departments.string.TrackingPageActivity} size="large" isCurrent /></Header
+  >
   {#if !owner && visible.length === 0}
     <p class="hint"><Label label={departments.string.TrackingPageNoAccess} /></p>
   {:else}
     <div class="filters">
-      <label><Label label={departments.string.TrackingPageDepartment} /><select bind:value={dept}>
-          <option value="">{owner ? trackingText(departments.string.TrackingPageAll) : trackingText(departments.string.TrackingPageAllVisible)}</option>
+      <label
+        ><Label label={departments.string.TrackingPageDepartment} /><select bind:value={dept}>
+          <option value=""
+            >{owner
+              ? trackingText(departments.string.TrackingPageAll)
+              : trackingText(departments.string.TrackingPageAllVisible)}</option
+          >
           {#each visible as d (d._id)}<option value={d._id}>{d.name}</option>{/each}
-        </select></label>
-      <label><Label label={departments.string.TrackingPagePerson} /><select bind:value={person}>
+        </select></label
+      >
+      <label
+        ><Label label={departments.string.TrackingPagePerson} /><select bind:value={person}>
           <option value=""><Label label={departments.string.TrackingPageAll} /></option>
           {#each choosable as p (p._id)}<option value={p.personUuid}>{formatName(p.name)}</option>{/each}
-        </select></label>
+        </select></label
+      >
       <label><Label label={departments.string.TrackingPageFrom} /><input type="date" bind:value={from} /></label>
       <label><Label label={departments.string.TrackingPageTo} /><input type="date" bind:value={to} /></label>
-      <label><Label label={departments.string.TrackingPageType} /><select bind:value={kind}>
+      <label
+        ><Label label={departments.string.TrackingPageType} /><select bind:value={kind}>
           <option value=""><Label label={departments.string.TrackingPageAll} /></option>
-          {#each [trackingText(departments.string.TrackingPageCreate), trackingText(departments.string.TrackingPageUpdate), trackingText(departments.string.TrackingPageRemove), trackingText(departments.string.TrackingPageComment), trackingText(departments.string.TrackingPageOrderAction), trackingText(departments.string.TrackingPageLogin), trackingText(departments.string.TrackingPageOpen), trackingText(departments.string.TrackingPageExport), trackingText(departments.string.TrackingPageAlert)] as k}<option value={k}>{k}</option>{/each}
-        </select></label>
-      <label><Label label={departments.string.TrackingPageSearch} /><input type="search" placeholder={trackingText(departments.string.TrackingPageSearchPlaceholder)} bind:value={search} /></label>
-      <button disabled={loading} on:click={load}>{loading ? trackingText(departments.string.TrackingPageLoading) : trackingText(departments.string.TrackingPageQuery)}</button>
-      <button disabled={shown.length === 0} on:click={exportExcel}><Label label={departments.string.TrackingPageExportExcel} /></button>
+          {#each [trackingText(departments.string.TrackingPageCreate), trackingText(departments.string.TrackingPageUpdate), trackingText(departments.string.TrackingPageRemove), trackingText(departments.string.TrackingPageComment), trackingText(departments.string.TrackingPageOrderAction), trackingText(departments.string.TrackingPageLogin), trackingText(departments.string.TrackingPageOpen), trackingText(departments.string.TrackingPageExport), trackingText(departments.string.TrackingPageAlert)] as k}<option
+              value={k}>{k}</option
+            >{/each}
+        </select></label
+      >
+      <label
+        ><Label label={departments.string.TrackingPageSearch} /><input
+          type="search"
+          placeholder={trackingText(departments.string.TrackingPageSearchPlaceholder)}
+          bind:value={search}
+        /></label
+      >
+      <button disabled={loading} on:click={load}
+        >{loading
+          ? trackingText(departments.string.TrackingPageLoading)
+          : trackingText(departments.string.TrackingPageQuery)}</button
+      >
+      <button disabled={shown.length === 0} on:click={exportExcel}
+        ><Label label={departments.string.TrackingPageExportExcel} /></button
+      >
     </div>
     {#if error}<p class="err">{error}</p>{/if}
-    <p class="hint"><Label label={departments.string.TrackingPageResultCount} params={{ count: shown.length }} />{rows.length >= 1000 ? trackingText(departments.string.TrackingPageLimitHint) : ''}</p>
+    <p class="hint">
+      <Label label={departments.string.TrackingPageResultCount} params={{ count: shown.length }} />{rows.length >= 1000
+        ? trackingText(departments.string.TrackingPageLimitHint)
+        : ''}
+    </p>
     <div class="table">
       <table>
-        <thead><tr><th><Label label={departments.string.TrackingPageWhen} /></th><th><Label label={departments.string.TrackingPageWho} /></th><th><Label label={departments.string.TrackingPageAction} /></th><th><Label label={departments.string.TrackingPageObject} /></th><th><Label label={departments.string.TrackingPageChanges} /></th></tr></thead>
+        <thead
+          ><tr
+            ><th><Label label={departments.string.TrackingPageWhen} /></th><th
+              ><Label label={departments.string.TrackingPageWho} /></th
+            ><th><Label label={departments.string.TrackingPageAction} /></th><th
+              ><Label label={departments.string.TrackingPageObject} /></th
+            ><th><Label label={departments.string.TrackingPageChanges} /></th></tr
+          ></thead
+        >
         <tbody>
           {#each shown as it, i (i)}
             <tr class:alert={it.kind === trackingText(departments.string.TrackingPageAlert)}>
@@ -327,11 +408,32 @@
 </section>
 
 <style>
-  .log { display: flex; flex-direction: column; gap: 0.6rem; padding: 1rem 1.25rem; height: 100%; overflow: auto; }
-  h2 { margin: 0; }
-  .filters { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: flex-end; }
-  label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; }
-  input, select, button {
+  .log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem 1.25rem;
+    height: 100%;
+    overflow: auto;
+  }
+  h2 {
+    margin: 0;
+  }
+  .filters {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.85rem;
+  }
+  input,
+  select,
+  button {
     color: var(--theme-content-color);
     background: var(--theme-button-default);
     border: 1px solid var(--theme-button-border);
@@ -339,13 +441,43 @@
     border-radius: 0.3rem;
     font: inherit;
   }
-  button { cursor: pointer; }
-  button:disabled { opacity: 0.45; cursor: default; }
-  .table { overflow: auto; scrollbar-width: auto; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--theme-divider-color); white-space: nowrap; }
-  td.detail { white-space: normal; max-width: 32rem; overflow-wrap: anywhere; color: var(--theme-dark-color); }
-  tr.alert td { color: var(--theme-error-color); }
-  .hint { color: var(--theme-dark-color); margin: 0; }
-  .err { color: var(--theme-error-color); margin: 0; }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .table {
+    overflow: auto;
+    scrollbar-width: auto;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid var(--theme-divider-color);
+    white-space: nowrap;
+  }
+  td.detail {
+    white-space: normal;
+    max-width: 32rem;
+    overflow-wrap: anywhere;
+    color: var(--theme-dark-color);
+  }
+  tr.alert td {
+    color: var(--theme-error-color);
+  }
+  .hint {
+    color: var(--theme-dark-color);
+    margin: 0;
+  }
+  .err {
+    color: var(--theme-error-color);
+    margin: 0;
+  }
 </style>

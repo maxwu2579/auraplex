@@ -32,17 +32,25 @@
     loading = true
     try {
       if (client.getHierarchy().hasClass(materialClass)) materials = await client.findAll(materialClass, {})
-    } catch {} finally {
+    } catch {
+    } finally {
       loaded = true
       loading = false
     }
   }
   const plain = (value: string): string => value.normalize('NFKC').trim().toLocaleLowerCase()
-  $: words = plain(search).split(/\s+/).filter((it) => it !== '')
-  $: matches = words.length === 0 ? [] : materials.filter((it) => {
-    const text = plain(it.code + ' ' + it.name)
-    return words.every((word) => text.includes(word))
-  }).slice(0, 12)
+  $: words = plain(search)
+    .split(/\s+/)
+    .filter((it) => it !== '')
+  $: matches =
+    words.length === 0
+      ? []
+      : materials
+        .filter((it) => {
+          const text = plain(it.code + ' ' + it.name)
+          return words.every((word) => text.includes(word))
+        })
+        .slice(0, 12)
   $: chosen = Math.min(chosen, Math.max(0, matches.length - 1))
   $: void loadPictures(matches)
   /** The results open under the field, which may be at the bottom of the screen. */
@@ -70,7 +78,7 @@
     open = false
     const at = parts.findIndex((it) => it.material === item._id)
     if (at >= 0) {
-      parts = parts.map((it, index) => index === at ? { ...it, quantity: it.quantity + 1 } : it)
+      parts = parts.map((it, index) => (index === at ? { ...it, quantity: it.quantity + 1 } : it))
       return
     }
     parts = [...parts, { material: item._id, code: item.code, name: item.name, quantity: 1, unit: item.unit }]
@@ -79,7 +87,7 @@
       const file = (await photoOf([item._id])).get(item._id)
       if (file === undefined) return
       const photo = await tinyPicture(getFileUrl(file))
-      parts = parts.map((it) => it.material === item._id ? { ...it, photo } : it)
+      parts = parts.map((it) => (it.material === item._id ? { ...it, photo } : it))
     } catch {}
   }
   function addText (): void {
@@ -107,24 +115,47 @@
   }
   $: pictured = showPhotos && parts.some((it) => it.photo !== undefined)
   function setQuantity (index: number, value: string): void {
-    parts = parts.map((it, i) => i === index ? { ...it, quantity: Number(value) } : it)
+    parts = parts.map((it, i) => (i === index ? { ...it, quantity: Number(value) } : it))
   }
 </script>
 
 {#if !readonly}
   <div class="search" on:focusout={away}>
-    <input bind:value={search} placeholder={L('快捷搜索物料：打编号或名称', 'Find a part by code or name')} aria-label={L('搜索物料', 'Find a part')}
-      autocomplete="off" on:input={() => { open = true; chosen = 0 }} on:focus={() => { open = true }} on:keydown={keys} />
+    <input
+      bind:value={search}
+      placeholder={L('快捷搜索物料：打编号或名称', 'Find a part by code or name')}
+      aria-label={L('搜索物料', 'Find a part')}
+      autocomplete="off"
+      on:input={() => {
+        open = true
+        chosen = 0
+      }}
+      on:focus={() => {
+        open = true
+      }}
+      on:keydown={keys}
+    />
     {#if open && search.trim() !== ''}
       <ul bind:this={list}>
         {#each matches as item, index (item._id)}
-          <li><button type="button" class:chosen={index === chosen} on:click={() => add(item)}>
-            <span class="picture">{#if pictures.get(item._id)}<img src={pictures.get(item._id)} alt="" loading="lazy" />{/if}</span>
-            <span class="name"><b>{item.code}</b><br />{item.name}</span>
-          </button></li>
+          <li>
+            <button type="button" class:chosen={index === chosen} on:click={() => add(item)}>
+              <span class="picture"
+                >{#if pictures.get(item._id)}<img src={pictures.get(item._id)} alt="" loading="lazy" />{/if}</span
+              >
+              <span class="name"><b>{item.code}</b><br />{item.name}</span>
+            </button>
+          </li>
         {/each}
-        <li><button type="button" on:click={addText}>{matches.length === 0
-          ? (loading ? L('正在读取物料', 'Loading parts') + ' · ' : L('物料库里没有', 'Not in the parts list') + ' · ') : ''}{L(`直接写“${search.trim()}”`, `Add "${search.trim()}" as text`)}</button></li>
+        <li>
+          <button type="button" on:click={addText}
+            >{matches.length === 0
+              ? loading
+                ? L('正在读取物料', 'Loading parts') + ' · '
+                : L('物料库里没有', 'Not in the parts list') + ' · '
+              : ''}{L(`直接写“${search.trim()}”`, `Add "${search.trim()}" as text`)}</button
+          >
+        </li>
       </ul>
     {/if}
   </div>
@@ -135,15 +166,36 @@
   <ul class="parts">
     {#each parts as part, index}
       <li>
-        {#if pictured}<span class="picture">{#if part.photo}<img src={part.photo} alt="" />{/if}</span>{/if}
-        <span class="name">{#if part.code !== ''}<b>{part.code}</b><br />{/if}{part.name}</span>
+        {#if pictured}<span class="picture"
+            >{#if part.photo}<img src={part.photo} alt="" />{/if}</span
+          >{/if}
+        <span class="name"
+          >{#if part.code !== ''}<b>{part.code}</b><br />{/if}{part.name}</span
+        >
         {#if readonly}
           <span>{part.quantity} {part.unit}</span>
         {:else}
-          <input class="quantity" type="number" inputmode="decimal" min="0" step="any" value={part.quantity} aria-label={L('数量', 'Quantity') + ' · ' + part.name}
-            on:input={(event) => { setQuantity(index, event.currentTarget.value) }} />
+          <input
+            class="quantity"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="any"
+            value={part.quantity}
+            aria-label={L('数量', 'Quantity') + ' · ' + part.name}
+            on:input={(event) => {
+              setQuantity(index, event.currentTarget.value)
+            }}
+          />
           <span class="unit">{part.unit}</span>
-          <button type="button" class="remove" aria-label={L('移除', 'Remove') + ' · ' + part.name} on:click={() => { parts = parts.filter((_, i) => i !== index) }}>×</button>
+          <button
+            type="button"
+            class="remove"
+            aria-label={L('移除', 'Remove') + ' · ' + part.name}
+            on:click={() => {
+              parts = parts.filter((_, i) => i !== index)
+            }}>×</button
+          >
         {/if}
       </li>
     {/each}
@@ -152,18 +204,107 @@
 <p>{L('只做记录，不会扣库存。', 'A record only. The stock is not changed.')}</p>
 
 <style>
-  p { margin: 0; color: var(--theme-muted); font-size: .8125rem; }
-  .search { position: relative; }
-  input { width: 100%; min-height: 2.5rem; box-sizing: border-box; padding: .4rem .7rem; font: inherit; color: var(--theme-heading); background: var(--theme-surface); border: 1px solid var(--theme-control-border); border-radius: .4rem; }
-  .search ul { position: absolute; z-index: 5; inset-inline: 0; top: 100%; max-height: min(22rem, 50vh); overflow: auto; margin: .2rem 0 0; padding: .25rem; list-style: none; background: var(--theme-surface); border: 1px solid var(--theme-line); border-radius: .4rem; box-shadow: var(--popup-shadow); }
-  .search button { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 2.75rem; padding: .3rem .5rem; border: 0; border-radius: .3rem; background: transparent; color: var(--theme-heading); text-align: start; cursor: pointer; }
-  .search button:hover, .search button.chosen { background: var(--theme-active-surface); }
-  .picture { flex: none; width: 2.75rem; height: 2.75rem; border-radius: .3rem; background: var(--theme-active-surface); overflow: hidden; }
-  .picture img { width: 100%; height: 100%; object-fit: contain; display: block; background: #fff; }
-  .name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-  .parts { list-style: none; margin: 0; padding: 0; }
-  .parts li { display: flex; align-items: center; gap: .65rem; padding: .5rem 0; border-bottom: 1px solid var(--theme-line); }
-  .quantity { flex: none; width: 5rem; text-align: end; }
-  .unit { flex: none; min-width: 2rem; }
-  .remove { flex: none; width: 2.5rem; height: 2.5rem; border: 0; background: transparent; color: var(--theme-overdue); font-size: 1.25rem; cursor: pointer; }
+  p {
+    margin: 0;
+    color: var(--theme-muted);
+    font-size: 0.8125rem;
+  }
+  .search {
+    position: relative;
+  }
+  input {
+    width: 100%;
+    min-height: 2.5rem;
+    box-sizing: border-box;
+    padding: 0.4rem 0.7rem;
+    font: inherit;
+    color: var(--theme-heading);
+    background: var(--theme-surface);
+    border: 1px solid var(--theme-control-border);
+    border-radius: 0.4rem;
+  }
+  .search ul {
+    position: absolute;
+    z-index: 5;
+    inset-inline: 0;
+    top: 100%;
+    max-height: min(22rem, 50vh);
+    overflow: auto;
+    margin: 0.2rem 0 0;
+    padding: 0.25rem;
+    list-style: none;
+    background: var(--theme-surface);
+    border: 1px solid var(--theme-line);
+    border-radius: 0.4rem;
+    box-shadow: var(--popup-shadow);
+  }
+  .search button {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.5rem;
+    border: 0;
+    border-radius: 0.3rem;
+    background: transparent;
+    color: var(--theme-heading);
+    text-align: start;
+    cursor: pointer;
+  }
+  .search button:hover,
+  .search button.chosen {
+    background: var(--theme-active-surface);
+  }
+  .picture {
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.3rem;
+    background: var(--theme-active-surface);
+    overflow: hidden;
+  }
+  .picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #fff;
+  }
+  .name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .parts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .parts li {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--theme-line);
+  }
+  .quantity {
+    flex: none;
+    width: 5rem;
+    text-align: end;
+  }
+  .unit {
+    flex: none;
+    min-width: 2rem;
+  }
+  .remove {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    background: transparent;
+    color: var(--theme-overdue);
+    font-size: 1.25rem;
+    cursor: pointer;
+  }
 </style>

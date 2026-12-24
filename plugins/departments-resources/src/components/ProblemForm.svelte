@@ -5,15 +5,28 @@
   import type { Employee } from '@hcengineering/contact'
   import type { Department } from '@hcengineering/hr'
   import type { IntlString } from '@hcengineering/platform'
-  import departments, { problemFileLimit, problemNoteLimit, type Problem, type ProblemAttachment, type ProblemDepartment } from '@hcengineering/departments'
+  import departments, {
+    problemFileLimit,
+    problemNoteLimit,
+    type Problem,
+    type ProblemAttachment,
+    type ProblemDepartment
+  } from '@hcengineering/departments'
   import { Label } from '@hcengineering/ui'
-  import { problemError, problemPerson, problemRequest, uploadProblemAttachment, type DefaultProblemResponse, type ProblemForm } from '../problems'
+  import {
+    problemError,
+    problemPerson,
+    problemRequest,
+    uploadProblemAttachment,
+    type DefaultProblemResponse,
+    type ProblemForm
+  } from '../problems'
 
   export let form: ProblemForm
   export let teams: ProblemDepartment[]
   export let people: Employee[]
 
-  const dispatch = createEventDispatcher<{ close: void, saved: Ref<Problem> }>()
+  const dispatch = createEventDispatcher<{ close: undefined, saved: Ref<Problem> }>()
   const s = departments.string
   const savedFiles = new Map<File, ProblemAttachment>()
   let dialog: HTMLDialogElement
@@ -33,10 +46,17 @@
   onMount(() => {
     dialog.showModal()
     if (form.kind !== 'report') return
-    void problemRequest<DefaultProblemResponse>('default', { source: form.source }).then((result) => {
-      if (result.error !== undefined) error = problemError(result.error)
-      else department = result.department ?? ''
-    }).catch(() => { error = s.ProblemFailed }).finally(() => { loadingDefault = false })
+    void problemRequest<DefaultProblemResponse>('default', { source: form.source })
+      .then((result) => {
+        if (result.error !== undefined) error = problemError(result.error)
+        else department = result.department ?? ''
+      })
+      .catch(() => {
+        error = s.ProblemFailed
+      })
+      .finally(() => {
+        loadingDefault = false
+      })
   })
 
   function changedFiles (input: HTMLInputElement): void {
@@ -65,12 +85,23 @@
           }
           attachments.push(attached)
         }
-        const result = await problemRequest<{ id?: Ref<Problem> }>('create', { department, description: note, source: form.source, attachments })
+        const result = await problemRequest<{ id?: Ref<Problem> }>('create', {
+          department,
+          description: note,
+          source: form.source,
+          attachments
+        })
         if (result.id === undefined) error = problemError(result.error)
         else dispatch('saved', result.id)
       } else {
         const { problem, kind } = form
-        const result = await problemRequest(kind, { id: problem._id, revision: problem.revision, note, department, assignee: assignee === '' ? undefined : assignee })
+        const result = await problemRequest(kind, {
+          id: problem._id,
+          revision: problem.revision,
+          note,
+          department,
+          assignee: assignee === '' ? undefined : assignee
+        })
         if (result.error !== undefined) error = problemError(result.error)
         else dispatch('saved', problem._id)
       }
@@ -82,13 +113,26 @@
   }
 </script>
 
-<dialog bind:this={dialog} on:cancel|preventDefault={() => { if (!saving) dispatch('close') }} aria-labelledby="problem-form-title">
+<dialog
+  bind:this={dialog}
+  on:cancel|preventDefault={() => {
+    if (!saving) dispatch('close')
+  }}
+  aria-labelledby="problem-form-title"
+>
   <form on:submit|preventDefault={save}>
     <h3 id="problem-form-title"><Label label={heading} /></h3>
     {#if form.kind !== 'resolve'}
       <label>
         <Label label={s.ProblemDepartment} />
-        <select bind:value={department} required disabled={saving || loadingDefault} on:change={() => { assignee = '' }}>
+        <select
+          bind:value={department}
+          required
+          disabled={saving || loadingDefault}
+          on:change={() => {
+            assignee = ''
+          }}
+        >
           <option value="" disabled><Label label={s.ProblemSelectDepartment} /></option>
           {#each choices as team (team.id)}<option value={team.id}>{team.name}</option>{/each}
         </select>
@@ -110,21 +154,42 @@
     {#if form.kind === 'report'}
       <label>
         <Label label={s.ProblemAttachments} />
-        <input type="file" multiple disabled={saving || files.length >= problemFileLimit} on:change={(event) => changedFiles(event.currentTarget)} />
+        <input
+          type="file"
+          multiple
+          disabled={saving || files.length >= problemFileLimit}
+          on:change={(event) => {
+            changedFiles(event.currentTarget)
+          }}
+        />
       </label>
       {#if files.length > 0}
         <ul>
           {#each files as file, index}
-            <li>{file.name} <button type="button" disabled={saving} on:click={() => { files = files.filter((_, i) => i !== index) }}><Label label={s.ProblemRemoveFile} /></button></li>
+            <li>
+              {file.name}
+              <button
+                type="button"
+                disabled={saving}
+                on:click={() => {
+                  files = files.filter((_, i) => i !== index)
+                }}><Label label={s.ProblemRemoveFile} /></button
+              >
+            </li>
           {/each}
         </ul>
       {/if}
     {/if}
     {#if error !== undefined}<p role="alert"><Label label={error} /></p>{/if}
     <footer>
-      <button class="work-surface-button" type="button" disabled={saving} on:click={() => dispatch('close')}><Label label={s.ProblemClose} /></button>
-      <button class="work-surface-button" type="submit"
-        disabled={saving || loadingDefault || note.trim() === '' || (form.kind !== 'resolve' && selected === undefined)}>
+      <button class="work-surface-button" type="button" disabled={saving} on:click={() => dispatch('close')}
+        ><Label label={s.ProblemClose} /></button
+      >
+      <button
+        class="work-surface-button"
+        type="submit"
+        disabled={saving || loadingDefault || note.trim() === '' || (form.kind !== 'resolve' && selected === undefined)}
+      >
         <Label label={saving ? s.ProblemSaving : s.ProblemSubmit} />
       </button>
     </footer>
@@ -132,14 +197,54 @@
 </dialog>
 
 <style>
-  dialog { width: min(30rem, 92vw); max-height: 90vh; border: 1px solid var(--theme-divider-color); border-radius: 0.7rem; background: var(--theme-bg-color); color: var(--theme-caption-color); padding: 1.15rem; }
-  dialog::backdrop { background: #0008; }
-  form, label { display: grid; gap: 0.45rem; }
-  form { gap: 0.8rem; }
-  h3, p, ul { margin: 0; }
-  select, textarea, input { font: inherit; color: inherit; min-width: 0; padding: 0.4rem; background: var(--theme-button-default); border: 1px solid var(--theme-divider-color); border-radius: 0.35rem; }
-  textarea { resize: vertical; }
-  li { overflow-wrap: anywhere; }
-  footer { display: flex; justify-content: flex-end; gap: 0.5rem; }
-  [role="alert"] { color: var(--theme-error-color); }
+  dialog {
+    width: min(30rem, 92vw);
+    max-height: 90vh;
+    border: 1px solid var(--theme-divider-color);
+    border-radius: 0.7rem;
+    background: var(--theme-bg-color);
+    color: var(--theme-caption-color);
+    padding: 1.15rem;
+  }
+  dialog::backdrop {
+    background: #0008;
+  }
+  form,
+  label {
+    display: grid;
+    gap: 0.45rem;
+  }
+  form {
+    gap: 0.8rem;
+  }
+  h3,
+  p,
+  ul {
+    margin: 0;
+  }
+  select,
+  textarea,
+  input {
+    font: inherit;
+    color: inherit;
+    min-width: 0;
+    padding: 0.4rem;
+    background: var(--theme-button-default);
+    border: 1px solid var(--theme-divider-color);
+    border-radius: 0.35rem;
+  }
+  textarea {
+    resize: vertical;
+  }
+  li {
+    overflow-wrap: anywhere;
+  }
+  footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  [role='alert'] {
+    color: var(--theme-error-color);
+  }
 </style>

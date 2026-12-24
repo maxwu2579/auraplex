@@ -22,7 +22,11 @@ export function paymentCleared (order: Pick<Order, 'paidOn' | 'paymentReleased'>
 }
 
 /** Stages after sales wait for payment unless the flow says otherwise (same default as the server). */
-export function stageWaitsForPayment (order: Pick<Order, 'paidOn' | 'paymentReleased'>, stage: OrderStage, index: number): boolean {
+export function stageWaitsForPayment (
+  order: Pick<Order, 'paidOn' | 'paymentReleased'>,
+  stage: OrderStage,
+  index: number
+): boolean {
   return !paymentCleared(order) && (stage.waitForPayment ?? index === 1)
 }
 

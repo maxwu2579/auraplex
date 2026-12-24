@@ -5,20 +5,29 @@ import type { DepartmentAccess, Order, OrderStage } from './index'
 export const taskDayMs = 86_400_000
 export const singaporeZone = 'Asia/Singapore'
 const clock = new Intl.DateTimeFormat('en-CA', {
-  timeZone: singaporeZone, year: 'numeric', month: '2-digit', day: '2-digit', hourCycle: 'h23', hour: '2-digit', minute: '2-digit'
+  timeZone: singaporeZone,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hourCycle: 'h23',
+  hour: '2-digit',
+  minute: '2-digit'
 })
 
 export function singaporeClock (now: number): { date: string, weekday: number, time: string, end: number } {
   const parts = Object.fromEntries(clock.formatToParts(now).map(({ type, value }) => [type, value]))
   const date = `${parts.year}-${parts.month}-${parts.day}`
   return {
-    date, weekday: new Date(date).getUTCDay(), time: `${parts.hour}:${parts.minute}`,
+    date,
+    weekday: new Date(date).getUTCDay(),
+    time: `${parts.hour}:${parts.minute}`,
     end: Date.parse(`${date}T00:00:00+08:00`) + taskDayMs
   }
 }
 
 export function stepCountdown (
-  step: { estimateDays?: number, startedOn?: number, done: boolean }, now: number
+  step: { estimateDays?: number, startedOn?: number, done: boolean },
+  now: number
 ): { state: 'done' | 'estimate' | 'remaining' | 'overdue', count: number } | undefined {
   if (step.estimateDays === undefined) return
   if (step.done) return { state: 'done', count: 0 }
@@ -47,12 +56,23 @@ export function isOverdue (due: number | null | undefined, finished: boolean, no
 }
 
 export function orderDeadline (stage: { status: string, startedOn?: number, limitDays?: number }): number | undefined {
-  if ((stage.status !== 'active' && stage.status !== 'approval') ||
-    stage.startedOn === undefined || stage.limitDays === undefined || stage.limitDays <= 0) return undefined
+  if (
+    (stage.status !== 'active' && stage.status !== 'approval') ||
+    stage.startedOn === undefined ||
+    stage.limitDays === undefined ||
+    stage.limitDays <= 0
+  ) {
+    return undefined
+  }
   return stage.startedOn + stage.limitDays * taskDayMs
 }
 
-export function taskSection (item: ScheduledTask, employee: AccountUuid, now: number, end: number): TaskSection | undefined {
+export function taskSection (
+  item: ScheduledTask,
+  employee: AccountUuid,
+  now: number,
+  end: number
+): TaskSection | undefined {
   if (item.done === true) return undefined
   const assigned = item.assignee === employee
   const approver = item.approvers?.includes(employee) === true
@@ -68,52 +88,93 @@ const panelApps: Record<string, string> = { departments: 'orders', time: 'time' 
 
 export function panelLink (base: string, component: string, doc: Doc): string {
   const app = panelApps[component.split(':')[0]]
-  return base + (app !== undefined ? '/' + app : '') + '#' + encodeURIComponent([component, doc._id, doc._class, 'content'].join('|'))
+  return (
+    base +
+    (app !== undefined ? '/' + app : '') +
+    '#' +
+    encodeURIComponent([component, doc._id, doc._class, 'content'].join('|'))
+  )
 }
 
-export function orderTask (base: string, order: Order, teams: ReadonlyMap<string, DepartmentAccess>): ScheduledTask | undefined {
+export function orderTask (
+  base: string,
+  order: Order,
+  teams: ReadonlyMap<string, DepartmentAccess>
+): ScheduledTask | undefined {
   const stage = order.stages[order.current]
   if (order.state !== 'active' || (stage?.status !== 'active' && stage?.status !== 'approval')) return undefined
   const team = stage.department === undefined ? undefined : teams.get(stage.department)
-  const approvers = stage.status !== 'approval' ? undefined
-    : stage.approval?.by === 'person' ? [stage.approval.person]
-      : team !== undefined && !team.archived ? team.administrators : undefined
+  const approvers =
+    stage.status !== 'approval'
+      ? undefined
+      : stage.approval?.by === 'person'
+        ? [stage.approval.person]
+        : team !== undefined && !team.archived
+          ? team.administrators
+          : undefined
   return {
-    kind: 'order', approvers, source: order, title: `${order.number} ${order.title} · ${stage.name}`, assignee: stage.assignee,
-    due: orderDeadline(stage), href: panelLink(base, 'departments:component:OrderPanel', order), order: { doc: order, stage }
+    kind: 'order',
+    approvers,
+    source: order,
+    title: `${order.number} ${order.title} · ${stage.name}`,
+    assignee: stage.assignee,
+    due: orderDeadline(stage),
+    href: panelLink(base, 'departments:component:OrderPanel', order),
+    order: { doc: order, stage }
   }
 }
 
 export function issueTask (
-  base: string, issue: Doc & { identifier: string, title: string, dueDate?: number | null },
-  assignee: AccountUuid | undefined, done: boolean
+  base: string,
+  issue: Doc & { identifier: string, title: string, dueDate?: number | null },
+  assignee: AccountUuid | undefined,
+  done: boolean
 ): ScheduledTask {
   return {
-    source: issue, kind: 'issue', done, assignee, title: `${issue.identifier} ${issue.title}`,
-    due: issue.dueDate ?? undefined, href: `${base}/tracker/${encodeURIComponent(issue.identifier)}`
+    source: issue,
+    kind: 'issue',
+    done,
+    assignee,
+    title: `${issue.identifier} ${issue.title}`,
+    due: issue.dueDate ?? undefined,
+    href: `${base}/tracker/${encodeURIComponent(issue.identifier)}`
   }
 }
 
 export function todoTask (
-  base: string, todo: Doc & { title: string, doneOn?: number | null, dueDate?: number | null },
-  assignee: AccountUuid | undefined, approval: boolean, title = todo.title
+  base: string,
+  todo: Doc & { title: string, doneOn?: number | null, dueDate?: number | null },
+  assignee: AccountUuid | undefined,
+  approval: boolean,
+  title = todo.title
 ): ScheduledTask {
   return {
-    source: todo, kind: approval ? 'approval' : 'todo', done: todo.doneOn != null, title,
-    due: todo.dueDate ?? undefined, assignee, approvers: approval && assignee !== undefined ? [assignee] : undefined,
+    source: todo,
+    kind: approval ? 'approval' : 'todo',
+    done: todo.doneOn != null,
+    title,
+    due: todo.dueDate ?? undefined,
+    assignee,
+    approvers: approval && assignee !== undefined ? [assignee] : undefined,
     href: panelLink(base, 'time:component:EditToDo', todo)
   }
 }
 
 export function managedTaskPeople (
-  teams: Iterable<DepartmentAccess>, actor: AccountUuid
+  teams: Iterable<DepartmentAccess>,
+  actor: AccountUuid
 ): { manages: boolean, people: Set<AccountUuid> } {
   const people = new Set<AccountUuid>()
   let manages = false
   for (const team of teams) {
     if (team.archived || !(team.administrators?.includes(actor) || team.supervisors?.includes(actor))) continue
     manages = true
-    for (const person of [...(team.administrators ?? []), ...(team.supervisors ?? []), ...(team.employees ?? []), ...(team.readers ?? [])]) {
+    for (const person of [
+      ...(team.administrators ?? []),
+      ...(team.supervisors ?? []),
+      ...(team.employees ?? []),
+      ...(team.readers ?? [])
+    ]) {
       people.add(person)
     }
   }
@@ -121,6 +182,6 @@ export function managedTaskPeople (
 }
 
 export function approvalTaskTitle (type: string | undefined, title: string | undefined, fallback: string): string {
-  if (!title) return fallback
-  return type ? `${type}: ${title}` : title
+  if (title === undefined || title === '') return fallback
+  return type !== undefined && type !== '' ? `${type}: ${title}` : title
 }

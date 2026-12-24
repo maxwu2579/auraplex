@@ -39,7 +39,12 @@
         alertMinutes: Math.max(1, Math.round(minutes))
       }
       if (settings === undefined) {
-        await client.createDoc(departments.class.TrackingSettings, core.space.Workspace, values, departments.ids.TrackingSettings)
+        await client.createDoc(
+          departments.class.TrackingSettings,
+          core.space.Workspace,
+          values,
+          departments.ids.TrackingSettings
+        )
       } else {
         await client.update(settings, values)
       }
@@ -53,33 +58,80 @@
   }
   function trackingText (id: IntlString, params: Record<string, string | number> = {}): string {
     let result: string = id
-    translateCB(id, params, $languageStore, (value) => { result = value })
+    translateCB(id, params, $languageStore, (value) => {
+      result = value
+    })
     return result
   }
 </script>
 
 <section class="settings">
-  <Header adaptive="disabled"><Breadcrumb label={departments.string.TrackingPageTrackingSettings} size="large" isCurrent /></Header>
+  <Header adaptive="disabled"
+    ><Breadcrumb label={departments.string.TrackingPageTrackingSettings} size="large" isCurrent /></Header
+  >
   {#if !owner}
     <p class="hint"><Label label={departments.string.TrackingPageOwnerOnly} /></p>
   {/if}
-  <label><Label label={departments.string.TrackingPageRetentionDays} /><input type="number" min="1" bind:value={retention} disabled={!owner} /></label>
+  <label
+    ><Label label={departments.string.TrackingPageRetentionDays} /><input
+      type="number"
+      min="1"
+      bind:value={retention}
+      disabled={!owner}
+    /></label
+  >
   <p class="hint"><Label label={departments.string.TrackingPageRetentionHint} /></p>
   <div class="row">
-    <label><Label label={departments.string.TrackingPageMinutes} /><input type="number" min="1" bind:value={minutes} disabled={!owner} /></label>
-    <label><Label label={departments.string.TrackingPageMaxViews} /><input type="number" min="1" bind:value={count} disabled={!owner} /></label>
+    <label
+      ><Label label={departments.string.TrackingPageMinutes} /><input
+        type="number"
+        min="1"
+        bind:value={minutes}
+        disabled={!owner}
+      /></label
+    >
+    <label
+      ><Label label={departments.string.TrackingPageMaxViews} /><input
+        type="number"
+        min="1"
+        bind:value={count}
+        disabled={!owner}
+      /></label
+    >
   </div>
   <p class="hint"><Label label={departments.string.TrackingPageAlertHint} /></p>
-  {#if owner}<Button kind="primary" disabled={busy} on:click={save} label={busy ? departments.string.TrackingPageSaving : departments.string.TrackingPageSave} />{/if}
+  {#if owner}<Button
+      kind="primary"
+      disabled={busy}
+      on:click={save}
+      label={busy ? departments.string.TrackingPageSaving : departments.string.TrackingPageSave}
+    />{/if}
   {#if message}<p class:err={failed} class:ok={!failed}>{message}</p>{/if}
 </section>
 
 <style>
-  .settings { display: flex; flex-direction: column; gap: 0.6rem; padding: 1rem 1.25rem; max-width: 40rem; }
-  h2 { margin: 0; }
-  .row { display: flex; gap: 1rem; flex-wrap: wrap; }
-  label { display: flex; flex-direction: column; gap: 0.25rem; }
-  input, button {
+  .settings {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem 1.25rem;
+    max-width: 40rem;
+  }
+  h2 {
+    margin: 0;
+  }
+  .row {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  input,
+  button {
     color: var(--theme-content-color);
     background: var(--theme-button-default);
     border: 1px solid var(--theme-button-border);
@@ -88,8 +140,20 @@
     font: inherit;
     max-width: 12rem;
   }
-  button { cursor: pointer; align-self: flex-start; }
-  .hint { color: var(--theme-dark-color); margin: 0; }
-  .err { color: var(--theme-error-color); margin: 0; }
-  .ok { color: var(--theme-won-color, #3a9b5d); margin: 0; }
+  button {
+    cursor: pointer;
+    align-self: flex-start;
+  }
+  .hint {
+    color: var(--theme-dark-color);
+    margin: 0;
+  }
+  .err {
+    color: var(--theme-error-color);
+    margin: 0;
+  }
+  .ok {
+    color: var(--theme-won-color, #3a9b5d);
+    margin: 0;
+  }
 </style>

@@ -1,7 +1,20 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import { orderFlowIds, type StepFields, type DashboardTile } from '@hcengineering/core'
+import {
+  orderFlowIds,
+  type AccountUuid,
+  type Class,
+  type Client,
+  type CompanyModuleDefaults,
+  type DashboardTile,
+  type Doc,
+  type Mixin,
+  type ModuleAccess,
+  type ModuleExtra,
+  type Ref,
+  type Space,
+  type StepFields
+} from '@hcengineering/core'
 import type { MasterTag } from '@hcengineering/card'
-import type { CompanyModuleDefaults, AccountUuid, Class, Client, Doc, Mixin, ModuleAccess, ModuleExtra, Ref, Space } from '@hcengineering/core'
 import type { Department } from '@hcengineering/hr'
 import type { OrderRule, RuleRun } from './rules'
 import type { Problem } from './problems'
@@ -73,7 +86,9 @@ export interface OrderStage {
   department?: Ref<Department>
   status: OrderStageStatus
   assignee?: AccountUuid
-  steps: Array<StepFields<AccountUuid> & { id?: string, done: boolean, notified?: boolean, startedOn?: number, doneOn?: number }>
+  steps: Array<
+  StepFields<AccountUuid> & { id?: string, done: boolean, notified?: boolean, startedOn?: number, doneOn?: number }
+  >
   limitDays?: number
   approval?: OrderApproval
   startedOn?: number
@@ -119,7 +134,27 @@ export interface Order extends Doc {
   linkSpaces?: Record<string, Ref<Space>>
 }
 
-export type OrderActionKind = 'assign' | 'stepAdd' | 'stepEdit' | 'stepRemove' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid' | 'takeover' | 'paymentContinues' | 'payNote'
+export type OrderActionKind =
+  | 'assign'
+  | 'stepAdd'
+  | 'stepEdit'
+  | 'stepRemove'
+  | 'step'
+  | 'complete'
+  | 'escalate'
+  | 'return'
+  | 'insert'
+  | 'reorder'
+  | 'approve'
+  | 'reject'
+  | 'start'
+  | 'scan'
+  | 'cancel'
+  | 'paid'
+  | 'unpaid'
+  | 'takeover'
+  | 'paymentContinues'
+  | 'payNote'
 
 /** A request to move an order; checked by the server, applied by the system, kept as history. */
 export interface OrderAction extends Doc {
@@ -149,15 +184,28 @@ export interface OrderAction extends Doc {
 
 export const flowKeys = Object.keys(orderFlowIds) as FlowKey[]
 export const isPreset = (key: string): key is FlowKey => Object.keys(orderFlowIds).includes(key)
-export const flowId = (key: FlowKey | Ref<OrderFlow>): Ref<OrderFlow> => (isPreset(key) ? orderFlowIds[key] : key) as Ref<OrderFlow>
+export const flowId = (key: FlowKey | Ref<OrderFlow>): Ref<OrderFlow> =>
+  (isPreset(key) ? orderFlowIds[key] : key) as Ref<OrderFlow>
 /** Flows the company added next to the four presets. */
 export const addedFlows = (flows: OrderFlow[]): OrderFlow[] =>
-  flows.filter((it) => !Object.values<string>(orderFlowIds).includes(it._id)).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+  flows
+    .filter((it) => !Object.values<string>(orderFlowIds).includes(it._id))
+    .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
 
 const stageNames = {
-  sales: '销售', design: '设计', confirmation: '客户确认', materials: '采购备料', assembly: '组装',
-  testing: '测试', shipping: '发货', training: '安装培训', delivery: '发货安装',
-  purchase: '采购', receipt: '到货检查', assessment: '检查评估', repair: '拆机维修'
+  sales: '销售',
+  design: '设计',
+  confirmation: '客户确认',
+  materials: '采购备料',
+  assembly: '组装',
+  testing: '测试',
+  shipping: '发货',
+  training: '安装培训',
+  delivery: '发货安装',
+  purchase: '采购',
+  receipt: '到货检查',
+  assessment: '检查评估',
+  repair: '拆机维修'
 }
 
 function defaults (...ids: Array<keyof typeof stageNames>): OrderFlowStage[] {
@@ -174,7 +222,8 @@ export const defaultOrderStages = flowDefaults.standard
 
 export function templateStages (key: FlowKey | Ref<OrderFlow>, flows: OrderFlow[]): OrderFlowStage[] {
   const saved = flows.find((it) => it._id === flowId(key))?.stages
-  return saved?.length ? saved : isPreset(key) ? flowDefaults[key] : []
+  if (saved !== undefined && saved.length > 0) return saved
+  return isPreset(key) ? flowDefaults[key] : []
 }
 
 export type AuditKind = 'update' | 'delete' | 'login' | 'view' | 'export' | 'search' | 'alert' | 'whatsapp'
@@ -232,7 +281,9 @@ export interface CustomerWork extends Doc {
   labels?: string[]
 }
 
-export interface DashboardLayout extends Doc { tiles: DashboardTile[] }
+export interface DashboardLayout extends Doc {
+  tiles: DashboardTile[]
+}
 
 export const departmentsId = 'departments' as Plugin
 export default plugin(departmentsId, {
@@ -262,8 +313,19 @@ export default plugin(departmentsId, {
     OrderRule: '' as Ref<Class<OrderRule>>,
     RuleRun: '' as Ref<Class<RuleRun>>
   },
-  ids: { ModuleSettings: '' as Ref<ModuleSettings>, OrderFlow: '' as Ref<OrderFlow>, TvSettings: '' as Ref<TvSettings>, TrackingSettings: '' as Ref<TrackingSettings> },
-  app: { Dashboard: '' as Ref<Doc>, Departments: '' as Ref<Doc>, Orders: '' as Ref<Doc>, Tracking: '' as Ref<Doc>, TodayTasks: '' as Ref<Doc> },
+  ids: {
+    ModuleSettings: '' as Ref<ModuleSettings>,
+    OrderFlow: '' as Ref<OrderFlow>,
+    TvSettings: '' as Ref<TvSettings>,
+    TrackingSettings: '' as Ref<TrackingSettings>
+  },
+  app: {
+    Dashboard: '' as Ref<Doc>,
+    Departments: '' as Ref<Doc>,
+    Orders: '' as Ref<Doc>,
+    Tracking: '' as Ref<Doc>,
+    TodayTasks: '' as Ref<Doc>
+  },
   component: {
     CustomerActions: '' as AnyComponent,
     CustomerReplyQueue: '' as AnyComponent,

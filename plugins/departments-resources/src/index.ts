@@ -19,14 +19,15 @@ import OrderTimeline from './components/OrderTimeline.svelte'
 import OrderBoard from './components/OrderBoard.svelte'
 import OrderRules from './components/OrderRules.svelte'
 import WorkOrders from './components/WorkOrders.svelte'
-import departments, { type DepartmentAccess, type Order } from '@hcengineering/departments'
+import departments, { type Order } from '@hcengineering/departments'
 import { AccountRole, getCurrentAccount, type Client, type Doc, type Ref } from '@hcengineering/core'
 import hr from '@hcengineering/hr'
 import { getClient } from '@hcengineering/presentation'
 
 /** Inbox and links show an order as "ORD-0001 顶部贴标机". */
 async function orderTitle (client: Client, ref: Ref<Doc>, doc?: Doc): Promise<string> {
-  const order = (doc as Order | undefined) ?? await client.findOne(departments.class.Order, { _id: ref as Ref<Order> })
+  const order =
+    (doc as Order | undefined) ?? (await client.findOne(departments.class.Order, { _id: ref as Ref<Order> }))
   return order === undefined ? '' : `${order.number ?? ''} ${order.title}`.trim()
 }
 
@@ -36,12 +37,32 @@ async function isOrderAdmin (): Promise<boolean> {
   if (me.role === AccountRole.Owner || me.role === AccountRole.Maintainer) return true
   const client = getClient()
   return (await client.findAll(hr.class.Department, {})).some((doc) => {
-    const access = client.getHierarchy().asIf(doc, departments.mixin.DepartmentAccess) as DepartmentAccess | undefined
+    const access = client.getHierarchy().asIf(doc, departments.mixin.DepartmentAccess)
     return access !== undefined && !access.archived && access.administrators.includes(me.uuid)
   })
 }
 
 export default async (): Promise<Resources> => ({
-  component: { Dashboard, CustomerActions, CustomerReplyQueue, WhatsAppCalls, Directory, Orders, OrderFlowSettings, TvScreen, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderTimeline, OrderRules, WorkOrders },
+  component: {
+    Dashboard,
+    CustomerActions,
+    CustomerReplyQueue,
+    WhatsAppCalls,
+    Directory,
+    Orders,
+    OrderFlowSettings,
+    TvScreen,
+    ActivityLog,
+    Workload,
+    TrackingSettingsPage,
+    TodayActivity,
+    OrderPanel,
+    TodayTasks,
+    TaskBadge,
+    OrderBoard,
+    OrderTimeline,
+    OrderRules,
+    WorkOrders
+  },
   function: { OrderTitle: orderTitle, IsOrderAdmin: isOrderAdmin }
 })

@@ -75,32 +75,76 @@ export interface OrderShare extends Doc {
   actor: AccountUuid
 }
 
-export interface WorkOrderText { zh: boolean, assignee: string, company?: string, message?: string }
+export interface WorkOrderText {
+  zh: boolean
+  assignee: string
+  company?: string
+  message?: string
+}
 
-const escape = (value: string): string => value.replace(/[&<>"']/g, (char) =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char)
+const escape = (value: string): string =>
+  value.replace(
+    /[&<>"']/g,
+    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char
+  )
 const picture = (value: string | undefined, style: string, alt: string): string =>
-  value !== undefined && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value) ? `<img src="${value}" alt="${escape(alt)}" style="${style}">` : ''
+  value !== undefined && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value)
+    ? `<img src="${value}" alt="${escape(alt)}" style="${style}">`
+    : ''
 
 export function workOrderKindName (kind: WorkOrderKind, zh: boolean): string {
-  const names = { repair: ['维修', 'Repair'], service: ['售后', 'After-sales service'], install: ['安装', 'Installation'], other: ['其他', 'Other'] }
+  const names = {
+    repair: ['维修', 'Repair'],
+    service: ['售后', 'After-sales service'],
+    install: ['安装', 'Installation'],
+    other: ['其他', 'Other']
+  }
   return names[kind][zh ? 0 : 1]
 }
 
 /** The sheet for printing, PDF and email. Styles are inline because mail programs drop most others. */
 export function workOrderHtml (
-  item: Pick<WorkOrder, 'number' | 'title' | 'kind' | 'customer' | 'contact' | 'phone' | 'address' | 'orderNumber' | 'date' | 'work' | 'parts' | 'showPhotos' | 'signature'>,
-  media: Array<Pick<WorkOrderMedia, 'kind' | 'thumb' | 'name'>>, text: WorkOrderText
+  item: Pick<
+  WorkOrder,
+  | 'number'
+  | 'title'
+  | 'kind'
+  | 'customer'
+  | 'contact'
+  | 'phone'
+  | 'address'
+  | 'orderNumber'
+  | 'date'
+  | 'work'
+  | 'parts'
+  | 'showPhotos'
+  | 'signature'
+  >,
+  media: Array<Pick<WorkOrderMedia, 'kind' | 'thumb' | 'name'>>,
+  text: WorkOrderText
 ): string {
-  const L = (zh: string, en: string): string => text.zh ? zh : en
-  const when = (at: number, time = false): string => new Date(at).toLocaleString(text.zh ? 'zh-CN' : 'en-GB',
-    { timeZone: 'Asia/Singapore', year: 'numeric', month: 'short', day: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}) })
+  const L = (zh: string, en: string): string => (text.zh ? zh : en)
+  const when = (at: number, time = false): string =>
+    new Date(at).toLocaleString(text.zh ? 'zh-CN' : 'en-GB', {
+      timeZone: 'Asia/Singapore',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      ...(time ? { hour: '2-digit', minute: '2-digit', hour12: false } : {})
+    })
   const cell = 'padding:6px 8px;border:1px solid #cfd4dc;text-align:left;vertical-align:top;'
   const head = (value: string): string => `<h2 style="font-size:15px;margin:20px 0 6px;">${value}</h2>`
-  const row = (label: string, value: string): string => value === '' ? ''
-    : `<tr><td style="padding:3px 14px 3px 0;color:#56607a;white-space:nowrap;vertical-align:top;">${label}</td><td style="padding:3px 0;">${escape(value)}</td></tr>`
+  const row = (label: string, value: string): string =>
+    value === ''
+      ? ''
+      : `<tr><td style="padding:3px 14px 3px 0;color:#56607a;white-space:nowrap;vertical-align:top;">${label}</td><td style="padding:3px 0;">${escape(value)}</td></tr>`
   const pictured = item.showPhotos && item.parts.some((it) => it.photo !== undefined)
-  const parts = item.parts.map((it, index) => `<tr style="page-break-inside:avoid;"><td style="${cell}">${index + 1}</td>${pictured ? `<td style="${cell}">${picture(it.photo, 'width:64px;height:64px;object-fit:contain;', it.name)}</td>` : ''}<td style="${cell}">${escape(it.code)}</td><td style="${cell}">${escape(it.name)}</td><td style="${cell}white-space:nowrap;">${escape(String(it.quantity))} ${escape(it.unit)}</td></tr>`).join('')
+  const parts = item.parts
+    .map(
+      (it, index) =>
+        `<tr style="page-break-inside:avoid;"><td style="${cell}">${index + 1}</td>${pictured ? `<td style="${cell}">${picture(it.photo, 'width:64px;height:64px;object-fit:contain;', it.name)}</td>` : ''}<td style="${cell}">${escape(it.code)}</td><td style="${cell}">${escape(it.name)}</td><td style="${cell}white-space:nowrap;">${escape(String(it.quantity))} ${escape(it.unit)}</td></tr>`
+    )
+    .join('')
   const photos = media.filter((it) => it.kind === 'photo')
   const videos = media.length - photos.length
   const signature = item.signature

@@ -71,8 +71,14 @@ export class SettingsPage {
     await expect(this.updateSpacePermission).toBeVisible()
   }
 
-  async checkIfAddUpdateDocumentOwnerPermissionIsDisabled (): Promise<void> {
-    await expect(this.addUpdateDocumentOwnerPermission).toBeDisabled()
+  async checkIfAddUpdateDocumentOwnerPermissionIsEnabled (): Promise<void> {
+    await expect(this.addUpdateDocumentOwnerPermission).toBeEnabled()
+  }
+
+  async checkIfDefaultDocumentsIsHidden (): Promise<void> {
+    // The workspace settings are loaded once an entry open to every member is there
+    await expect(this.page.locator('.workspace-settings-group').getByText('Departments', { exact: true })).toBeVisible()
+    await expect(this.defaultDocuments).toBeHidden()
   }
 
   async checkPermissionsExistQualifyUser (): Promise<void> {

@@ -12,7 +12,7 @@
 
   function point (event: PointerEvent): { x: number, y: number } {
     const box = canvas.getBoundingClientRect()
-    return { x: (event.clientX - box.left) * width / box.width, y: (event.clientY - box.top) * height / box.height }
+    return { x: ((event.clientX - box.left) * width) / box.width, y: ((event.clientY - box.top) * height) / box.height }
   }
   function line (to: { x: number, y: number }): void {
     const context = canvas.getContext('2d')
@@ -49,16 +49,35 @@
   }
   export function image (): string {
     const small = document.createElement('canvas')
-    small.width = width * 2 / 3
-    small.height = height * 2 / 3
+    small.width = (width * 2) / 3
+    small.height = (height * 2) / 3
     small.getContext('2d')?.drawImage(canvas, 0, 0, small.width, small.height)
     return small.toDataURL('image/png')
   }
 </script>
 
-<canvas bind:this={canvas} {width} {height} aria-label={label}
-  on:pointerdown={start} on:pointermove={move} on:pointerup={stop} on:pointercancel={stop}></canvas>
+<canvas
+  bind:this={canvas}
+  {width}
+  {height}
+  aria-label={label}
+  on:pointerdown={start}
+  on:pointermove={move}
+  on:pointerup={stop}
+  on:pointercancel={stop}
+></canvas>
 
 <style>
-  canvas { display: block; width: 100%; aspect-ratio: 5 / 2; box-sizing: border-box; border: 2px dashed var(--theme-control-border); border-radius: .5rem; background: #fff; cursor: crosshair; touch-action: none; user-select: none; }
+  canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 5 / 2;
+    box-sizing: border-box;
+    border: 2px dashed var(--theme-control-border);
+    border-radius: 0.5rem;
+    background: #fff;
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+  }
 </style>

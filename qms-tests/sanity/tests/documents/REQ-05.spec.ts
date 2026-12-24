@@ -71,12 +71,15 @@ test.describe('ISO 13485, 4.2.4 Control of documents', () => {
     await attachScreenshot('TESTS-406_user_cant_see_workspace.png', page)
   })
 
-  test('TESTS-342. As a workspace owner, I can create roles and setup permissions', async ({ browser }) => {
+  test('TESTS-342. As a workspace owner, I can create roles and setup permissions', async ({
+    page: memberPage,
+    browser
+  }) => {
     await allure.description(
       'Requirement\nUser is the owner of the workspace and can create roles and setup permissions'
     )
     await allure.tms('TESTS-342', 'https://tracex.hc.engineering/workbench/platform/tracker/TESTS-342')
-    await test.step('2. Check user role and if the update permission is disabled', async () => {
+    await test.step('2. Check the roles and that a workspace owner can change their permissions', async () => {
       // Space types are open to workspace owners only: user2 is one
       const page = await getSecondPage(browser)
       await (await page.goto(`${PlatformURI}/${HomepageURI}`))?.finished()
@@ -86,18 +89,24 @@ test.describe('ISO 13485, 4.2.4 Control of documents', () => {
       await settingsPage.clickDefaultDocuments()
       await settingsPage.chooseRole('Manager')
       await settingsPage.checkIfPermissionsExist()
-      await settingsPage.checkIfAddUpdateDocumentOwnerPermissionIsDisabled()
+      await settingsPage.checkIfAddUpdateDocumentOwnerPermissionIsEnabled()
       await attachScreenshot('TESTS-342_Manager_roles.png', page)
       await settingsPage.clickDefaultDocuments()
       await settingsPage.chooseRole('QARA')
       await settingsPage.checkIfPermissionsExist()
-      await settingsPage.checkIfAddUpdateDocumentOwnerPermissionIsDisabled()
+      await settingsPage.checkIfAddUpdateDocumentOwnerPermissionIsEnabled()
       await attachScreenshot('TESTS-342_QARA_roles.png', page)
       await settingsPage.clickDefaultDocuments()
       await settingsPage.chooseRole('Qualified User')
       await settingsPage.checkPermissionsExistQualifyUser()
-      await settingsPage.checkIfAddUpdateDocumentOwnerPermissionIsDisabled()
+      await settingsPage.checkIfAddUpdateDocumentOwnerPermissionIsEnabled()
       await attachScreenshot('TESTS-342_User_roles.png', page)
+    })
+    await test.step('3. Check that a member who is not an owner can not open the roles', async () => {
+      const settingsPage = new SettingsPage(memberPage)
+      await settingsPage.openProfileMenu()
+      await settingsPage.clickSettings()
+      await settingsPage.checkIfDefaultDocumentsIsHidden()
     })
   })
 })

@@ -1,10 +1,31 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import { formatName, type Employee } from '@hcengineering/contact'
-import { type AccountUuid, type DomainParams, type OperationDomain, type Blob as PlatformBlob, type Ref, getCurrentAccount } from '@hcengineering/core'
-import departments, { problemFilePrefix, type Problem, type ProblemAttachment, type ProblemDepartment, type ProblemSource, type ProblemView, type ScheduledTask } from '@hcengineering/departments'
+import {
+  type AccountUuid,
+  type DomainParams,
+  type OperationDomain,
+  type Blob as PlatformBlob,
+  type Ref,
+  getCurrentAccount
+} from '@hcengineering/core'
+import departments, {
+  problemFilePrefix,
+  type Problem,
+  type ProblemAttachment,
+  type ProblemDepartment,
+  type ProblemSource,
+  type ProblemView,
+  type ScheduledTask
+} from '@hcengineering/departments'
 import type { Department } from '@hcengineering/hr'
-import { getMetadata } from '@hcengineering/platform'
-import presentation, { createFileStorage, generateFileId, getClient, getCurrentWorkspaceUuid, uploadFile } from '@hcengineering/presentation'
+import { getMetadata, type IntlString } from '@hcengineering/platform'
+import presentation, {
+  createFileStorage,
+  generateFileId,
+  getClient,
+  getCurrentWorkspaceUuid,
+  uploadFile
+} from '@hcengineering/presentation'
 
 export interface ProblemOverview {
   teams: ProblemDepartment[]
@@ -30,8 +51,8 @@ export async function problemRequest<T> (op: string, args: DomainParams = {}): P
   return (await getClient().domainRequest<T & { error?: string }>('problems' as OperationDomain, { ...args, op })).value
 }
 
-export function getProblem (id: Ref<Problem>): Promise<{ problem?: ProblemView, error?: string }> {
-  return problemRequest('detail', { id })
+export async function getProblem (id: Ref<Problem>): Promise<{ problem?: ProblemView, error?: string }> {
+  return await problemRequest('detail', { id })
 }
 
 export function problemPerson (people: Employee[], id: AccountUuid): string {
@@ -39,7 +60,7 @@ export function problemPerson (people: Employee[], id: AccountUuid): string {
   return person === undefined ? id : formatName(person.name)
 }
 
-export function problemError (error?: string) {
+export function problemError (error?: string): IntlString {
   const s = departments.string
   if (error === 'duplicate') return s.ProblemDuplicate
   if (error === 'conflict') return s.ProblemChanged
@@ -47,7 +68,7 @@ export function problemError (error?: string) {
   return s.ProblemFailed
 }
 
-function fileStorage () {
+function fileStorage (): ReturnType<typeof createFileStorage> {
   const url = getMetadata(presentation.metadata.UploadURL)
   if (url === undefined || url === '') throw new Error('Missing upload URL')
   return createFileStorage(url)
@@ -64,7 +85,9 @@ export async function downloadProblemAttachment (file: ProblemAttachment): Promi
   link.href = href
   link.download = file.name
   link.click()
-  setTimeout(() => URL.revokeObjectURL(href), 5000)
+  setTimeout(() => {
+    URL.revokeObjectURL(href)
+  }, 5000)
 }
 
 export async function uploadProblemAttachment (file: File): Promise<ProblemAttachment> {
@@ -74,4 +97,6 @@ export async function uploadProblemAttachment (file: File): Promise<ProblemAttac
 }
 
 export type ProblemForm = { kind: 'report', source?: Source } | { kind: 'resolve' | 'transfer', problem: ProblemView }
-export type DefaultProblemResponse = { department?: Ref<Department> }
+export interface DefaultProblemResponse {
+  department?: Ref<Department>
+}

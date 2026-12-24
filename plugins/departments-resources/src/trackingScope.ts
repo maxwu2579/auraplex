@@ -6,11 +6,7 @@ import type { DepartmentAccess } from '@hcengineering/departments'
  * Whose tracking a person may see: super admins see every department; a department admin sees
  * their own; supervisors only when a super admin allowed it; staff only when their admin allowed it.
  */
-export function visibleDepartments (
-  all: DepartmentAccess[],
-  me: AccountUuid,
-  owner: boolean
-): DepartmentAccess[] {
+export function visibleDepartments (all: DepartmentAccess[], me: AccountUuid, owner: boolean): DepartmentAccess[] {
   return all.filter(
     (d) =>
       !d.archived &&

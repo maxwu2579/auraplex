@@ -5,5 +5,9 @@ import { showPopup } from '@hcengineering/ui'
 
 /** The full picture; it can be downloaded there. */
 export function openOrderPhoto (photo: OrderPhoto, number: string): void {
-  showPopup(FilePreviewPopup, { file: photo.file, name: `${number}.jpg`, contentType: 'image/jpeg', metadata: undefined, props: {} }, 'centered')
+  showPopup(
+    FilePreviewPopup,
+    { file: photo.file, name: `${number}.jpg`, contentType: 'image/jpeg', metadata: undefined, props: {} },
+    'centered'
+  )
 }

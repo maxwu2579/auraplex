@@ -15,7 +15,13 @@ function draw (source: ImageBitmap | HTMLVideoElement, width: number, height: nu
   return canvas
 }
 
-function small (source: ImageBitmap | HTMLVideoElement, width: number, height: number, sides: number[], limit: number): string {
+function small (
+  source: ImageBitmap | HTMLVideoElement,
+  width: number,
+  height: number,
+  sides: number[],
+  limit: number
+): string {
   for (const side of sides) {
     for (const quality of [0.8, 0.6]) {
       const data = draw(source, width, height, side).toDataURL('image/jpeg', quality)
@@ -59,10 +65,19 @@ export async function videoPicture (file: File): Promise<string> {
   video.preload = 'auto'
   try {
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => { reject(new Error('timeout')) }, 8000)
-      video.onerror = () => { reject(new Error('not playable')) }
-      video.onloadeddata = () => { video.currentTime = Math.min(0.5, (video.duration || 1) / 2) }
-      video.onseeked = () => { clearTimeout(timer); resolve() }
+      const timer = setTimeout(() => {
+        reject(new Error('timeout'))
+      }, 8000)
+      video.onerror = () => {
+        reject(new Error('not playable'))
+      }
+      video.onloadeddata = () => {
+        video.currentTime = Math.min(0.5, (video.duration > 0 ? video.duration : 1) / 2)
+      }
+      video.onseeked = () => {
+        clearTimeout(timer)
+        resolve()
+      }
       video.src = url
     })
     return small(video, video.videoWidth, video.videoHeight, [480, 360, 240], 80_000)

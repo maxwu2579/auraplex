@@ -126,7 +126,14 @@ export class TOrderShare extends TDoc implements OrderShare {
 }
 
 @Model(departments.class.WorkOrder, core.class.Doc, DOMAIN_ORDERS)
-@UX(departments.string.WorkOrders, icon('view:icon:List'), undefined, 'number', undefined, departments.string.WorkOrders)
+@UX(
+  departments.string.WorkOrders,
+  icon('view:icon:List'),
+  undefined,
+  'number',
+  undefined,
+  departments.string.WorkOrders
+)
 export class TWorkOrder extends TDoc implements WorkOrder {
   @Hidden() number!: string
   @Hidden() title!: string
@@ -319,79 +326,209 @@ export class TCustomerWork extends TDoc implements CustomerWork {
   @Hidden() labels?: string[]
 }
 export function createModel (builder: Builder): void {
-  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TTvSettings, TTvCard, TOrderPhoto, TOrderPrice, TOrderShare, TWorkOrder, TWorkOrderMedia, TWorkOrderMail, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
-  for (const cls of [departments.class.Problem, departments.class.OrderPrice, departments.class.OrderShare, departments.class.WorkOrder, departments.class.WorkOrderMedia, departments.class.WorkOrderMail]) {
+  builder.createModel(
+    TProblem,
+    TCustomerWork,
+    TDashboardLayout,
+    TDepartmentAccess,
+    TDepartmentAutoMembers,
+    TOrderFlow,
+    TTvSettings,
+    TTvCard,
+    TOrderPhoto,
+    TOrderPrice,
+    TOrderShare,
+    TWorkOrder,
+    TWorkOrderMedia,
+    TWorkOrderMail,
+    TOrder,
+    TOrderAction,
+    TOrderRule,
+    TRuleRun,
+    TAuditEvent,
+    TTrackingSettings,
+    TModuleSettings,
+    TModuleGrant
+  )
+  for (const cls of [
+    departments.class.Problem,
+    departments.class.OrderPrice,
+    departments.class.OrderShare,
+    departments.class.WorkOrder,
+    departments.class.WorkOrderMedia,
+    departments.class.WorkOrderMail
+  ]) {
     builder.mixin(cls, core.class.Class, core.mixin.IndexConfiguration, { indexes: [], searchDisabled: true })
   }
   // Inbox: show orders by number and title, and open them on the orders page.
   // Mixin ids are written out so this model does not need the view model package.
-  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectTitle' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>, {
-    titleProvider: departments.function.OrderTitle
-  })
-  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectIdentifier' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>, {
-    provider: departments.function.OrderTitle
-  })
-  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectPanel' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>, {
-    component: departments.component.OrderPanel
-  })
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.Dashboard,
-    icon: icon('tracker:icon:TimeReport'),
-    alias: 'dashboard',
-    hidden: false,
-    position: 'top',
-    order: -101,
-    component: departments.component.Dashboard
-  }, departments.app.Dashboard)
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.TodayTasks,
-    icon: icon('view:icon:TodoList'),
-    alias: 'today-tasks',
-    hidden: false,
-    position: 'top',
-    order: -100,
-    component: departments.component.TodayTasks
-  }, departments.app.TodayTasks)
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.Tracking,
-    icon: icon('view:icon:Eye'),
-    alias: 'tracking',
-    hidden: false,
-    navigatorModel: {
-      specials: [
-        { id: 'log', label: departments.string.ActivityLog, icon: icon('activity:icon:Activity'), component: departments.component.ActivityLog },
-        { id: 'workload', label: departments.string.Workload, icon: icon('tracker:icon:TimeReport'), component: departments.component.Workload },
-        { id: 'settings', label: departments.string.TrackingSettings, icon: icon('setting:icon:Setting'), component: departments.component.TrackingSettingsPage }
-      ],
-      spaces: []
+  builder.mixin(
+    departments.class.Order,
+    core.class.Class,
+    'view:mixin:ObjectTitle' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>,
+    {
+      titleProvider: departments.function.OrderTitle
     }
-  }, departments.app.Tracking)
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.Orders,
-    icon: icon('view:icon:TodoList'),
-    alias: 'orders',
-    hidden: false,
-    navigatorModel: {
-      specials: [
-        { id: 'orders', label: departments.string.Orders, icon: icon('view:icon:List'), component: departments.component.Orders },
-        { id: 'work-orders', label: departments.string.WorkOrders, icon: icon('view:icon:Setting'), component: departments.component.WorkOrders },
-        { id: 'board', label: departments.string.OrderBoard, icon: icon('view:icon:Table'), component: departments.component.OrderBoard },
-        { id: 'timeline', label: departments.string.OrderTimeline, icon: icon('calendar:icon:Calendar'), component: departments.component.OrderTimeline },
-        { id: 'flow', label: departments.string.OrderFlow, icon: icon('view:icon:Tree'), component: departments.component.OrderFlowSettings, visibleIf: departments.function.IsOrderAdmin },
-        { id: 'tv', label: departments.string.TvScreen, icon: icon('view:icon:Table'), component: departments.component.TvScreen, visibleIf: departments.function.IsOrderAdmin },
-        { id: 'rules', label: departments.string.OrderRules, icon: icon('setting:icon:Setting'), component: departments.component.OrderRules, visibleIf: departments.function.IsOrderAdmin }
-      ],
-      spaces: []
+  )
+  builder.mixin(
+    departments.class.Order,
+    core.class.Class,
+    'view:mixin:ObjectIdentifier' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>,
+    {
+      provider: departments.function.OrderTitle
     }
-  }, departments.app.Orders)
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.Departments,
-    icon: hr.icon.Department,
-    alias: departmentsId,
-    hidden: false,
-    navigatorModel: {
-      specials: [{ id: 'directory', label: departments.string.Departments, icon: hr.icon.Department, component: departments.component.Directory }],
-      spaces: []
+  )
+  builder.mixin(
+    departments.class.Order,
+    core.class.Class,
+    'view:mixin:ObjectPanel' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>,
+    {
+      component: departments.component.OrderPanel
     }
-  }, departments.app.Departments)
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.Dashboard,
+      icon: icon('tracker:icon:TimeReport'),
+      alias: 'dashboard',
+      hidden: false,
+      position: 'top',
+      order: -101,
+      component: departments.component.Dashboard
+    },
+    departments.app.Dashboard
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.TodayTasks,
+      icon: icon('view:icon:TodoList'),
+      alias: 'today-tasks',
+      hidden: false,
+      position: 'top',
+      order: -100,
+      component: departments.component.TodayTasks
+    },
+    departments.app.TodayTasks
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.Tracking,
+      icon: icon('view:icon:Eye'),
+      alias: 'tracking',
+      hidden: false,
+      navigatorModel: {
+        specials: [
+          {
+            id: 'log',
+            label: departments.string.ActivityLog,
+            icon: icon('activity:icon:Activity'),
+            component: departments.component.ActivityLog
+          },
+          {
+            id: 'workload',
+            label: departments.string.Workload,
+            icon: icon('tracker:icon:TimeReport'),
+            component: departments.component.Workload
+          },
+          {
+            id: 'settings',
+            label: departments.string.TrackingSettings,
+            icon: icon('setting:icon:Setting'),
+            component: departments.component.TrackingSettingsPage
+          }
+        ],
+        spaces: []
+      }
+    },
+    departments.app.Tracking
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.Orders,
+      icon: icon('view:icon:TodoList'),
+      alias: 'orders',
+      hidden: false,
+      navigatorModel: {
+        specials: [
+          {
+            id: 'orders',
+            label: departments.string.Orders,
+            icon: icon('view:icon:List'),
+            component: departments.component.Orders
+          },
+          {
+            id: 'work-orders',
+            label: departments.string.WorkOrders,
+            icon: icon('view:icon:Setting'),
+            component: departments.component.WorkOrders
+          },
+          {
+            id: 'board',
+            label: departments.string.OrderBoard,
+            icon: icon('view:icon:Table'),
+            component: departments.component.OrderBoard
+          },
+          {
+            id: 'timeline',
+            label: departments.string.OrderTimeline,
+            icon: icon('calendar:icon:Calendar'),
+            component: departments.component.OrderTimeline
+          },
+          {
+            id: 'flow',
+            label: departments.string.OrderFlow,
+            icon: icon('view:icon:Tree'),
+            component: departments.component.OrderFlowSettings,
+            visibleIf: departments.function.IsOrderAdmin
+          },
+          {
+            id: 'tv',
+            label: departments.string.TvScreen,
+            icon: icon('view:icon:Table'),
+            component: departments.component.TvScreen,
+            visibleIf: departments.function.IsOrderAdmin
+          },
+          {
+            id: 'rules',
+            label: departments.string.OrderRules,
+            icon: icon('setting:icon:Setting'),
+            component: departments.component.OrderRules,
+            visibleIf: departments.function.IsOrderAdmin
+          }
+        ],
+        spaces: []
+      }
+    },
+    departments.app.Orders
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.Departments,
+      icon: hr.icon.Department,
+      alias: departmentsId,
+      hidden: false,
+      navigatorModel: {
+        specials: [
+          {
+            id: 'directory',
+            label: departments.string.Departments,
+            icon: hr.icon.Department,
+            component: departments.component.Directory
+          }
+        ],
+        spaces: []
+      }
+    },
+    departments.app.Departments
+  )
 }

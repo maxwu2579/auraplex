@@ -8,11 +8,27 @@
   import { Label, WorkSurface } from '@hcengineering/ui'
   import CallDetailsFields from './CallDetailsFields.svelte'
 
-  interface Call { _id: string, title?: string, actor?: string, time: number, outcome: string, note?: string, incoming?: boolean, canConfirm?: boolean }
-  interface Person { id: string, name: string }
+  interface Call {
+    _id: string
+    title?: string
+    actor?: string
+    time: number
+    outcome: string
+    note?: string
+    incoming?: boolean
+    canConfirm?: boolean
+  }
+  interface Person {
+    id: string
+    name: string
+  }
   const s = departments.string
   const labels: Record<string, typeof s.CustomerConnected> = {
-    pending: s.CustomerCallPending, connected: s.CustomerConnected, missed: s.CustomerMissed, voicemail: s.CustomerVoicemail, wrong: s.CustomerWrongNumber
+    pending: s.CustomerCallPending,
+    connected: s.CustomerConnected,
+    missed: s.CustomerMissed,
+    voicemail: s.CustomerVoicemail,
+    wrong: s.CustomerWrongNumber
   }
   let person = ''
   let rows: Call[] = []
@@ -27,11 +43,13 @@
     if (busy) return
     busy = true
     try {
-      const { value } = await getClient().domainRequest<{ success?: boolean }>(
-        'customer-work' as OperationDomain, {
-          op: 'callConfirm', call: call._id, outcome, note: outcome === 'connected' ? note : '',
-          next: outcome === 'connected' && next ? Date.parse(next + 'T00:00:00+08:00') : undefined
-        })
+      const { value } = await getClient().domainRequest<{ success?: boolean }>('customer-work' as OperationDomain, {
+        op: 'callConfirm',
+        call: call._id,
+        outcome,
+        note: outcome === 'connected' ? note : '',
+        next: outcome === 'connected' && next ? Date.parse(next + 'T00:00:00+08:00') : undefined
+      })
       if (value?.success === false) throw new Error('Call already confirmed')
       editing = undefined
       await load()
@@ -47,23 +65,31 @@
     const current = ++generation
     try {
       const { value } = await getClient().domainRequest<{ rows: Call[], people: Person[] }>(
-        'customer-work' as OperationDomain, { op: 'callList', person })
+        'customer-work' as OperationDomain,
+        { op: 'callList', person }
+      )
       if (generation !== current) return
       rows = value.rows
       people = value.people
       error = false
     } catch {
-      if (generation === current) { rows = []; error = true }
+      if (generation === current) {
+        rows = []
+        error = true
+      }
     }
   }
   onMount(() => {
     void load()
-    return () => { generation++ }
+    return () => {
+      generation++
+    }
   })
 </script>
 
 <WorkSurface>
-  <label><Label label={s.DashboardEmployee} />
+  <label
+    ><Label label={s.DashboardEmployee} />
     <select bind:value={person} on:change={load}>
       <option value=""><Label label={s.DashboardEveryone} /></option>
       {#each people as employee (employee.id)}<option value={employee.id}>{formatName(employee.name)}</option>{/each}
@@ -80,12 +106,30 @@
         {#if editing === call._id}
           <form on:submit|preventDefault={() => confirm(call, 'connected')}>
             <CallDetailsFields bind:note bind:next />
-            <button class="work-surface-button work-surface-primary" disabled={busy}><Label label={s.DashboardSave} /></button>
-            <button type="button" class="work-surface-button" on:click={() => { editing = undefined }}><Label label={s.DashboardCancel} /></button>
+            <button class="work-surface-button work-surface-primary" disabled={busy}
+              ><Label label={s.DashboardSave} /></button
+            >
+            <button
+              type="button"
+              class="work-surface-button"
+              on:click={() => {
+                editing = undefined
+              }}><Label label={s.DashboardCancel} /></button
+            >
           </form>
         {:else}
-          <button class="work-surface-button" disabled={busy} on:click={() => { note = ''; next = ''; editing = call._id }}><Label label={s.CustomerConnected} /></button>
-          <button class="work-surface-button" disabled={busy} on:click={() => confirm(call, 'missed')}><Label label={s.CustomerMissed} /></button>
+          <button
+            class="work-surface-button"
+            disabled={busy}
+            on:click={() => {
+              note = ''
+              next = ''
+              editing = call._id
+            }}><Label label={s.CustomerConnected} /></button
+          >
+          <button class="work-surface-button" disabled={busy} on:click={() => confirm(call, 'missed')}
+            ><Label label={s.CustomerMissed} /></button
+          >
         {/if}
       {/if}
     </article>
@@ -95,6 +139,13 @@
 </WorkSurface>
 
 <style>
-  article { padding: .75rem; margin: .5rem 0; color: var(--theme-caption-color); }
-  select { color: var(--theme-caption-color); background: var(--theme-button-default); }
+  article {
+    padding: 0.75rem;
+    margin: 0.5rem 0;
+    color: var(--theme-caption-color);
+  }
+  select {
+    color: var(--theme-caption-color);
+    background: var(--theme-button-default);
+  }
 </style>

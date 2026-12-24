@@ -46,7 +46,9 @@
   function stop (): void {
     if (timer !== undefined) clearInterval(timer)
     timer = undefined
-    stream?.getTracks().forEach((track) => { track.stop() })
+    stream?.getTracks().forEach((track) => {
+      track.stop()
+    })
     stream = undefined
   }
 
@@ -57,12 +59,27 @@
   <div class="box">
     <header>
       <strong>{zh ? '扫描二维码' : 'Scan QR code'}</strong>
-      <button type="button" class="close" on:click={() => { stop(); dispatch('close') }}>{zh ? '关闭' : 'Close'}</button>
+      <button
+        type="button"
+        class="close"
+        on:click={() => {
+          stop()
+          dispatch('close')
+        }}>{zh ? '关闭' : 'Close'}</button
+      >
     </header>
     {#if problem === 'insecure'}
-      <p class="hint">{zh ? '这个网址不能使用摄像头（要用 https 网址）。也可以用手机相机直接扫二维码。' : 'The camera is not available on this address (https is needed). You can also scan with the phone camera app.'}</p>
+      <p class="hint">
+        {zh
+          ? '这个网址不能使用摄像头（要用 https 网址）。也可以用手机相机直接扫二维码。'
+          : 'The camera is not available on this address (https is needed). You can also scan with the phone camera app.'}
+      </p>
     {:else if problem === 'denied'}
-      <p class="hint">{zh ? '没有摄像头权限，请在浏览器里允许使用摄像头后再试。' : 'No camera access. Allow the camera in the browser and try again.'}</p>
+      <p class="hint">
+        {zh
+          ? '没有摄像头权限，请在浏览器里允许使用摄像头后再试。'
+          : 'No camera access. Allow the camera in the browser and try again.'}
+      </p>
     {:else}
       <!-- svelte-ignore a11y-media-has-caption -->
       <video bind:this={video} playsinline muted></video>
@@ -74,19 +91,53 @@
 
 <style>
   .scanner {
-    position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
-    background: rgba(0, 0, 0, 0.6); padding: 1rem;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 1rem;
   }
   .box {
-    width: min(28rem, 100%); display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem;
-    border-radius: 0.75rem; background: var(--theme-popup-color, var(--theme-bg-color)); color: var(--theme-content-color);
+    width: min(28rem, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background: var(--theme-popup-color, var(--theme-bg-color));
+    color: var(--theme-content-color);
   }
-  header { display: flex; align-items: center; justify-content: space-between; }
-  header strong { color: var(--theme-caption-color); font-size: 1rem; }
-  video { width: 100%; border-radius: 0.5rem; background: #000; aspect-ratio: 1 / 1; object-fit: cover; }
-  .hint { margin: 0; color: var(--theme-dark-color); font-size: 0.85rem; }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header strong {
+    color: var(--theme-caption-color);
+    font-size: 1rem;
+  }
+  video {
+    width: 100%;
+    border-radius: 0.5rem;
+    background: #000;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+  }
+  .hint {
+    margin: 0;
+    color: var(--theme-dark-color);
+    font-size: 0.85rem;
+  }
   .close {
-    border: 1px solid var(--theme-divider-color); background: transparent; color: var(--theme-content-color);
-    border-radius: 0.375rem; padding: 0.4rem 0.9rem; font-size: 0.9rem; cursor: pointer;
+    border: 1px solid var(--theme-divider-color);
+    background: transparent;
+    color: var(--theme-content-color);
+    border-radius: 0.375rem;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.9rem;
+    cursor: pointer;
   }
 </style>
