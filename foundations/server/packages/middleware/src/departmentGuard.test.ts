@@ -807,7 +807,9 @@ test('only super admins read the key of the TV link', async () => {
               },
               { _id: 't2', _class: core.class.TxUpdateDoc, objectClass: cls, operations: { key: 'secret-key' } }
             ]
-          : Object.assign([{ _id: 'o', _class: 'x', $lookup: { tv: [settings] } }], { lookupMap: { s: settings } })
+          : asked !== 'x'
+            ? []
+            : Object.assign([{ _id: 'o', _class: 'x', $lookup: { tv: [settings] } }], { lookupMap: { s: settings } })
     ),
     tx: jest.fn(async () => ({ success: true })),
     groupBy: jest.fn(async () => new Map([['secret-key', 1]]))
