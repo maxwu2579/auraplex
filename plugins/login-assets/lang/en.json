@@ -4,7 +4,7 @@
     "FieldsDoNotMatch": "{field} don't match {field2}",
     "ConnectingToServer": "Connecting to server....",
     "IncorrectValue": "Incorrect value {field}",
-    "WrongSignInName": "Wrong username or password. After 5 wrong tries, wait 15 minutes or ask a super admin for a new password."
+    "WrongSignInName": "Account not found or the provided credentials are incorrect. After 5 wrong tries, wait 15 minutes or ask a super admin for a new password."
   },
   "string": {
     "JoinWaiting": "Request submitted. Waiting for administrator approval.",

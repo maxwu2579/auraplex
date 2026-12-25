@@ -807,7 +807,7 @@ test('only super admins read the key of the TV link', async () => {
               },
               { _id: 't2', _class: core.class.TxUpdateDoc, objectClass: cls, operations: { key: 'secret-key' } }
             ]
-          : []
+          : Object.assign([{ _id: 'o', _class: 'x', $lookup: { tv: [settings] } }], { lookupMap: { s: settings } })
     ),
     tx: jest.fn(async () => ({ success: true })),
     groupBy: jest.fn(async () => new Map([['secret-key', 1]]))
@@ -827,6 +827,9 @@ test('only super admins read the key of the TV link', async () => {
     const seen = [await guard.findAll(who, cls, {}), await guard.findAll(who, core.class.Tx, {})]
     expect(JSON.stringify(seen)).not.toContain('secret-key')
     expect(JSON.stringify(seen)).toContain('Hi')
+    const looked = await guard.findAll(who, 'x' as any, {}, { lookup: { _id: { tv: cls } } } as any)
+    expect(JSON.stringify([looked, looked.lookupMap])).toContain('Hello')
+    expect(JSON.stringify([looked, looked.lookupMap])).not.toContain('secret-key')
     expect(await guard.findAll(who, cls, { key: 'secret-key' } as any)).toHaveLength(0)
     expect(await guard.findAll(who, core.class.Tx, { 'operations.key': 'secret-key' } as any)).toHaveLength(0)
     expect((await guard.groupBy(who, 'orders' as any, 'key')).size).toBe(0)

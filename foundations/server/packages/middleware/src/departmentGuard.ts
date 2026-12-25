@@ -1673,11 +1673,16 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (isOwner(ctx.contextData.account, ctx)) return await this.findWithoutPrices(ctx, _class, query, options)
     // Whoever has the key of the TV link sees the screen without signing in: only super admins read it.
     const settings = (_class as string) === tvSettingsClass
-    if ((settings || _class.startsWith('core:class:Tx')) && asksForTvKey([query, options?.sort])) {
+    const history = _class.startsWith('core:class:Tx')
+    if ((settings || history) && asksForTvKey([query, options?.sort])) {
       return toFindResult([])
     }
     const result = await this.findWithoutPrices(ctx, _class, query, options)
-    if (!settings && !JSON.stringify([result, result.lookupMap]).includes(tvSettingsClass)) return result
+    // Every read passes here, so only the ones that can bring the settings along are looked through.
+    const linked =
+      options?.associations !== undefined ||
+      (options?.lookup !== undefined && JSON.stringify(options.lookup).includes(tvSettingsClass))
+    if (!settings && !history && !linked) return result
     return toFindResult(
       result.map((it) => withoutTvKey(it, settings) as T),
       result.total,
