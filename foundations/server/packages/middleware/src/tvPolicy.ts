@@ -1,6 +1,32 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import core, { type Class, type Doc, type Ref, type Tx, type TxApplyIf } from '@hcengineering/core'
 
 export const tvSettingsId = 'departments:ids:TvSettings'
+export const tvSettingsClass = 'departments:class:TvSettings' as Ref<Class<Doc>>
+
+/** A search or sort by the key would tell what it is. */
+export function asksForTvKey (asked: unknown): boolean {
+  return /"(?:[^"]*\.)?key"\s*:/.test(JSON.stringify(asked) ?? '')
+}
+
+/** Copies documents and history records, leaving out the key of the TV link. */
+export function withoutTvKey (value: unknown, settings: boolean): unknown {
+  if (Array.isArray(value)) return value.map((it) => withoutTvKey(it, settings))
+  if (value === null || typeof value !== 'object') return value
+  const record = value as Record<string, unknown>
+  const inside = settings || record._class === tvSettingsClass || record.objectClass === tvSettingsClass
+  return Object.fromEntries(
+    Object.entries(record).flatMap(([name, it]) => (inside && name === 'key' ? [] : [[name, withoutTvKey(it, inside)]]))
+  )
+}
+
+/** Does this write carry the key of the TV link? */
+export function hasTvKey (tx: Tx): boolean {
+  if (tx._class === core.class.TxApplyIf) return (tx as TxApplyIf).txes.some(hasTvKey)
+  const { objectClass, attributes, operations } = tx as Tx & Record<string, any>
+  return objectClass === tvSettingsClass && ('key' in (attributes ?? {}) || 'key' in (operations ?? {}))
+}
+
 const kinds = ['pickup', 'delivery', 'notice', 'custom']
 const states = ['waiting', 'arrived', 'left']
 const image = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/

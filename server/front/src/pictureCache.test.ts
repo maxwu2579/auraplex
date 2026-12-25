@@ -8,7 +8,7 @@ import {
 } from './pictureCache'
 
 const picture = { contentType: 'image/webp', etag: 'fake-etag', modifiedOn: 5, data: Buffer.from([1, 10, 0, 255, 10]) }
-const memory = (): PictureStore & { rows: Map<string, Buffer> } => {
+const memory = (): Pick<PictureStore, 'get' | 'set'> & { rows: Map<string, Buffer> } => {
   const rows = new Map<string, Buffer>()
   return {
     rows,

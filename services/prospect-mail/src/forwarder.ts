@@ -21,7 +21,7 @@ export class Forwarder {
       attachedTo: person._id,
       type: SocialIdType.EMAIL
     })
-    const available = ids.filter((it) => it.isDeleted !== true)
+    const available = ids.filter((it) => it.isDeleted !== true && it.value.includes('@'))
     const id =
       available.find((it) => it.verifiedOn != null && it.verifiedOn > 0) ?? (requireVerified ? undefined : available[0])
     return id?.value

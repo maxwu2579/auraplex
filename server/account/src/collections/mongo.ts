@@ -651,28 +651,25 @@ export class MongoAccountDB implements AccountDB {
     status: 'approved' | 'rejected',
     role?: AccountRole
   ): Promise<boolean> {
+    // No transaction: a standalone mongod has none. This one update decides who wins; the membership follows it.
     const key = { accountUuid, workspaceUuid }
-    const session = this.db.client.startSession()
-    try {
-      return await session.withTransaction(async () => {
-        const result = await this.joinRequest.collection.updateOne(
-          { ...key, status: 'pending' },
-          { $set: { status, decidedBy: actor, decidedOn: Date.now() } },
-          { session }
+    const requests = this.joinRequest.collection
+    const decision = { status, decidedBy: actor, decidedOn: Date.now() }
+    const result = await requests.updateOne({ ...key, status: 'pending' }, { $set: decision })
+    if (result.modifiedCount === 0) return false
+    if (status === 'approved' && role !== undefined) {
+      try {
+        await this.workspaceMembers.collection.updateOne(key, { $setOnInsert: { ...key, role } }, { upsert: true })
+      } catch (err) {
+        // Not a member after all: the request waits again.
+        await requests.updateOne(
+          { ...key, ...decision },
+          { $set: { status: 'pending' }, $unset: { decidedBy: '', decidedOn: '' } }
         )
-        if (result.modifiedCount === 0) return false
-        if (status === 'approved' && role !== undefined) {
-          await this.workspaceMembers.collection.updateOne(
-            key,
-            { $setOnInsert: { ...key, role } },
-            { session, upsert: true }
-          )
-        }
-        return true
-      })
-    } finally {
-      await session.endSession()
+        throw err
+      }
     }
+    return true
   }
 
   async assignWorkspace (accountId: AccountUuid, workspaceId: WorkspaceUuid, role: AccountRole): Promise<void> {

@@ -22,6 +22,8 @@ export interface JoinRequestStatus {
   workspaceName?: string
   retryOn?: number
   canCreate?: boolean
+  /** This session may answer join requests and open staff accounts here. */
+  canManage?: boolean
 }
 
 export interface PendingJoinRequest {

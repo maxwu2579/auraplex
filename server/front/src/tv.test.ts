@@ -116,11 +116,13 @@ describe('routes', () => {
   let server: Server
   let base: string
   let load: jest.Mock
+  let loadKey: jest.Mock
   beforeEach(() => {
     const app = express()
     app.use(express.json())
     load = jest.fn(async () => data())
-    registerTv(app, 'http://fake.test', load)
+    loadKey = jest.fn(async () => key)
+    registerTv(app, 'http://fake.test', { key: loadKey, board: load })
     server = app.listen(0)
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   })
@@ -133,10 +135,13 @@ describe('routes', () => {
   test('needs the right key and reads the workspace once for many guesses', async () => {
     expect((await board({})).status).toBe(403)
     expect((await board({ 'x-tv-workspace': 'other', 'x-tv-key': key })).status).toBe(403)
-    expect(load).not.toHaveBeenCalled()
+    expect(loadKey).not.toHaveBeenCalled()
     for (let i = 0; i < 5; i++) {
       expect((await board({ 'x-tv-workspace': ws, 'x-tv-key': 'b'.repeat(48) })).status).toBe(403)
     }
+    // Only the key was read for them.
+    expect(loadKey).toHaveBeenCalledTimes(1)
+    expect(load).not.toHaveBeenCalled()
     const ok = await board({ 'x-tv-workspace': ws, 'x-tv-key': key })
     expect(ok.status).toBe(200)
     expect((await ok.json()).orders[0].qr).toMatch(/^data:image\/png;base64,/)
@@ -184,5 +189,50 @@ describe('routes', () => {
     expect(await claim({ code, key })).toBe(200)
     expect(await (await poll()).json()).toEqual({ workspace: ws, key })
     expect((await poll()).status).toBe(404)
+  })
+
+  test('a screen that is on reads the workspace once per refresh, and a replaced key ends it', async () => {
+    const screen = { 'x-tv-workspace': ws, 'x-tv-key': key }
+    const clock = jest.spyOn(Date, 'now')
+    const start = Date.now()
+    expect((await board(screen)).status).toBe(200)
+    clock.mockReturnValue(start + 10_000)
+    expect((await board(screen)).status).toBe(200)
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(loadKey).toHaveBeenCalledTimes(1)
+    load.mockResolvedValue(data({ settings: { key: 'c'.repeat(48) } as any }))
+    clock.mockReturnValue(start + 20_000)
+    expect((await board(screen)).status).toBe(403)
+    clock.mockRestore()
+  })
+
+  const pair = async (address: string): Promise<globalThis.Response> =>
+    await fetch(`${base}/tv-api/pair`, { method: 'POST', headers: { 'x-forwarded-for': address } })
+
+  test('one address cannot keep the others from pairing', async () => {
+    // What the caller itself puts in front of the header does not count.
+    for (let i = 0; i < 30; i++) expect((await pair(`1.1.1.${i}, 9.9.9.9`)).status).toBe(200)
+    expect((await pair('2.2.2.2, 9.9.9.9')).status).toBe(429)
+    expect((await pair('8.8.8.8')).status).toBe(200)
+  })
+
+  test('codes cannot be tried one after another', async () => {
+    const { code } = await (await pair('8.8.8.8')).json()
+    const claim = async (value: string, workspace: string, address: string): Promise<number> => {
+      ;(decodeToken as jest.Mock).mockReturnValue({ workspace })
+      return (
+        await fetch(`${base}/tv-api/claim`, {
+          method: 'POST',
+          headers: { authorization: 'Bearer fake', 'content-type': 'application/json', 'x-forwarded-for': address },
+          body: JSON.stringify({ code: value, key })
+        })
+      ).status
+    }
+    const wrong = code === '000000' ? '000001' : '000000'
+    for (let i = 0; i < 10; i++) expect(await claim(wrong, ws, '7.7.7.7')).toBe(404)
+    const other = ws.replace('2ce4', '3ce4')
+    expect(await claim(code, ws, '6.6.6.6')).toBe(429)
+    expect(await claim(code, other, '7.7.7.7')).toBe(429)
+    expect(await claim(code, other, '6.6.6.6')).toBe(200)
   })
 })

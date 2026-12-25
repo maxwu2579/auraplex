@@ -129,6 +129,8 @@ import {
   getWorkspaceJoinInfo,
   signUpByGrant,
   isAccountPasswordLocked,
+  isMailbox,
+  isSignInNameLockOver,
   recordFailedLoginAttempt,
   resetFailedLoginAttempts,
   updatePasswordAgingRule,
@@ -248,8 +250,19 @@ export async function login (
       throw new PlatformError(new Status(Severity.ERROR, platform.status.AccountNotFound, {}))
     }
 
+    // Auraplex: sign-in names cannot be unlocked by email. Their lock ends by itself, and they get the
+    // same answer as an unknown name, so nobody can find out which names exist.
+    const signInName = !isMailbox(normalizedEmail)
+    if (signInName && isAccountPasswordLocked(existingAccount)) {
+      if (!isSignInNameLockOver(existingAccount)) {
+        ctx.warn('Login attempt on a locked sign-in name', { account: existingAccount.uuid })
+        throw new PlatformError(new Status(Severity.ERROR, platform.status.AccountNotFound, {}))
+      }
+      await resetFailedLoginAttempts(db, existingAccount.uuid)
+    }
+
     // Check if account is locked due to too many failed login attempts
-    if (isAccountPasswordLocked(existingAccount)) {
+    if (!signInName && isAccountPasswordLocked(existingAccount)) {
       ctx.warn('Login attempt on locked account - password login locked', {
         email: normalizedEmail,
         failedAttempts: existingAccount.failedLoginAttempts
@@ -364,14 +377,18 @@ export async function signUp (
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
 
+  const mailURL = getMetadata(accountPlugin.metadata.MAIL_URL)
+  const forceConfirmation = mailURL !== undefined && mailURL !== ''
+  if (forceConfirmation && !isMailbox(email)) {
+    throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
+  }
+
   const { account, socialId } = await signUpByEmail(ctx, db, branding, email, password, firstName, lastName ?? '')
   const person = await db.person.findOne({ uuid: account })
   if (person == null) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.InternalServerError, {}))
   }
 
-  const mailURL = getMetadata(accountPlugin.metadata.MAIL_URL)
-  const forceConfirmation = mailURL !== undefined && mailURL !== ''
   if (forceConfirmation) {
     const normalizedEmail = cleanEmail(email)
 
@@ -407,7 +424,7 @@ export async function signUpOtp (
   }
   const { email, firstName, lastName } = params
 
-  if (email == null || firstName == null || email === '' || firstName === '') {
+  if (email == null || firstName == null || email === '' || firstName === '' || !isMailbox(email)) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
 
@@ -651,12 +668,10 @@ async function joinOwner (ctx: MeasureContext, db: AccountDB, token: string): Pr
   return session
 }
 
-async function applicant (
-  db: AccountDB,
-  account: AccountUuid
-): Promise<{ person: Person, email: SocialId } | undefined> {
-  const user = await db.account.findOne({ uuid: account })
-  if (
+const joinRequestsPage = 100
+
+function mayApply (user: Account | null | undefined): boolean {
+  return !(
     user == null ||
     user.automatic === true ||
     isAccountPasswordLocked(user) ||
@@ -664,13 +679,22 @@ async function applicant (
     ('isDisabled' in user && user.isDisabled === true) ||
     ('isDeleted' in user && user.isDeleted === true) ||
     ('active' in user && user.active === false)
-  ) {
-    return
-  }
+  )
+}
+
+function verifiedEmail (ids: SocialId[]): SocialId | undefined {
+  return ids.find((id) => id.isDeleted !== true && id.type === SocialIdType.EMAIL && (id.verifiedOn ?? 0) > 0)
+}
+
+async function applicant (
+  db: AccountDB,
+  account: AccountUuid
+): Promise<{ person: Person, email: SocialId } | undefined> {
+  if (!mayApply(await db.account.findOne({ uuid: account }))) return
   const person = await db.person.findOne({ uuid: account })
   if (person == null) return
   const ids = await db.socialId.find({ personUuid: account, type: SocialIdType.EMAIL, verifiedOn: { $gt: 0 } })
-  const email = ids.find((id) => id.isDeleted !== true && id.type === SocialIdType.EMAIL && (id.verifiedOn ?? 0) > 0)
+  const email = verifiedEmail(ids)
   if (email != null) return { person, email }
 }
 
@@ -685,17 +709,21 @@ export async function getJoinRequestStatus (
     workspaceName?: string
     retryOn?: number
     canCreate?: boolean
+    canManage?: boolean
   }> {
   decodeTokenVerbose(ctx, token)
   const target = await joinTarget(db)
   // Off: every kind of session keeps the usual workspace pages.
   if (target == null) return { enabled: false }
-  const { account } = joinSession(ctx, token)
+  const { account, workspace } = joinSession(ctx, token)
   const role = await db.getWorkspaceRole(account, target.uuid)
   const row = await db.joinRequest.findOne({ accountUuid: account, workspaceUuid: target.uuid })
   if (role != null) {
     if (row?.status === 'pending') await db.decideJoinRequest(account, target.uuid, account, 'approved')
-    return { enabled: true, workspaceName: target.name, status: 'approved', canCreate: role === AccountRole.Owner }
+    const canCreate = role === AccountRole.Owner
+    // The same rule as joinOwner: requests and staff accounts belong to the company workspace only.
+    const canManage = canCreate && workspace === target.uuid
+    return { enabled: true, workspaceName: target.name, status: 'approved', canCreate, canManage }
   }
   // Former members must apply again. Never expose the workspace URL or UUID here.
   if (row?.status === 'rejected') {
@@ -735,24 +763,36 @@ export async function listJoinRequests (
   token: string
 ): Promise<Array<{ accountUuid: AccountUuid, name: string, email: string, createdOn: number, verified: boolean }>> {
   const { workspace, account } = await joinOwner(ctx, db, token)
-  const rows = await db.joinRequest.find({ workspaceUuid: workspace, status: 'pending' })
+  // The oldest first; the next ones move up once these are decided.
+  const rows = await db.joinRequest.find(
+    { workspaceUuid: workspace, status: 'pending' },
+    { createdOn: 'ascending' },
+    joinRequestsPage
+  )
+  if (rows.length === 0) return []
+  const ids = rows.map((it) => it.accountUuid)
+  const [members, users, persons, emails] = await Promise.all([
+    db.getWorkspaceMembers(workspace),
+    db.account.find({ uuid: { $in: ids } }),
+    db.person.find({ uuid: { $in: ids } }),
+    db.socialId.find({ personUuid: { $in: ids }, type: SocialIdType.EMAIL, verifiedOn: { $gt: 0 } })
+  ])
+  const joined = new Set<string>(members.map((it) => it.person))
+  const accounts = new Map<string, Account>(users.map((it) => [it.uuid, it]))
+  const names = new Map<string, Person>(persons.map((it) => [it.uuid, it]))
+  const verified = Boolean(getMetadata(accountPlugin.metadata.MAIL_URL)?.trim())
   const result = []
   for (const { accountUuid, createdOn } of rows) {
-    if ((await db.getWorkspaceRole(accountUuid, workspace)) != null) {
+    if (joined.has(accountUuid)) {
       await db.decideJoinRequest(accountUuid, workspace, account, 'approved')
       continue
     }
-    const user = await applicant(db, accountUuid)
-    if (user == null) continue
-    result.push({
-      accountUuid,
-      createdOn,
-      name: getPersonName(user.person),
-      email: user.email.value,
-      verified: Boolean(getMetadata(accountPlugin.metadata.MAIL_URL)?.trim())
-    })
+    const person = names.get(accountUuid)
+    const email = verifiedEmail(emails.filter((it) => it.personUuid === accountUuid))
+    if (!mayApply(accounts.get(accountUuid)) || person === undefined || email === undefined) continue
+    result.push({ accountUuid, createdOn, name: getPersonName(person), email: email.value, verified })
   }
-  return result.sort((a, b) => a.createdOn - b.createdOn)
+  return result
 }
 
 function alreadyDecided (): never {
@@ -814,8 +854,35 @@ export async function createStaffAccount (
   if (!loginNamePattern.test(loginName) || name === '' || name.length > 80 || !validStaffPassword(password)) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
-  const { account, socialId } = await signUpByEmail(ctx, db, branding, loginName, password, name, '', true)
-  await db.assignWorkspace(account, workspace, role)
+  if ((await getEmailSocialId(db, loginName)) != null) {
+    throw new PlatformError(new Status(Severity.ERROR, platform.status.AccountAlreadyExists, {}))
+  }
+  // The name is taken last. When an earlier step fails it is still free, and nobody can sign in to what is left.
+  const account = (await db.person.insertOne({ firstName: name, lastName: '' })) as AccountUuid
+  let socialId: PersonId
+  try {
+    await createAccount(db, account, true)
+    await setPassword(ctx, db, branding, account, password)
+    await db.assignWorkspace(account, workspace, role)
+    socialId = await db.socialId.insertOne({
+      type: SocialIdType.EMAIL,
+      value: loginName,
+      personUuid: account,
+      verifiedOn: Date.now()
+    })
+  } catch (err) {
+    ctx.error('Staff account not created', { account, err })
+    try {
+      await db.deleteAccount(account)
+    } catch (cleanup) {
+      ctx.warn('Unused account left behind', { account, err: cleanup })
+    }
+    // Someone else took the name in the meantime.
+    if ((await getEmailSocialId(db, loginName)) != null) {
+      throw new PlatformError(new Status(Severity.ERROR, platform.status.AccountAlreadyExists, {}))
+    }
+    throw err
+  }
   const [person, email] = await Promise.all([
     db.person.findOne({ uuid: account }),
     db.socialId.findOne({ _id: socialId })
@@ -869,6 +936,7 @@ export async function createWorkspace (
   const { account, extra } = decodeTokenVerbose(ctx, token)
 
   if (extra?.service === undefined && account !== systemAccountUuid && extra?.admin !== 'true') {
+    // Intended: a server that belongs to one company (JOIN_REQUEST_WORKSPACE) gets new workspaces from its owners only.
     const target = await joinTarget(db)
     if (target != null) {
       joinSession(ctx, token)
@@ -1619,6 +1687,9 @@ export async function signUpJoin (
   // Auto-confirm only when no mail service is configured (dev setups).
   const mailURL = getMetadata(accountPlugin.metadata.MAIL_URL)
   const forceConfirmation = mailURL !== undefined && mailURL !== ''
+  if (forceConfirmation && !isMailbox(email)) {
+    throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
+  }
 
   const { account, socialId } = await signUpByEmail(
     ctx,
@@ -1804,7 +1875,8 @@ export async function requestPasswordReset (
 
   ctx.info('Requesting password reset', { email, normalizedEmail })
 
-  const emailSocialId = await getEmailSocialId(db, normalizedEmail)
+  // Auraplex: a sign-in name is no mailbox; a relay could add a domain and send the link to a stranger.
+  const emailSocialId = isMailbox(normalizedEmail) ? await getEmailSocialId(db, normalizedEmail) : null
 
   if (emailSocialId == null) {
     ctx.error('Email social id not found', { email, normalizedEmail })
@@ -1889,7 +1961,7 @@ export async function requestPasswordSetup (
     personUuid: accountUuid
   })
 
-  if (emailSocialId == null) {
+  if (emailSocialId == null || !isMailbox(emailSocialId.value)) {
     ctx.error('Email social id not found for account', { accountUuid })
     throw new PlatformError(
       new Status(Severity.ERROR, platform.status.SocialIdNotFound, { value: '', type: SocialIdType.EMAIL })
@@ -3180,7 +3252,7 @@ async function addEmailSocialId (
   const { email } = params
   const { account } = decodeTokenVerbose(ctx, token)
 
-  if (email == null || email === '') {
+  if (email == null || email === '' || !isMailbox(email)) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
 

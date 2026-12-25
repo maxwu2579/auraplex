@@ -3,7 +3,8 @@
         "RequiredField": "필수 항목: {field}",
         "FieldsDoNotMatch": "{field}이(가) {field2}와(과) 일치하지 않습니다",
         "ConnectingToServer": "서버에 연결 중...",
-        "IncorrectValue": "잘못된 값: {field}"
+        "IncorrectValue": "잘못된 값: {field}",
+    "WrongSignInName": "Wrong username or password. After 5 wrong tries, wait 15 minutes or ask a super admin for a new password."
     },
     "string": {
     "JoinWaiting": "Request submitted. Waiting for administrator approval.",

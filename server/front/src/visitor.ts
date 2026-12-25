@@ -9,6 +9,7 @@ import departments, { orderExpectedEnd, type Order, type OrderPhoto, type OrderS
 import { createClient } from '@hcengineering/server-client'
 import { generateToken } from '@hcengineering/server-token'
 import type { Express, Request, Response } from 'express'
+import { createGuardedCache } from './guardedCache'
 import { keyMatches } from './tv'
 import { visitorPage } from './visitorPage'
 
@@ -88,28 +89,15 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const keyPattern = /^[0-9a-f]{48}$/
 const ttl = 10_000
 
-/** Many visitors, or someone guessing, cause at most one read every few seconds. */
-function cached<T> (limit: number, load: (key: string) => Promise<T>): (key: string) => Promise<T> {
-  const entries = new Map<string, { expires: number, value: Promise<T> }>()
-  return async (key) => {
-    const now = Date.now()
-    const found = entries.get(key)
-    if (found !== undefined && found.expires > now) return await found.value
-    if (entries.size >= limit) entries.clear()
-    const value = load(key)
-    entries.set(key, { expires: now + ttl, value })
-    return await value
-  }
-}
-
 export function registerVisitor (
   app: Express,
   accountsUrl: string,
   source: VisitSource = database(accountsUrl),
   onError: (err: any) => void = () => {}
 ): void {
-  const shares = cached(200, async (workspace) => await source.shares(workspace as WorkspaceUuid))
-  const orders = cached(50, async (id) => {
+  // Many visitors, or someone guessing, cause at most one read every few seconds.
+  const shares = createGuardedCache(200, ttl, async (ws) => await source.shares(ws as WorkspaceUuid))
+  const orders = createGuardedCache(50, ttl, async (id) => {
     const [workspace, order] = id.split('/')
     return await source.order(workspace as WorkspaceUuid, order as Ref<Order>)
   })
@@ -120,9 +108,11 @@ export function registerVisitor (
     if (typeof workspace !== 'string' || !uuid.test(workspace) || typeof key !== 'string' || !keyPattern.test(key)) {
       return undefined
     }
-    const share = (await shares(workspace)).find((it) => keyMatches(it.key, key))
+    // Only the keys of the links are read here; the order follows once one of them fits.
+    const share = (await shares.get(workspace)).find((it) => keyMatches(it.key, key))
     if (share === undefined) return undefined
-    const data = await orders(workspace + '/' + share.order)
+    shares.trust(workspace)
+    const data = await orders.get(workspace + '/' + share.order)
     return data === undefined || data.order.state === 'cancelled' ? undefined : data
   }
 

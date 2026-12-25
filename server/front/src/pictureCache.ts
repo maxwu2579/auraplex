@@ -11,10 +11,14 @@ export interface CachedPicture {
   data: Buffer
 }
 
-/** The two commands used here, so the tests need no server. */
+/** The commands used here and by the TV pairing, so the tests need no server. */
 export interface PictureStore {
   get: (key: string) => Promise<Buffer | null>
   set: (key: string, value: Buffer, seconds: number) => Promise<void>
+  /** Only when the key is free; false otherwise. */
+  add: (key: string, value: Buffer, seconds: number) => Promise<boolean>
+  /** Reads and removes in one step. */
+  take: (key: string) => Promise<Buffer | null>
 }
 
 export interface PictureCache {
@@ -50,7 +54,7 @@ function decode (value: Buffer): CachedPicture | undefined {
   return { contentType, etag, modifiedOn, data: value.subarray(end + 1) }
 }
 
-export function createPictureCache (store: PictureStore | undefined, timeout = 200): PictureCache {
+export function createPictureCache (store: Pick<PictureStore, 'get' | 'set'> | undefined, timeout = 200): PictureCache {
   return {
     get: async (key) => {
       if (store === undefined) return undefined
@@ -103,7 +107,10 @@ export function connectPictureStore (url: string | undefined, log: (message: str
       get: async (key) => (await buffers.get(key)) as unknown as Buffer | null,
       set: async (key, value, seconds) => {
         await client.set(key, value, { expiration: { type: 'EX', value: seconds } })
-      }
+      },
+      add: async (key, value, seconds) =>
+        (await client.set(key, value, { condition: 'NX', expiration: { type: 'EX', value: seconds } })) !== null,
+      take: async (key) => (await buffers.getDel(key)) as unknown as Buffer | null
     }
   } catch {
     log('picture cache address is not valid')

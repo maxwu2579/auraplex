@@ -58,6 +58,15 @@ describe('handleSendMail', () => {
     } as unknown as MeasureContext
   })
 
+  it('should refuse a bare name, a relay could add a domain to it', async () => {
+    for (const to of ['jdoe', ['a@example.com', 'jdoe']]) {
+      req.body.to = to
+      await handleSendMail(new MailClient(), req, res, mockCtx)
+    }
+    const answers = (res as unknown as { status: jest.Mock }).status.mock.calls
+    expect(answers).toEqual([[400], [400]])
+  })
+
   it('should return 400 if text is missing', async () => {
     req.body.text = undefined
 

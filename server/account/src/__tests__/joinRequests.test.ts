@@ -74,9 +74,18 @@ beforeEach(() => {
       findOne: jest.fn(async ({ uuid }) => (uuid === target ? { uuid, name: 'Company', url: 'private-url' } : null)),
       find: jest.fn(async () => [])
     },
-    account: { findOne: jest.fn(async ({ uuid }) => ({ uuid })) },
+    account: {
+      findOne: jest.fn(async ({ uuid }) => ({ uuid })),
+      find: jest.fn(async ({ uuid }) => uuid.$in.map((it: string) => ({ uuid: it })))
+    },
+    getWorkspaceMembers: jest.fn(async () => [...roles].map(([person, role]) => ({ person, role }))),
     socialId: { find: jest.fn(async () => [email]) },
-    person: { findOne: jest.fn(async ({ uuid }) => ({ uuid, firstName: 'Sample', lastName: 'Person' })) },
+    person: {
+      findOne: jest.fn(async ({ uuid }) => ({ uuid, firstName: 'Sample', lastName: 'Person' })),
+      find: jest.fn(async ({ uuid }) =>
+        uuid.$in.map((it: string) => ({ uuid: it, firstName: 'Sample', lastName: 'Person' }))
+      )
+    },
     getWorkspaceRole: jest.fn(async (uuid, workspace) => (workspace === target ? (roles.get(uuid) ?? null) : null)),
     assignWorkspace: jest.fn(async (id, workspace, role) => {
       roles.set(id, role)
@@ -206,8 +215,36 @@ test('cannot grant owner, two concurrent approvals produce one membership', asyn
     enabled: true,
     status: 'approved',
     workspaceName: 'Company',
-    canCreate: false
+    canCreate: false,
+    canManage: false
   })
+  // An owner manages requests and staff only while the company workspace is open.
+  for (const [workspace, canManage] of [
+    [target, true],
+    [other, false]
+  ] as const) {
+    session(owner, workspace)
+    expect(await call('getJoinRequestStatus')).toMatchObject({ canCreate: true, canManage })
+  }
+})
+
+test('many requests need a fixed number of reads', async () => {
+  const rows = Array.from({ length: 80 }, (_, i) => ({
+    accountUuid: randomUUID(),
+    workspaceUuid: target,
+    status: 'pending',
+    createdOn: i
+  }))
+  ;(db.joinRequest.find as jest.Mock).mockResolvedValue(rows)
+  ;(db.socialId.find as jest.Mock).mockResolvedValue(rows.map((it) => ({ ...email, personUuid: it.accountUuid })))
+  session(owner, target)
+  const list = await call('listJoinRequests')
+  expect(list.map((it: any) => it.accountUuid)).toEqual(rows.map((it) => it.accountUuid))
+  expect(db.joinRequest.find).toHaveBeenCalledWith(expect.anything(), { createdOn: 'ascending' }, 100)
+  for (const read of [db.account.find, db.person.find, db.socialId.find, db.getWorkspaceMembers]) {
+    expect(read).toHaveBeenCalledTimes(1)
+  }
+  expect(db.getWorkspaceRole).toHaveBeenCalledTimes(1)
 })
 
 test('a declined applicant can reapply only after 24 hours', async () => {
@@ -240,6 +277,7 @@ test('unconfirmed, disabled and missing accounts cannot be added', async () => {
   session(owner, target)
   for (const user of [null, { disabled: true }, { active: false }, { isDeleted: true }]) {
     ;(db.account.findOne as jest.Mock).mockResolvedValue(user)
+    ;(db.account.find as jest.Mock).mockResolvedValue(user === null ? [] : [{ uuid: applicant, ...user }])
     await expect(call('listJoinRequests')).resolves.toEqual([])
     await expect(call('approveJoinRequest', approval)).rejects.toMatchObject({ code: platform.status.Forbidden })
   }

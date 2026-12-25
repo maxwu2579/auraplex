@@ -45,6 +45,7 @@
   } from '@hcengineering/ui'
   import { onMount } from 'svelte'
 
+  import { requests } from '../joinRequests'
   import JoinRequests from './JoinRequests.svelte'
   import StaffAccount from './StaffAccount.svelte'
   import MemberModulePermissions from './MemberModulePermissions.svelte'
@@ -327,14 +328,16 @@
         workspaceMembers[detail.uuid] = detail.role
       }}
     />
-    <StaffAccount
-      {addEmployee}
-      bind:reset={resetPerson}
-      teams={departmentRows.filter((row) => !row.access.archived).map((row) => ({ id: row.doc._id, name: row.name }))}
-      on:created={({ detail }) => {
-        workspaceMembers[detail.uuid] = detail.role
-      }}
-    />
+    {#if $requests.canManage}
+      <StaffAccount
+        {addEmployee}
+        bind:reset={resetPerson}
+        teams={departmentRows.filter((row) => !row.access.archived).map((row) => ({ id: row.doc._id, name: row.name }))}
+        on:created={({ detail }) => {
+          workspaceMembers[detail.uuid] = detail.role
+        }}
+      />
+    {/if}
   {/if}
   <div class="member-filters work-controls">
     <label><Label label={setting.string.MemberPageNameOrEmail} /> <SearchInput bind:value={search} /></label>
@@ -470,7 +473,7 @@
                   >
                     <span slot="content"><Label label={setting.string.MemberPagePermissions} /></span>
                   </Button>
-                  {#if currentAccount.role === AccountRole.Owner && workspaceMembers[personUuid] !== AccountRole.Owner && signInName(emailByEmployee.get(employee._id)) !== undefined}
+                  {#if $requests.canManage && workspaceMembers[personUuid] !== AccountRole.Owner && signInName(emailByEmployee.get(employee._id)) !== undefined}
                     <Button
                       kind="regular"
                       size="small"

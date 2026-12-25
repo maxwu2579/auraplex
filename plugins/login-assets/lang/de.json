@@ -3,7 +3,8 @@
     "RequiredField": "Pflichtfeld {field}",
     "FieldsDoNotMatch": "{field} stimmt nicht mit {field2} überein",
     "ConnectingToServer": "Verbindung zum Server wird hergestellt....",
-    "IncorrectValue": "Ungültiger Wert für {field}"
+    "IncorrectValue": "Ungültiger Wert für {field}",
+    "WrongSignInName": "Wrong username or password. After 5 wrong tries, wait 15 minutes or ask a super admin for a new password."
   },
   "string": {
     "JoinWaiting": "Request submitted. Waiting for administrator approval.",

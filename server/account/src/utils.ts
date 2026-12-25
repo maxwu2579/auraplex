@@ -498,6 +498,21 @@ export function isAccountPasswordLocked (account: Account): boolean {
   return failedAttempts >= maxFailedLoginAttempts
 }
 
+/** Auraplex: a sign-in name given by a super admin has no @, so no mail can reach it. */
+export function isMailbox (value: string): boolean {
+  return value.includes('@')
+}
+
+const signInNameUnlockMs = 15 * 60 * 1000
+
+/**
+ * Auraplex: nobody can unlock a sign-in name with a code from an email, so its lock ends by itself.
+ * Tries during the lock do not make it longer.
+ */
+export function isSignInNameLockOver (account: Account, now = Date.now()): boolean {
+  return now - (account.lastFailedLoginOn ?? 0) >= signInNameUnlockMs
+}
+
 /**
  * Record a failed login attempt for an account.
  * Increments the failed attempts counter.
@@ -516,7 +531,8 @@ export async function recordFailedLoginAttempt (db: AccountDB, accountUuid: Acco
   await db.account.update(
     { uuid: accountUuid },
     {
-      failedLoginAttempts: newAttempts
+      failedLoginAttempts: newAttempts,
+      lastFailedLoginOn: Date.now()
     }
   )
 }
@@ -636,6 +652,10 @@ export async function sendOtp (
   branding: Branding | null,
   socialId: SocialId
 ): Promise<OtpInfo> {
+  if (socialId.type === SocialIdType.EMAIL && !isMailbox(socialId.value)) {
+    throw new PlatformError(new Status(Severity.ERROR, platform.status.AccountNotFound, {}))
+  }
+
   const ts = Date.now()
   const otpData = (await db.otp.find({ socialId: socialId._id }, { createdOn: 'descending' }, 1))[0]
   const retryDelay = getMetadata(accountPlugin.metadata.OtpRetryDelaySec) ?? 30
@@ -1341,6 +1361,7 @@ export async function sendEmailConfirmation (
   email: string,
   extra?: Record<string, string>
 ): Promise<void> {
+  if (!isMailbox(email)) throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   const mailURL = getMetadata(accountPlugin.metadata.MAIL_URL)
   if (mailURL === undefined || mailURL === '') {
     ctx.error('Please provide MAIL_URL to enable email confirmations.')
@@ -1879,6 +1900,10 @@ interface EmailInfo {
 
 export async function sendEmail (info: EmailInfo, ctx: MeasureContext): Promise<void> {
   const { text, html, subject, to } = info
+  if (!isMailbox(to)) {
+    ctx.warn('No mail is sent to a sign-in name')
+    return
+  }
   const { mailURL, mailAuth } = getMailUrl()
   const response = await fetch(concatLink(mailURL, '/send'), {
     method: 'post',

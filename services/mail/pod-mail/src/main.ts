@@ -107,6 +107,13 @@ export async function handleSendMail (
     res.status(400).send({ err: "'to' is missing" })
     return
   }
+  // Auraplex: a relay may add its own domain to a bare name, and the mail would reach a stranger.
+  const receivers = (Array.isArray(to) ? to : String(to).split(',')).map((it: unknown) => String(it).trim())
+  if (receivers.length === 0 || receivers.some((it) => !it.includes('@'))) {
+    ctx.warn('To address is not an email address')
+    res.status(400).send({ err: "'to' is not an email address" })
+    return
+  }
   if (fromAddress === undefined) {
     ctx.warn('From address is missing in email request', { to })
     res.status(400).send({ err: "'from' is missing" })

@@ -58,6 +58,14 @@ test('pictures of one page share one question, and the next page asks again', as
   expect(select).toHaveBeenCalledTimes(1)
 })
 
+test('an empty name is refused without spoiling the pictures asked for with it', async () => {
+  request.mockImplementation(async () => answer({}))
+  const [empty, good] = await Promise.all([check(''), check('a')])
+  expect(empty).toEqual({ allowed: false, restricted: true })
+  expect(good).toEqual({ allowed: true, restricted: false })
+  expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ files: ['a'] })
+})
+
 test('a failed check never opens a file', async () => {
   request.mockResolvedValue(answer({}, false))
   await expect(check('a')).rejects.toThrow('500')

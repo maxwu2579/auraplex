@@ -3,7 +3,8 @@
     "RequiredField": "必填字段 {field}",
     "FieldsDoNotMatch": "{field} 与 {field2} 不匹配",
     "ConnectingToServer": "正在连接服务器....",
-    "IncorrectValue": "不正确的值 {field}"
+    "IncorrectValue": "不正确的值 {field}",
+    "WrongSignInName": "账号或密码不对。连续输错 5 次要等 15 分钟，或请超级管理员重设密码。"
   },
   "string": {
     "JoinWaiting": "已提交申请，等管理员通过",

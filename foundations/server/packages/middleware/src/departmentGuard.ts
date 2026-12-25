@@ -85,7 +85,16 @@ import {
   type OrderLike,
   type RoleOf
 } from './orderPolicy'
-import { tvSettingsId, validOrderPhoto, validTvCard, validTvSettings } from './tvPolicy'
+import {
+  asksForTvKey,
+  hasTvKey,
+  tvSettingsClass,
+  tvSettingsId,
+  validOrderPhoto,
+  validTvCard,
+  validTvSettings,
+  withoutTvKey
+} from './tvPolicy'
 import { isOwner, isSystem } from './utils'
 import {
   isOrderSecret,
@@ -141,7 +150,6 @@ export const departmentAccessMixin = 'departments:mixin:DepartmentAccess' as Ref
 export const orderClass = 'departments:class:Order' as Ref<Class<Doc>>
 export const orderActionClass = 'departments:class:OrderAction' as Ref<Class<Doc>>
 export const orderFlowClass = 'departments:class:OrderFlow' as Ref<Class<Doc>>
-export const tvSettingsClass = 'departments:class:TvSettings' as Ref<Class<Doc>>
 export const tvCardClass = 'departments:class:TvCard' as Ref<Class<Doc>>
 export const orderPhotoClass = 'departments:class:OrderPhoto' as Ref<Class<Doc>>
 export const orderRuleClass = 'departments:class:OrderRule' as Ref<Class<Doc>>
@@ -664,16 +672,10 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     // Auraplex: blob gateways resolve protected attachment parents using a service account.
     if (domain === 'application-attachment') {
       if (ctx.contextData === undefined || !isSystem(ctx.contextData.account, ctx)) forbidden()
-      // A page of pictures asks about all its files at once.
-      const files = args.files
-      if (
-        !Array.isArray(files) ||
-        files.length === 0 ||
-        files.length > 500 ||
-        files.some((file) => typeof file !== 'string' || file === '')
-      ) {
-        forbidden()
-      }
+      // A page of pictures asks about all its files at once. A bad name has no answer and does not stop the others.
+      if (!Array.isArray(args.files) || args.files.length === 0 || args.files.length > 500) forbidden()
+      const files = args.files.filter((file: unknown) => typeof file === 'string' && file !== '')
+      if (files.length === 0) return { domain, value: {} }
       const hierarchy = this.context.hierarchy
       const attachments = attachmentClass as Ref<Class<Doc & { attachedTo: Ref<Doc>, file: string }>>
       const cards = cardBaseClass as Ref<Class<Doc>>
@@ -1668,6 +1670,27 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (ctx.contextData === undefined || isSystem(ctx.contextData.account, ctx)) {
       return await this.provideFindAll(ctx, _class, query, options)
     }
+    if (isOwner(ctx.contextData.account, ctx)) return await this.findWithoutPrices(ctx, _class, query, options)
+    // Whoever has the key of the TV link sees the screen without signing in: only super admins read it.
+    const settings = (_class as string) === tvSettingsClass
+    if ((settings || _class.startsWith('core:class:Tx')) && asksForTvKey([query, options?.sort])) {
+      return toFindResult([])
+    }
+    const result = await this.findWithoutPrices(ctx, _class, query, options)
+    if (!settings && !JSON.stringify([result, result.lookupMap]).includes(tvSettingsClass)) return result
+    return toFindResult(
+      result.map((it) => withoutTvKey(it, settings) as T),
+      result.total,
+      withoutTvKey(result.lookupMap, false) as typeof result.lookupMap
+    )
+  }
+
+  private async findWithoutPrices<T extends Doc>(
+    ctx: MeasureContext<SessionData>,
+    _class: Ref<Class<T>>,
+    query: DocumentQuery<T>,
+    options?: FindOptions<T>
+  ): Promise<FindResult<T>> {
     const history = _class.startsWith('core:class:Tx')
     if (
       !history &&
@@ -1852,6 +1875,14 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     ) {
       return new Map()
     }
+    if (
+      /(^|\.)key$/.test(field) &&
+      ctx.contextData !== undefined &&
+      !isSystem(ctx.contextData.account, ctx) &&
+      !isOwner(ctx.contextData.account, ctx)
+    ) {
+      return new Map()
+    }
     return await super.groupBy(ctx, domain, field, query)
   }
 
@@ -1982,6 +2013,11 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (!isSystem(account, ctx)) {
       await this.load(ctx)
       for (const tx of txes) await this.check(ctx, tx)
+      if (txes.some(hasTvKey)) {
+        // The new key goes back to the super admin who made it and to nobody else.
+        ctx.contextData.broadcast.targets ??= {}
+        ctx.contextData.broadcast.targets.tvKey = async (tx) => (hasTvKey(tx) ? { target: [account.uuid] } : undefined)
+      }
     }
     const result = await this.provideTx(ctx, txes)
     // Space ids are written back by the sync trigger as derived transactions.

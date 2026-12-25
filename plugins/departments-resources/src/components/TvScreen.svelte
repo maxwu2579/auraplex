@@ -77,13 +77,15 @@
   async function saveSettings (values: DocumentUpdate<TvSettings>): Promise<void> {
     const ops = client.apply('tv-settings')
     if (settings === undefined) {
+      // The key is only sent to super admins, so it is written on its own and the rest reaches everyone.
+      const { key: secret, ...rest } = values as Partial<TvSettings>
       ops.notMatch(departments.class.TvSettings, { _id: departments.ids.TvSettings })
-      await ops.createDoc(
-        departments.class.TvSettings,
-        core.space.Workspace,
-        values as Partial<TvSettings>,
-        departments.ids.TvSettings
-      )
+      await ops.createDoc(departments.class.TvSettings, core.space.Workspace, rest, departments.ids.TvSettings)
+      if (secret !== undefined) {
+        await ops.updateDoc(departments.class.TvSettings, core.space.Workspace, departments.ids.TvSettings, {
+          key: secret
+        })
+      }
     } else await ops.update(settings, values)
     if (!(await ops.commit()).result) throw new Error('refused')
   }
@@ -166,6 +168,8 @@
       if (res.ok) {
         notice = L('电视已连接。', 'The TV is connected.')
         code = ''
+      } else if (res.status === 429) {
+        error = L('试了太多次，请 10 分钟后再试。', 'Too many tries. Please wait 10 minutes.')
       } else if (res.status === 404) {
         error = L(
           '号码不对或已经过期，请看电视上现在的号码。',
@@ -296,6 +300,13 @@
     <h2>{L('连接电视', 'Connect a TV')}</h2>
     {#if !loaded}
       <p class="hint">…</p>
+    {:else if !owner}
+      <p class="hint">
+        {L(
+          '电视由超级管理员连接。这里可以改电视上显示的内容。',
+          'A super admin connects the TV. What it shows can be changed below.'
+        )}
+      </p>
     {:else if key === ''}
       <p class="hint">
         {L(
@@ -303,12 +314,11 @@
           'There is no TV link yet. With a link, a TV shows the screen without signing in. It can only show, not change anything.'
         )}
       </p>
-      {#if owner && canEdit}<div class="row">
+      {#if canEdit}<div class="row">
           <button class="main" disabled={busy} on:click={() => setKey(newKey())}
             >{L('生成电视链接', 'Create the TV link')}</button
           >
-        </div>
-      {:else}<p class="hint">{L('请超级管理员生成。', 'Please ask a super admin to create it.')}</p>{/if}
+        </div>{/if}
     {:else}
       <p class="hint">
         {L(
@@ -333,7 +343,7 @@
         {/if}
         <a href={tvLink} target="_blank" rel="noopener noreferrer">{L('在这台电脑打开', 'Open on this computer')}</a>
       </div>
-      {#if owner && canEdit}
+      {#if canEdit}
         <div class="row">
           <button disabled={busy} on:click={() => setKey(newKey())}>{L('换新链接', 'Replace the link')}</button>
           <button class="danger" disabled={busy} on:click={() => setKey('')}

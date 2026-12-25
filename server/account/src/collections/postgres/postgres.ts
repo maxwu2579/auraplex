@@ -438,7 +438,7 @@ export class AccountPostgresDbCollection
     ns?: string,
     withRetryClient?: PostgresDbCollectionOptions<Account, 'uuid'>['withRetryClient']
   ) {
-    super('account', client, { idKey: 'uuid', ns, withRetryClient })
+    super('account', client, { idKey: 'uuid', ns, timestampFields: ['lastFailedLoginOn'], withRetryClient })
   }
 
   getPasswordsTableName (): string {
@@ -459,6 +459,7 @@ export class AccountPostgresDbCollection
         a.automatic,
         a.max_workspaces,
         a.failed_login_attempts,
+        a.last_failed_login_on,
         a.tfa_secret,
         p.hash,
         p.salt

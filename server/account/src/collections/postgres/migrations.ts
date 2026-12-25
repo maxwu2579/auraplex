@@ -85,7 +85,8 @@ export function getMigrations (ns: string, flavor: DBFlavor): [string, string][]
     getV25Migration(ns, flavor),
     getV26Migration(ns, flavor),
     getV27Migration(ns, flavor),
-    getV28Migration(ns, flavor)
+    getV28Migration(ns, flavor),
+    getV29Migration(ns, flavor)
   ]
 }
 
@@ -858,6 +859,18 @@ function getV28Migration (ns: string, flavor: DBFlavor): [string, string] {
     );
     CREATE INDEX IF NOT EXISTS join_requests_pending_idx
       ON ${ns}.join_requests (workspace_uuid, status, created_on);
+    `
+  ]
+}
+
+// Auraplex: accounts without an email unlock by themselves some time after the last wrong password.
+function getV29Migration (ns: string, flavor: DBFlavor): [string, string] {
+  const types = dbTypes[flavor]
+  return [
+    'account_db_v29_add_last_failed_login_on',
+    `
+    ALTER TABLE ${ns}.account
+    ADD COLUMN IF NOT EXISTS last_failed_login_on ${types.int8};
     `
   ]
 }

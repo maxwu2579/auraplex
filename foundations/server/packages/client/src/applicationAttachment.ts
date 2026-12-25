@@ -103,6 +103,7 @@ export async function canDownloadApplicationAttachment (
   file: string,
   callerToken?: string
 ): Promise<DownloadAccess> {
+  if (typeof file !== 'string' || file === '') return { allowed: false, restricted: true }
   const caller = callerToken !== undefined ? decodeToken(callerToken) : undefined
   // The front gateway's own storage calls: it asked this same question for the user before reading the file.
   if (caller?.account === systemAccountUuid && caller.workspace === undefined && caller.extra?.service === 'front') {

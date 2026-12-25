@@ -264,6 +264,8 @@ async function processEmailNotifications (control: TriggerControl, notifications
       emails = emailsResult as SocialIdentity[]
     }
 
+    // Auraplex: a sign-in name given by a super admin is stored like an email, but no mail may go to it
+    emails = emails.filter((it) => it.value.includes('@'))
     if (emails.length === 0) {
       control.ctx.warn('processEmailNotifications: No verified email found for employee', {
         notificationId: n._id,

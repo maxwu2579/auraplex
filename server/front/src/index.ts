@@ -32,6 +32,7 @@ import { canDownloadApplicationAttachment } from '@hcengineering/server-client'
 import { getClient as getAccountClient } from '@hcengineering/account-client'
 import { preConditions } from './utils'
 import { registerTv } from './tv'
+import { createPairings } from './tvPairing'
 import { registerVisitor } from './visitor'
 import {
   connectPictureStore,
@@ -319,6 +320,7 @@ export function start (
     hulylakeUrl?: string
     datalakeUrl?: string
     pictureCacheUrl?: string
+    proxyCount?: number
   },
   port: number,
   extraConfig?: Record<string, string | undefined>
@@ -446,9 +448,18 @@ export function start (
   app.use(morgan('short', { stream: myStream }))
 
   // Auraplex: the TV screen, a read-only page without sign-in.
-  registerTv(app, config.accountsUrlInternal ?? config.accountsUrl, undefined, (err) => {
-    ctx.error('tv-screen', { message: err?.message })
+  const pictureStore = connectPictureStore(config.pictureCacheUrl, (message) => {
+    ctx.info(message)
   })
+  registerTv(
+    app,
+    config.accountsUrlInternal ?? config.accountsUrl,
+    undefined,
+    (err) => {
+      ctx.error('tv-screen', { message: err?.message })
+    },
+    { pairings: createPairings(pictureStore), proxies: config.proxyCount }
+  )
   registerVisitor(app, config.accountsUrlInternal ?? config.accountsUrl, undefined, (err) => {
     ctx.error('visitor', { message: err?.message })
   })
@@ -556,11 +567,7 @@ export function start (
     })
   )
 
-  const pictures = createPictureCache(
-    connectPictureStore(config.pictureCacheUrl, (message) => {
-      ctx.info(message)
-    })
-  )
+  const pictures = createPictureCache(pictureStore)
 
   const getWorkspaceInfo = createWorkspaceCache(
     async (token: string) =>
@@ -616,7 +623,8 @@ export function start (
           }
 
           const uuid = req.params.file ?? req.query.file
-          if (uuid === undefined) {
+          // Auraplex: an empty name would also fail the permission check of the pictures asked for together with it.
+          if (typeof uuid !== 'string' || uuid === '') {
             res.status(404).send()
             return
           }
@@ -659,24 +667,23 @@ export function start (
             }
             res.type(picture.contentType).send(picture.data)
           }
-          if (key !== undefined) {
-            const picture = await pictures.get(key)
-            if (picture !== undefined) {
-              sendPicture(picture)
-              return
-            }
-          }
-          let blobInfo = await ctx.with('stat', {}, (ctx) => config.storageAdapter.stat(ctx, wsIds, uuid), {
-            workspace: wsIds.uuid
-          })
-
-          if (blobInfo === undefined) {
+          // Both at once: a deleted picture must not live on in Redis, and asking for it costs no extra time.
+          const [picture, stat] = await Promise.all([
+            key !== undefined ? pictures.get(key) : undefined,
+            ctx.with('stat', {}, (ctx) => config.storageAdapter.stat(ctx, wsIds, uuid), { workspace: wsIds.uuid })
+          ])
+          if (stat === undefined) {
             ctx.error('No such key', { file: uuid, workspace: wsIds.uuid })
             res.status(404).send()
             return
           }
+          if (picture !== undefined) {
+            sendPicture(picture)
+            return
+          }
+          let blobInfo = stat
 
-          if (uuid.startsWith(problemFilePrefix) === true) {
+          if (uuid.startsWith(problemFilePrefix)) {
             await downloadProblemFile(config.storageAdapter, ctx, wsIds, blobInfo, req, res)
             return
           }
@@ -710,7 +717,7 @@ export function start (
           const accept = req.headers.accept
           if (accept !== undefined && isImage && blobInfo.contentType !== 'image/gif' && size !== undefined) {
             blobInfo = await ctx.with('resize', {}, (ctx) =>
-              getGeneratePreview(ctx, blobInfo as PlatformBlob, size, uuid, config, wsIds, accept, () =>
+              getGeneratePreview(ctx, blobInfo, size, uuid, config, wsIds, accept, () =>
                 join(tempFileDir, `${++temoFileIndex}`)
               )
             )

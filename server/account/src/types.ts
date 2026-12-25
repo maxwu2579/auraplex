@@ -66,6 +66,7 @@ export interface Account {
   salt?: Buffer | null
   maxWorkspaces?: number
   failedLoginAttempts?: number // Number of consecutive failed login attempts
+  lastFailedLoginOn?: Timestamp // Auraplex: when the last of them was
   tfaSecret?: string
 }
 

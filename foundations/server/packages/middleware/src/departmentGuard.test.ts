@@ -789,3 +789,55 @@ test('work orders and visitor links are never written directly, and visitor keys
   expect(await guard.findAll(owner, share as Ref<Class<Doc>>, {})).toHaveLength(0)
   expect(JSON.stringify(await guard.findAll(owner, core.class.TxCreateDoc, {}))).not.toContain('secret-key')
 })
+
+test('only super admins read the key of the TV link', async () => {
+  const cls = 'departments:class:TvSettings' as Ref<Class<Doc>>
+  const settings = { _id: 'departments:ids:TvSettings', _class: cls, welcome: 'Hello', key: 'secret-key' }
+  const next = {
+    findAll: jest.fn(async (_ctx: unknown, asked: string) =>
+      asked === cls
+        ? [settings]
+        : asked === core.class.Tx
+          ? [
+              {
+                _id: 't1',
+                _class: core.class.TxCreateDoc,
+                objectClass: cls,
+                attributes: { key: 'secret-key', welcome: 'Hi' }
+              },
+              { _id: 't2', _class: core.class.TxUpdateDoc, objectClass: cls, operations: { key: 'secret-key' } }
+            ]
+          : []
+    ),
+    tx: jest.fn(async () => ({ success: true })),
+    groupBy: jest.fn(async () => new Map([['secret-key', 1]]))
+  } as unknown as Middleware
+  const context = (uuid: string, role = AccountRole.User): any => ({
+    contextData: { account: { uuid, role, primarySocialId: uuid, socialIds: [uuid] }, broadcast: { txes: [] } }
+  })
+  const guard = await DepartmentGuardMiddleware.create(
+    context('x'),
+    { hierarchy: { hasClass: () => true } } as unknown as PipelineContext,
+    next
+  )
+  const owner = context('owner', AccountRole.Owner)
+  expect([...(await guard.findAll(owner, cls, {}))]).toMatchObject([{ key: 'secret-key' }])
+  for (const who of [context('worker'), context('admin', AccountRole.Maintainer)]) {
+    expect([...(await guard.findAll(who, cls, {}))]).toMatchObject([{ welcome: 'Hello' }])
+    const seen = [await guard.findAll(who, cls, {}), await guard.findAll(who, core.class.Tx, {})]
+    expect(JSON.stringify(seen)).not.toContain('secret-key')
+    expect(JSON.stringify(seen)).toContain('Hi')
+    expect(await guard.findAll(who, cls, { key: 'secret-key' } as any)).toHaveLength(0)
+    expect(await guard.findAll(who, core.class.Tx, { 'operations.key': 'secret-key' } as any)).toHaveLength(0)
+    expect((await guard.groupBy(who, 'orders' as any, 'key')).size).toBe(0)
+  }
+  const write = {
+    ...update({ key: 'a1'.repeat(24) }),
+    objectId: settings._id,
+    objectClass: cls,
+    objectSpace: core.space.Workspace
+  } as any
+  await guard.tx(owner, [write])
+  expect(await owner.contextData.broadcast.targets.tvKey(write)).toEqual({ target: ['owner'] })
+  expect(await owner.contextData.broadcast.targets.tvKey({ ...write, operations: { welcome: 'x' } })).toBeUndefined()
+})

@@ -20,6 +20,7 @@ const ctx = { info: jest.fn(), error: jest.fn(), warn: jest.fn() } as unknown as
 const methods = getMethods()
 const values = { loginName: ' XiaoLi ', password: 'first-pass', name: '小李', role: AccountRole.User }
 const roles = new Map<string, AccountRole>()
+const steps: string[] = []
 let ids: any[] = []
 let db: any
 
@@ -50,15 +51,29 @@ beforeEach(() => {
   ]
   db = {
     workspace: { findOne: jest.fn(async ({ uuid }) => ({ uuid })) },
-    person: { findOne: jest.fn(async ({ uuid }) => ({ uuid, firstName: '小李', lastName: '' })) },
+    person: {
+      findOne: jest.fn(async ({ uuid }) => ({ uuid, firstName: '小李', lastName: '' })),
+      insertOne: jest.fn(async () => 'new')
+    },
+    account: { findOne: jest.fn(async ({ uuid }) => ({ uuid })) },
+    deleteAccount: jest.fn(),
     socialId: {
       find: jest.fn(async ({ personUuid }) => ids.filter((it) => it.personUuid === personUuid)),
-      findOne: jest.fn(async ({ _id }) => ({ _id, value: 'xiaoli' }))
+      findOne: jest.fn(async ({ _id, value }) =>
+        _id !== undefined ? { _id, value: 'xiaoli' } : (ids.find((it) => it.value === value) ?? null)
+      ),
+      insertOne: jest.fn(async () => {
+        steps.push('name')
+        return 's'
+      })
     },
     getWorkspaceRole: jest.fn(async (uuid, workspace) => (workspace === 'company' ? (roles.get(uuid) ?? null) : null)),
-    assignWorkspace: jest.fn()
+    assignWorkspace: jest.fn(async () => {
+      steps.push('workspace')
+    })
   }
-  jest.spyOn(utils, 'signUpByEmail').mockResolvedValue({ account: 'new' as any, socialId: 's' as any })
+  steps.length = 0
+  jest.spyOn(utils, 'createAccount').mockResolvedValue('huly' as any)
   jest.spyOn(utils, 'setPassword').mockResolvedValue()
   jest.spyOn(utils, 'resetFailedLoginAttempts').mockResolvedValue()
   as('owner')
@@ -74,10 +89,13 @@ test('only a super admin of the company workspace opens accounts', async () => {
     as(who, extra, workspace)
     await expect(call('createStaffAccount', values)).rejects.toThrow(platform.status.Forbidden)
   }
-  expect(utils.signUpByEmail).not.toHaveBeenCalled()
+  expect(db.person.insertOne).not.toHaveBeenCalled()
   as('owner')
   expect(await call('createStaffAccount', values)).toMatchObject({ role: AccountRole.User })
-  expect(utils.signUpByEmail).toHaveBeenCalledWith(ctx, db, null, 'xiaoli', 'first-pass', '小李', '', true)
+  expect(utils.setPassword).toHaveBeenCalledWith(ctx, db, null, 'new', 'first-pass')
+  expect(db.socialId.insertOne).toHaveBeenCalledWith(
+    expect.objectContaining({ type: SocialIdType.EMAIL, value: 'xiaoli', personUuid: 'new' })
+  )
   expect(db.assignWorkspace).toHaveBeenCalledWith('new', 'company', AccountRole.User)
   // The password never reaches the log.
   expect(JSON.stringify((ctx.info as jest.Mock).mock.calls)).not.toContain('first-pass')
@@ -93,7 +111,60 @@ test('emails, short passwords, empty names and super admin rights are refused', 
   ]) {
     await expect(call('createStaffAccount', { ...values, ...bad })).rejects.toThrow()
   }
-  expect(utils.signUpByEmail).not.toHaveBeenCalled()
+  expect(db.person.insertOne).not.toHaveBeenCalled()
+})
+
+test('the name is taken last, so it stays free when a step fails', async () => {
+  await call('createStaffAccount', values)
+  expect(steps).toEqual(['workspace', 'name'])
+  steps.length = 0
+  db.assignWorkspace.mockRejectedValueOnce(new Error('database away'))
+  await expect(call('createStaffAccount', values)).rejects.toThrow()
+  expect(steps).toEqual([])
+  expect(db.deleteAccount).toHaveBeenCalledWith('new')
+  db.person.insertOne.mockClear()
+  await expect(call('createStaffAccount', { ...values, loginName: 'staff' })).rejects.toThrow(
+    platform.status.AccountAlreadyExists
+  )
+  expect(db.person.insertOne).not.toHaveBeenCalled()
+})
+
+describe('sign-in names without an email', () => {
+  const minute = 60 * 1000
+  const signIn = async (email: string, password = 'wrong'): Promise<string> => {
+    const response = await methods.login?.(ctx, db, null, { params: { email, password } } as any, '')
+    return String(response?.error?.code ?? 'ok')
+  }
+
+  test('the lock ends by itself and looks like an unknown name', async () => {
+    const account: any = { uuid: 'staff', failedLoginAttempts: 5, lastFailedLoginOn: Date.now() - 14 * minute }
+    db.account.findOne.mockImplementation(async () => ({ ...account }))
+    jest.spyOn(utils, 'recordFailedLoginAttempt').mockResolvedValue()
+    const check = jest.spyOn(utils, 'verifyPassword').mockReturnValue(true)
+    expect(await signIn('staff', 'right')).toBe(platform.status.AccountNotFound)
+    expect(await signIn('nobody')).toBe(platform.status.AccountNotFound)
+    expect(check).not.toHaveBeenCalled()
+    // An email account still says that it is locked: a code from the email opens it.
+    expect(await signIn('a@example.com')).toBe(platform.status.PasswordLoginLocked)
+    account.lastFailedLoginOn = Date.now() - 16 * minute
+    expect(await signIn('staff', 'right')).toBe('ok')
+    expect(utils.resetFailedLoginAttempts).toHaveBeenCalledWith(db, 'staff')
+  })
+
+  test('no code, reset link or confirmation is mailed to them', async () => {
+    ;(getMetadata as jest.Mock).mockImplementation((key) =>
+      key === accountPlugin.metadata.MAIL_URL ? 'http://mail.test' : undefined
+    )
+    const fetch = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('no mail expected'))
+    db.otp = { find: jest.fn(async () => []), findOne: jest.fn(async () => null), insertOne: jest.fn() }
+    const params = { email: 'staff', password: 'first-pass', firstName: 'A', lastName: 'B' }
+    for (const method of ['loginOtp', 'requestPasswordReset', 'signUpOtp', 'signUp', 'addEmailSocialId'] as const) {
+      const response = await methods[method]?.(ctx, db, null, { params }, 'session')
+      expect(response?.error).toBeDefined()
+    }
+    expect(fetch).not.toHaveBeenCalled()
+    expect(db.socialId.insertOne).not.toHaveBeenCalled()
+  })
 })
 
 test('a password is reset only for staff accounts of this company', async () => {

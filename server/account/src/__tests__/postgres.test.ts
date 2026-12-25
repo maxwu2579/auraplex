@@ -337,6 +337,7 @@ describe('AccountPostgresDbCollection', () => {
         a.automatic,
         a.max_workspaces,
         a.failed_login_attempts,
+        a.last_failed_login_on,
         a.tfa_secret,
         p.hash,
         p.salt
@@ -345,7 +346,7 @@ describe('AccountPostgresDbCollection', () => {
     ) WHERE "uuid" = $1`,
         ['acc1']
       )
-      expect(result).toEqual(mockResult)
+      expect(result).toEqual(mockResult.map((it) => ({ ...it, lastFailedLoginOn: null })))
     })
 
     it('should convert buffer fields from database', async () => {
